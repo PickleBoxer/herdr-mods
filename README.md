@@ -40,9 +40,9 @@ ln -sfn "$PWD/agent-tasks/mods/agent-tasks" ~/.config/herdr-app/mods/agent-tasks
 Check a change:
 
 ```sh
-node --test agent-tasks/mods/agent-tasks/*.test.mjs
-agent-tasks/hooks/herdr-task.test.sh
-herdr-app check agent-tasks/mods/agent-tasks
+node --test */mods/*/*.test.mjs
+for t in */hooks/*.test.sh; do "$t"; done
+for m in */mods/*; do herdr-app check "$m"; done
 ```
 
 ## License

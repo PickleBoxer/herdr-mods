@@ -13,5 +13,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test agent-tasks/mods/agent-tasks/*.test.mjs
-      - run: agent-tasks/hooks/herdr-task.test.sh
+      - run: node --test */mods/*/*.test.mjs
+      - run: for t in */hooks/*.test.sh; do "$t" || exit 1; done
