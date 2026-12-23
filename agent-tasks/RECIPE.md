@@ -11,7 +11,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Panel header:** 32 px, "Tasks".
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
   - Each task is a 30 px row: a chevron, the title (`foreground` in progress, else `muted`), a 44 × 4 px progress bar and the count of finished steps, such as 2/4. The bar is `working`, and `ansi2` with the count when the task is done. It hides when the panel is under 320 px wide. The tooltip is the branch.
-  - A **Needs you** chip (`blocked` on a tint of it) when an agent in the task's checkout waits for an answer.
+  - The agent in the task's checkout: a **Needs you** chip (`blocked` on a tint of it) when it waits for an answer, a **Finished** chip (`done`, the same way) when it finished while you weren't looking, a turning `working` spinner while it works. Nothing for an idle agent.
   - On hover, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
 - **Unfolded task:** under its row, with a `border` line on the left.
   - One line: the source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago", each after a small icon.
@@ -22,13 +22,13 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 ## How it behaves
 
-- **Agent status:** a blocked agent, in any tab on the shown machine, marks the first task in progress of the checkout its folder is in. When worktrees sit inside each other, the inner one counts. Without a task in progress there, nothing shows. Working, done and idle agents change nothing in the panel. The sidebar and tabs show them as in `main`.
+- **Agent status:** an agent, in any tab on the shown machine, is on the first task in progress of the checkout its folder is in. When worktrees sit inside each other, the inner one counts. Without a task in progress, a finished agent is on the done task whose `todo.md` changed last in the 30 minutes before it finished, because agents often set the task to done in their last turn. With several agents on a task, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent.
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Order:** within each status, the current checkout first, and in each checkout the task whose folder name or source has the branch's issue key (`feat/eng-123-export` matches `eng-123-order-export`).
 - **Folds:** a click on a task or on Notes folds or unfolds it. The first task in progress starts unfolded, with its notes.
-- **Clicks:** the chip goes to the agent. The source issue opens in the browser when `Source:` has a web address. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. Both are hidden for repos on other machines.
+- **Clicks:** the chip or spinner goes to the agent. The source issue opens in the browser when `Source:` has a web address. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. Both are hidden for repos on other machines.
 - **Tasks button:** opens the panel, or hides it when it already shows Tasks.
-- **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. Nothing animates.
+- **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. Only the spinner animates.
 
 ## Built from
 
@@ -67,5 +67,5 @@ The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 - A `todo.md` with one ticked and two open steps shows 1/3, with a check, a dot and a ring.
 - Tasks from a second worktree show with that worktree's branch.
 - Ticking a step in the file shows in the panel within about 5 seconds.
-- A blocked agent in a checkout with a task in progress puts **Needs you** on that task, and a click on it goes to the agent.
+- A blocked agent in a checkout with a task in progress puts **Needs you** on that task, and a click on it goes to the agent. A working one shows the spinner.
 - `herdr-app do pane.split '{"direction":"right","mod":"agent-tasks"}'` shows the same tasks in the `main` layout.

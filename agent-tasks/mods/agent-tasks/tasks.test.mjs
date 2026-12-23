@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo, waitingOn } from "./tasks.js";
+import { SCRIPT, TRASH, agentsOn, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -139,16 +139,37 @@ test("in progress first, then open, then done", () => {
   assert.deepEqual(byStatus(tasks).map((x) => x.slug), ["c", "e", "b", "d", "a"]);
 });
 
-test("a waiting agent is on the first task in progress of its checkout", () => {
+test("an agent is on the first task in progress of its checkout", () => {
   const output = "\x1eC/r\n\x1eW/r\n\x1eW/r/trees/a\n\x1eBfeat/a\n\x1eW/r/trees/empty\n";
   assert.deepEqual(parseCheckouts(output), ["/r", "/r/trees/a", "/r/trees/empty"]);
   const task = (dir, checkout, status) => ({ dir, checkout, status });
   const tasks = [task("m1", "/r", "in-progress"), task("m2", "/r", "in-progress"), task("a0", "/r/trees/a", "open"), task("a1", "/r/trees/a", "in-progress")];
-  const on = (...folders) => [...waitingOn(tasks, parseCheckouts(output), folders.map((cwd) => ({ cwd })))].map(([dir, a]) => [dir, a.cwd]);
+  const on = (...folders) => [...agentsOn(tasks, parseCheckouts(output), folders.map((cwd) => ({ cwd, status: "blocked" })))].map(([dir, a]) => [dir, a.cwd]);
   assert.deepEqual(on("/r"), [["m1", "/r"]]);
   assert.deepEqual(on("/r/trees/a/src", "/r/src"), [["a1", "/r/trees/a/src"], ["m1", "/r/src"]]);
   assert.deepEqual(on("/r", "/r/src"), [["m1", "/r"]]);
   assert.deepEqual(on("/r/trees/empty", "/r2", null), []);
+});
+
+test("the most urgent agent shows, and an idle one doesn't", () => {
+  const tasks = [{ dir: "a", checkout: "/r", status: "in-progress" }];
+  const shown = (...statuses) => agentsOn(tasks, ["/r"], statuses.map((status) => ({ cwd: "/r", status }))).get("a")?.status;
+  assert.equal(shown("working", "done", "blocked"), "blocked");
+  assert.equal(shown("idle", "working", "done"), "done");
+  assert.equal(shown("idle", "working"), "working");
+  assert.equal(shown("idle"), undefined);
+});
+
+test("a finished agent is on the done task it just changed", () => {
+  const since = 1_700_000_000_000, m = 60_000;
+  const task = (dir, status, age) => ({ dir, checkout: "/r", status, updated: since - age * m });
+  const on = (tasks, agent) => [...agentsOn(tasks, ["/r"], [{ cwd: "/r", status: "done", since, ...agent }]).keys()];
+  const old = task("old", "done", 31), earlier = task("earlier", "done", 20), last = task("last", "done", 1);
+  assert.deepEqual(on([old, earlier, last]), ["last"]);
+  assert.deepEqual(on([last, task("now", "in-progress", 60)]), ["now"]);
+  assert.deepEqual(on([old, task("later", "done", -1), task("open", "open", 1)]), []);
+  assert.deepEqual(on([last], { status: "working" }), []);
+  assert.deepEqual(on([last], { since: null }), []);
 });
 
 test("moves a folder with the trash command there is, and never deletes it", (t) => {

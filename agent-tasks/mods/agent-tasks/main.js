@@ -4,7 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, notify, run, settings, theme, window, layout, props } from "herdr";
-import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parseSource, waitingOn } from "./tasks.js";
+import { SCRIPT, TRASH, agentsOn, ago, byStatus, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
@@ -29,11 +29,11 @@ function location() {
 }
 const key = () => JSON.stringify(location());
 
-// Agents on the shown machine that wait for an answer, in any tab, with their folder.
-function waitingAgents() {
+// Agents on the shown machine, in any tab, with their folder.
+function agentsHere() {
   const { on } = location(), all = panes();
-  return agents().filter((a) => a.status === "blocked" && (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
-    .map((a) => ({ address: a.address, cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
+  return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
+    .map((a) => ({ address: a.address, status: a.status, since: a.since, cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
 }
 
 // A copy can sit in the layout, in an overlay or in a pane. Hidden copies don't read.
@@ -114,6 +114,16 @@ export default class Tasks extends View {
       .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(glyph);
   }
 
+  // As in Herdr's agents list, but "Finished" is a chip too: a dot says too little beside a progress bar.
+  agentMark(t, task, agent) {
+    const mark = h_flex().id(`agent-${task.dir}`).h(18).flex_none().items_center().rounded(5).tooltip("Go to the agent")
+      .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); });
+    if (agent.status === "working") return mark.px(3).hover((s) => s.bg(t.hover)).child(icon("spinner", 12).text_color(t.working).spin(900));
+    const color = agent.status === "blocked" ? t.blocked : t.done;
+    return mark.px(6).bg(color + "26").text_color(color).text_size(10.5).font_semibold().hover((s) => s.bg(color + "38"))
+      .child(agent.status === "blocked" ? "Needs you" : "Finished");
+  }
+
   taskRow(t, task, key, open, agent) {
     const hovered = this.hovered === task.dir, done = task.status === "done";
     const total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
@@ -125,10 +135,7 @@ export default class Tasks extends View {
       })
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
-      .when(Boolean(agent), (el) => el.child(h_flex().id(`waiting-${task.dir}`).h(18).px(6).flex_none().items_center().rounded(5)
-        .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().hover((s) => s.bg(t.blocked + "38")).tooltip("Go to the agent")
-        .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); })
-        .child("Needs you")))
+      .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
       // These work on this computer's files, so only for tasks on this computer.
       .when(hovered && !location().on, (el) => el
         .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
@@ -182,12 +189,12 @@ export default class Tasks extends View {
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
     this.renderedAt = Date.now();
     const t = theme();
-    const waiting = waitingOn(this.tasks, this.checkouts, waitingAgents());
+    const marks = agentsOn(this.tasks, this.checkouts, agentsHere());
 
     return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); }).size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).child(div().font_medium().child("Tasks")))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
-        .children(this.tasks.flatMap((x, i) => this.task(t, x, i === 0, waiting.get(x.dir))))
+        .children(this.tasks.flatMap((x, i) => this.task(t, x, i === 0, marks.get(x.dir))))
         .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));
   }
 }

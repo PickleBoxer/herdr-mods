@@ -9,7 +9,7 @@
 //   parseOutput    its output as tasks: this checkout's first, the branch's own task before the others
 //   byStatus       tasks in progress first, then open, then done
 //   parseCheckouts    the folders of all worktrees in SCRIPT's output
-//   waitingOn      which task each waiting agent is on
+//   agentsOn       which agent to show on each task
 //   parseSource    a "Source:" value as its name and web address
 //   parseTodo, parsePlan    one file each
 //
@@ -199,15 +199,27 @@ export function parseCheckouts(output) {
   return output.split("\x1e").filter((r) => r[0] === "W").map((r) => r.slice(1, r.indexOf("\n")));
 }
 
-// Waiting agents ({ cwd, ... }) by the folder of the task they are on: the first task in progress of
-// the checkout the agent is in. The deepest checkout counts, because a worktree can sit inside another.
-export function waitingOn(tasks, checkouts, waiting) {
+// The deepest checkout a folder is in, because a worktree can sit inside another.
+const checkoutOf = (checkouts, cwd) => checkouts.filter((c) => cwd === c || cwd?.startsWith(`${c}/`))
+  .sort((a, b) => b.length - a.length)[0];
+
+const URGENCY = ["blocked", "done", "working"];
+const LAST_TURN = 30 * 60_000;
+
+// The agent to show on each task, by the task's folder. Agents are { cwd, status, since, ... }. An agent is on
+// the first task in progress of its checkout. A finished one often set its task to done in its last turn,
+// so without a task in progress it is on the done task that changed shortly before it finished.
+export function agentsOn(tasks, checkouts, agents) {
   const found = new Map();
-  for (const agent of waiting) {
-    const checkout = checkouts.filter((c) => agent.cwd === c || agent.cwd?.startsWith(`${c}/`))
-      .sort((a, b) => b.length - a.length)[0];
-    const task = checkout && tasks.find((x) => x.checkout === checkout && x.status === "in-progress");
-    if (task && !found.has(task.dir)) found.set(task.dir, agent);
+  for (const status of URGENCY) {
+    for (const agent of agents.filter((a) => a.status === status)) {
+      const checkout = checkoutOf(checkouts, agent.cwd), here = tasks.filter((x) => x.checkout === checkout);
+      const task = here.find((x) => x.status === "in-progress") ?? (status === "done" && agent.since
+        ? here.filter((x) => x.status === "done" && x.updated <= agent.since && x.updated > agent.since - LAST_TURN)
+          .sort((a, b) => b.updated - a.updated)[0]
+        : null);
+      if (task && !found.has(task.dir)) found.set(task.dir, agent);
+    }
   }
   return found;
 }
