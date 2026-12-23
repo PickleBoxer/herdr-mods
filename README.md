@@ -42,6 +42,7 @@ The panel only reads. Your agents write the files, so tell them how. If you use 
 
 Keep work that changes code in several steps in `.agents/tasks/<slug>/` at the root of the checkout you work in. Skip it for quick fixes and questions.
 
+- **Before you end a turn that changed code, update `todo.md`:** tick finished steps, add new decisions and assumptions under `## Notes`, and set `Status:`.
 - Before starting, list `.agents/tasks/` (search tools skip it) and continue the folder for this work if there is one. Never overwrite another folder.
 - Slug: the issue key plus a short title (`eng-123-order-export`), or only the title.
 - Keep the folders out of git: create `.agents/tasks/.gitignore` with one line, `*`, if it isn't there.
