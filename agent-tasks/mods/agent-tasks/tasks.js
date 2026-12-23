@@ -10,7 +10,9 @@
 //   DIFF           shell script that shows the same changes in git's pager
 //   parseChanges   CHANGES' output
 //   diffTab        the tab.new arguments that run DIFF
-//   parseOutput    its output as tasks: this checkout's first, the branch's own task before the others
+//   PR             gh arguments that print a branch's pull request, run every 3 min for unfolded tasks
+//   parsePr        PR's output
+//   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others
 //   byStatus       tasks in progress first, then open, then done
 //   parseCheckouts    the folders of all worktrees in SCRIPT's output
 //   agentsOn       which agent to show on each task
@@ -84,6 +86,29 @@ export function parseChanges(output) {
 // The tab.new arguments that show what a task's branch changed, in a terminal in its checkout.
 export function diffTab(task) {
   return { name: `Diff: ${task.branch ?? "detached"}`, folder: task.checkout, argv: ["sh", "-c", DIFF] };
+}
+
+// The pull request of the checkout's branch.
+export const PR = ["pr", "view", "--json", "number,url,state,statusCheckRollup"];
+
+const PASSED = ["SUCCESS", "NEUTRAL", "SKIPPED"];
+
+// PR's output as { number, url, state }. State is merged or closed, else its checks: failed, running, passed,
+// or null without checks. A check that ran again counts once, with its last run.
+export function parsePr(output) {
+  const { number, url, state, statusCheckRollup } = JSON.parse(output);
+  if (state !== "OPEN") return { number, url, state: state.toLowerCase() };
+  const last = new Map();
+  for (const check of statusCheckRollup ?? []) {
+    const id = JSON.stringify([check.workflowName, check.name ?? check.context]), old = last.get(id);
+    if (!old || (check.startedAt ?? "") >= (old.startedAt ?? "")) last.set(id, check);
+  }
+  // Actions checks have a status and a conclusion, commit statuses from other CI only a state.
+  const results = [...last.values()].map((c) => {
+    if (c.status ? c.status !== "COMPLETED" : ["PENDING", "EXPECTED"].includes(c.state)) return "running";
+    return PASSED.includes(c.status ? c.conclusion : c.state) ? "passed" : "failed";
+  });
+  return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null };
 }
 
 const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|`/g, "").trim();

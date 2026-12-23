@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, SCRIPT, TRASH, agentsOn, ago, byStatus, diffTab, namedTask, parseChanges, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo, startTab } from "./tasks.js";
+import { CHANGES, SCRIPT, TRASH, agentsOn, ago, byStatus, diffTab, namedTask, parseChanges, parseCheckouts, parseOutput, parsePlan, parsePr, parseSource, parseTodo, startTab } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -261,6 +261,24 @@ test("what a branch changed since its base", (t) => {
   // The remote's default branch comes before a local main.
   git("update-ref", "refs/remotes/origin/main", "feat");
   assert.equal(read().commits, 0);
+});
+
+test("the branch's pull request and its checks", () => {
+  const url = "https://github.com/acme/shop/pull/42";
+  const pr = (statusCheckRollup, state = "OPEN") => parsePr(JSON.stringify({ number: 42, url, state, statusCheckRollup }));
+  const run = (name, conclusion, startedAt = "2026-01-01T10:00:00Z") =>
+    ({ workflowName: "ci", name, status: conclusion ? "COMPLETED" : "IN_PROGRESS", conclusion: conclusion ?? "", startedAt });
+  assert.deepEqual(pr([]), { number: 42, url, state: null });
+  assert.equal(pr([run("test", "SUCCESS"), run("deploy", "SKIPPED")]).state, "passed");
+  assert.equal(pr([run("test", "SUCCESS"), run("lint")]).state, "running");
+  assert.equal(pr([run("test", "TIMED_OUT"), run("lint")]).state, "failed");
+  // Run again: only the last run counts, in any order.
+  assert.equal(pr([run("test", "SUCCESS", "2026-01-01T11:00:00Z"), run("test", "FAILURE")]).state, "passed");
+  // Commit statuses from other CI.
+  assert.equal(pr([{ context: "ci/circle", state: "PENDING" }]).state, "running");
+  assert.equal(pr([{ context: "ci/circle", state: "ERROR" }]).state, "failed");
+  assert.equal(pr([{ context: "ci/circle", state: "SUCCESS" }]).state, "passed");
+  assert.equal(pr([run("test", "FAILURE")], "MERGED").state, "merged");
 });
 
 test("the source's name and web address", () => {

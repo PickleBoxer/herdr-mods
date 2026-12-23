@@ -4,10 +4,10 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, terminals, theme, window, layout, props } from "herdr";
-import { CHANGES, SCRIPT, TRASH, agentsOn, ago, byStatus, diffTab, namedTask, parseChanges, parseCheckouts, parseOutput, parseSource, startTab } from "./tasks.js";
+import { CHANGES, PR, SCRIPT, TRASH, agentsOn, ago, byStatus, diffTab, namedTask, parseChanges, parseCheckouts, parseOutput, parsePr, parseSource, startTab } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
-const POLL = 5000, CHANGES_POLL = 30_000;
+const POLL = 5000, CHANGES_POLL = 30_000, PR_POLL = 180_000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
@@ -16,6 +16,11 @@ const BAR_MIN_WIDTH = 320;
 const NOTE = {
   decision: "Decision", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
 };
+
+// Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
+const changesKey = (task) => `changes ${task.checkout} ${task.branch}`;
+const prKey = (task) => `pr ${task.checkout} ${task.branch}`;
+const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.stdout; };
 
 const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const chevron = (open) => icon(open ? "chevron-down" : "chevron-right", 12);
@@ -53,20 +58,20 @@ export default class Tasks extends View {
     this.output = null;
     this.message = "Loading tasks…";
     this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
-    this.changes = new Map(); // { at, value } by checkout, value from parseChanges.
+    this.branches = new Map(); // { at, running, value } by changesKey and prKey.
     this.hovered = null;
     this.width = null;
     this.readAt = 0;
     this.starting = false;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
-    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.countChanges(cx); } });
+    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); } });
   }
 
   refresh(cx) {
     const at = key();
     if (this.reading === at || checking()) return;
-    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.changes.clear(); this.message = "Loading tasks…"; }
+    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.branches.clear(); this.message = "Loading tasks…"; }
     this.reading = at;
     this.readAt = Date.now();
     const { cwd, on } = location();
@@ -96,25 +101,32 @@ export default class Tasks extends View {
   startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
   isOpen(task) { return this.folds.get(`task-${task.dir}`) ?? this.startsOpen(task); }
 
-  // Only for unfolded tasks: git compares the whole checkout.
-  countChanges(cx) {
-    if (checking()) return;
-    const at = this.shown, { on } = location();
-    if (at !== key()) return;
-    for (const cwd of new Set(this.tasks.filter((x) => this.isOpen(x)).map((x) => x.checkout))) {
-      const last = this.changes.get(cwd);
-      if (last && (last.running || Date.now() - last.at < CHANGES_POLL)) continue;
-      const next = { at: Date.now(), running: true, value: last?.value ?? null };
-      this.changes.set(cwd, next);
-      cx.spawn(async (cx) => {
-        const r = await exec("sh", ["-c", CHANGES], { cwd, on }).catch(() => null);
-        const value = r?.code === 0 ? parseChanges(r.stdout) : null;
-        next.running = false;
-        if (this.changes.get(cwd) !== next || JSON.stringify(value) === JSON.stringify(next.value)) return;
-        next.value = value;
-        cx.notify();
-      });
+  // Reads what changes slowly, only for unfolded tasks: git compares the whole checkout, and gh asks GitHub.
+  refreshBranches(cx) {
+    const { on } = location();
+    if (checking() || this.shown !== key()) return;
+    for (const task of this.tasks.filter((x) => this.isOpen(x))) {
+      const cwd = task.checkout;
+      this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", ["-c", CHANGES], { cwd, on }))));
+      if (task.branch && !["main", "master"].includes(task.branch)) {
+        this.readBranch(cx, prKey(task), PR_POLL, async () => parsePr(stdout(await exec("gh", PR, { cwd, on }))));
+      }
     }
+  }
+
+  // Null when the read fails: gh is missing or signed out, or the branch has no pull request.
+  readBranch(cx, id, every, read) {
+    const last = this.branches.get(id);
+    if (last && (last.running || Date.now() - last.at < every)) return;
+    const next = { at: Date.now(), running: true, value: last?.value ?? null };
+    this.branches.set(id, next);
+    cx.spawn(async (cx) => {
+      const value = await read().catch(() => null);
+      next.running = false;
+      if (this.branches.get(id) !== next || JSON.stringify(value) === JSON.stringify(next.value)) return;
+      next.value = value;
+      cx.notify();
+    });
   }
 
   // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
@@ -210,14 +222,21 @@ export default class Tasks extends View {
       .child(div().flex_1().min_w(0).text_color(t.muted).child(text));
   }
 
-  // What the branch changed since its base. The numbers are the branch's, so tasks in one checkout show the same.
-  changesLine(t, task, { commits, files, add, del }) {
+  // What the branch changed since its base, and its pull request. The numbers are the branch's, so tasks in one checkout show the same.
+  branchLine(t, task, changes, pr) {
+    const { commits, files, add, del } = changes ?? { commits: 0, files: 0, add: 0, del: 0 };
     const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const counts = [commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ");
+    const colors = { passed: t.ansi2, failed: t.ansi1, running: t.working };
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .child(icon("git-compare", 11))
-      .child(div().min_w(0).truncate().child([commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ")))
+      .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
       .when(add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${add}`)))
       .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
+      .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Open the pull request")
+        .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", pr.url]))
+        .child(div().text_color(t.accent).child(`#${pr.number}`))
+        .when(Boolean(pr.state), (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))))
       .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
@@ -229,7 +248,7 @@ export default class Tasks extends View {
     const open = this.isOpen(task), notesOpen = this.folds.get(notesKey) ?? this.startsOpen(task);
     const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
-    const { label, url } = parseSource(task.source), changes = this.changes.get(task.checkout)?.value;
+    const { label, url } = parseSource(task.source), changes = this.branches.get(changesKey(task))?.value, pr = this.branches.get(prKey(task))?.value;
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
@@ -237,7 +256,7 @@ export default class Tasks extends View {
             .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", url])))))
         .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
         .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
-      .when(Boolean(changes), (el) => el.child(this.changesLine(t, task, changes)))
+      .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr)))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
       .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))
@@ -249,7 +268,7 @@ export default class Tasks extends View {
 
   render(cx) {
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
-    if (visible()) this.countChanges(cx);
+    if (visible()) this.refreshBranches(cx);
     this.renderedAt = Date.now();
     const t = theme();
     const marks = agentsOn(this.tasks, this.checkouts, agentsHere());
