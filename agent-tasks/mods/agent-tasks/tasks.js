@@ -10,6 +10,7 @@
 //   byStatus       tasks in progress first, then open, then done
 //   parseCheckouts    the folders of all worktrees in SCRIPT's output
 //   parseSource    a "Source:" value as its name and web address
+//   issueKeys      the Linear issue keys a task may be about
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test tasks.test.mjs` can run it.
@@ -203,4 +204,14 @@ export function parseSource(source) {
   const url = source?.match(/https?:\/\/[^\s)>]+/i)?.[0] ?? null;
   const label = source && plain(source).replace(/\s*\(https?:[^)]*\)$/i, "");
   return { label: label || null, url };
+}
+
+// The Linear issue keys a task may be about, the likeliest first: from "Source:", else the folder's name, else the
+// branch. Names like utf-8 look like keys too, so only one that Linear knows counts.
+export function issueKeys({ source, slug, branch }) {
+  const { label, url } = parseSource(source);
+  if (url && !/^https?:\/\/linear\.app\//i.test(url)) return [];
+  const found = source ? [url?.match(/\/issue\/([a-z][a-z0-9]*-\d+)/i)?.[1] ?? label?.match(/^[a-z][a-z0-9]*-\d+\b/i)?.[0]]
+    : [slug?.match(/^[a-z][a-z0-9]*-\d+(?=-|$)/i)?.[0], ...(branch?.match(/(?<![a-z0-9])[a-z][a-z0-9]*-\d+(?![a-z0-9])/gi) ?? [])];
+  return [...new Set(found.filter(Boolean).map((x) => x.toUpperCase()))];
 }

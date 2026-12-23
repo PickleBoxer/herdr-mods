@@ -48,6 +48,8 @@ Don't commit the key: keep the file with it out of git.
 
 The panel lists the open issues assigned to you, at most 100. A click on one opens it in the browser. The `status` mod reads them every 3 minutes while the window shows, so keep its block in the layout. It never changes anything in Linear.
 
+An unfolded task also shows the state of its issue, such as **In Review**. The issue comes from `Source:`, else from the task's folder name, else from the branch.
+
 ## Set up your agents
 
 The panel stays empty until your agents write task files. The [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code already tells them to. Without it, add [`task-folders.md`](task-folders.md) to your agent's instructions:

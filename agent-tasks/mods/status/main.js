@@ -1,12 +1,14 @@
 // Reads what several mods show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
 // It only runs while a layout shows it: layouts/tasks.json has it in the bottom row.
 //
-//   shared("status.linear")   { key, issues, error }: your open Linear issues, with the key of the focused
+//   shared("status.linear")   { key, issues, named, error }: Linear issues, read with the key of the focused
 //                             folder. Null until the first answer there. See parseLinear in linear.js.
+//   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
+//                             the folder they are for, as JSON.stringify([machine, folder]).
 
 import { View, div } from "gpui-kit";
 import { checking, exec, focused, panes, setShared, shared, spaces, window } from "herdr";
-import { LINEAR, parseLinear } from "./linear.js";
+import { linearArgs, parseLinear } from "./linear.js";
 
 const POLL = 5000, LINEAR_POLL = 180_000;
 
@@ -25,7 +27,7 @@ function publish(key, value) {
 
 export default class Status extends View {
   init(_props, cx) {
-    this.linear = new Map(); // { at, running, value } by folder: folders can have different keys.
+    this.linear = new Map(); // { at, running, ids, value } by folder: folders can have different keys.
     if (checking()) return;
     cx.timer.every(POLL, (cx) => this.refresh(cx));
     this.refresh(cx);
@@ -37,14 +39,17 @@ export default class Status extends View {
     if (!cwd) return;
     const id = JSON.stringify([on, cwd]), last = this.linear.get(id);
     publish("status.linear", last?.value ?? null);
-    if (last && (last.running || Date.now() - last.at < LINEAR_POLL)) return;
-    const next = { at: Date.now(), running: true, value: last?.value ?? null };
+    // Another folder's keys can belong to another Linear workspace, so they aren't sent.
+    const want = shared("status.linear.want"), ids = want?.at === id ? want.ids : last?.ids ?? [];
+    if (last?.running) return;
+    if (last && Date.now() - last.at < LINEAR_POLL && ids.every((x) => last.ids.includes(x))) return;
+    const next = { at: Date.now(), running: true, ids, value: last?.value ?? null };
     this.linear.set(id, next);
     cx.spawn(async () => {
-      const r = await exec("sh", LINEAR, { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+      const r = await exec("sh", linearArgs(ids), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
       const value = parseLinear(r);
       // After an error, the last issues are still useful.
-      next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [] };
+      next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [] };
       next.running = false;
       const now = location();
       if (id === JSON.stringify([now.on, now.cwd])) publish("status.linear", next.value);

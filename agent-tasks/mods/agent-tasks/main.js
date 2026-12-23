@@ -3,10 +3,10 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, terminals, theme, window, layout, props } from "herdr";
+import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { agentsOn, fixesCi, namedTask, startTab } from "./agents.js";
 import { CHANGES, PR, diffTab, parseChanges, parsePr } from "./branch.js";
-import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
+import { SCRIPT, TRASH, ago, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000, PR_POLL = 180_000;
@@ -68,7 +68,7 @@ export default class Tasks extends View {
     this.starting = false;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
-    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); } });
+    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); } });
   }
 
   refresh(cx) {
@@ -96,8 +96,22 @@ export default class Tasks extends View {
       this.message = note;
       this.tasks = byStatus(parseOutput(output));
       this.checkouts = parseCheckouts(output);
+      this.wantIssues();
       cx.notify();
     });
+  }
+
+  // Asks the status mod for the tasks' Linear issues. Without that mod or a Linear key, no states show.
+  wantIssues() {
+    if (this.shown !== key() || !shared("status.linear")?.key) return;
+    const { cwd, on } = location();
+    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.tasks.flatMap(issueKeys))].slice(0, 100) };
+    if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
+  }
+
+  issueOf(task) {
+    const { issues = [], named = [] } = shared("status.linear") ?? {}, all = [...named, ...issues];
+    return issueKeys(task).map((id) => all.find((x) => x.id === id)).find(Boolean) ?? null;
   }
 
   // The first task in progress starts unfolded, with its notes.
@@ -258,12 +272,16 @@ export default class Tasks extends View {
     const open = this.isOpen(task), notesOpen = this.folds.get(notesKey) ?? this.startsOpen(task);
     const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
-    const { label, url } = parseSource(task.source), changes = this.branches.get(changesKey(task))?.value, pr = this.branches.get(prKey(task))?.value;
+    const issue = this.issueOf(task), source = parseSource(task.source), label = source.label ?? issue?.id, url = source.url ?? issue?.url;
+    const stateColor = { started: t.working, completed: t.ansi2 }[issue?.type] ?? t.dim;
+    const changes = this.branches.get(changesKey(task))?.value, pr = this.branches.get(prKey(task))?.value;
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
-          .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(url)
+          .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(issue?.title ?? url)
             .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", url])))))
+        .when(Boolean(issue), (el) => el.child(div().id(`state-${task.dir}`).max_w(110).flex_none().truncate().text_color(stateColor)
+          .tooltip(`${issue.state} in Linear`).child(issue.state)))
         .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
         .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
       .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr, agent)))

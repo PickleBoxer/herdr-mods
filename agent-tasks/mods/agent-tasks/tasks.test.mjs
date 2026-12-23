@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, TRASH, ago, byStatus, parseOutput, parsePlan, parseSource, parseTodo } from "./tasks.js";
+import { SCRIPT, TRASH, ago, byStatus, parseOutput, parsePlan, parseSource, parseTodo, issueKeys } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -169,4 +169,16 @@ test("the source's name and web address", () => {
   assert.deepEqual(parseSource("ENG-123"), { label: "ENG-123", url: null });
   assert.deepEqual(parseSource("ENG-123 (file:///etc/passwd)"), { label: "ENG-123 (file:///etc/passwd)", url: null });
   assert.deepEqual(parseSource(null), { label: null, url: null });
+});
+
+test("the Linear issue a task is about", () => {
+  const keys = (source, slug = "export", branch = null) => issueKeys({ source, slug, branch });
+  assert.deepEqual(keys("ENG-123 (https://linear.app/acme/issue/ENG-123/export)", "ops-1-x"), ["ENG-123"]);
+  assert.deepEqual(keys("https://linear.app/acme/issue/eng-9"), ["ENG-9"]);
+  assert.deepEqual(keys("ENG-5"), ["ENG-5"]);
+  // Another tracker's issue isn't in Linear.
+  assert.deepEqual(keys("ENG-5 (https://acme.atlassian.net/browse/ENG-5)", "eng-5-x", "eng-5"), []);
+  assert.deepEqual(keys("a talk with Ana", "eng-5-x"), []);
+  assert.deepEqual(keys(null, "eng-123-export", "feat/utf-8-ops-7"), ["ENG-123", "UTF-8", "OPS-7"]);
+  assert.deepEqual(keys(null, "export", "main"), []);
 });

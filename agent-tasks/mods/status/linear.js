@@ -1,8 +1,12 @@
-// Reads your open Linear issues for the status mod.
+// Reads Linear issues for the status mod: your open ones, and the ones named by key.
 // No Herdr imports, so `node --test linear.test.mjs` can run it.
 
-const QUERY = `{ viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) {
-  nodes { identifier title url branchName priority state { name type } } } } }`;
+// Named issues come from a filter, not issue(id:), because one unknown key there fails the whole request.
+const FIELDS = "nodes { identifier title url branchName priority state { name type } }";
+const QUERY = `query ($named: IssueFilter, $any: Boolean!) {
+  viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { ${FIELDS} } }
+  issues(first: 100, includeArchived: true, filter: $named) @include(if: $any) { ${FIELDS} }
+}`;
 
 // The key goes to curl through stdin, because other users can see a program's arguments.
 const FETCH = String.raw`
@@ -15,12 +19,25 @@ printf 'header = "Authorization: %s"\n' "$LINEAR_API_KEY" |
 const SCRIPT = `direnv exec . true 2>/dev/null && exec direnv exec . sh -c "$1" sh "$2"
 exec sh -c "$1" sh "$2"`;
 
-export const LINEAR = ["-c", SCRIPT, "sh", FETCH, JSON.stringify({ query: QUERY })];
+// The arguments of sh that read your open issues and those with these keys (ENG-123).
+export function linearArgs(ids = []) {
+  const teams = new Map();
+  for (const id of ids) {
+    const [, team, number] = id.match(/^([A-Z][A-Z0-9]*)-(\d{1,9})$/) ?? [];
+    if (team) teams.set(team, [...(teams.get(team) ?? []), Number(number)]);
+  }
+  const or = [...teams].map(([team, numbers]) => ({ team: { key: { eq: team } }, number: { in: numbers } }));
+  return ["-c", SCRIPT, "sh", FETCH, JSON.stringify({ query: QUERY, variables: { named: { or }, any: or.length > 0 } })];
+}
 
-// A finished LINEAR as { key, issues, error }. Key is false without a LINEAR_API_KEY; issues is null on an error.
+const issue = ({ identifier, title, url, branchName, priority, state }) =>
+  ({ id: identifier, title, url, branch: branchName, priority, state: state.name, type: state.type });
+
+// What linearArgs printed as { key, issues, named, error }. Issues are your open ones, named the ones asked for by
+// key. Key is false without a LINEAR_API_KEY; issues and named are null on an error.
 export function parseLinear({ code, stdout, stderr }) {
-  if (code === 3) return { key: false, issues: [], error: null };
-  const failed = (error) => ({ key: true, issues: null, error });
+  if (code === 3) return { key: false, issues: [], named: [], error: null };
+  const failed = (error) => ({ key: true, issues: null, named: null, error });
   if (code !== 0) return failed(stderr.trim().split("\n").at(-1) || `exit code ${code}`);
   let answer;
   try { answer = JSON.parse(stdout); } catch { return failed("Linear's answer isn't JSON"); }
@@ -28,6 +45,5 @@ export function parseLinear({ code, stdout, stderr }) {
   if (error) return failed(error.extensions?.userPresentableMessage ?? error.message);
   const nodes = answer.data?.viewer?.assignedIssues?.nodes;
   if (!nodes) return failed("Linear's answer has no issues");
-  return { key: true, error: null, issues: nodes.map(({ identifier, title, url, branchName, priority, state }) =>
-    ({ id: identifier, title, url, branch: branchName, priority, state: state.name, type: state.type })) };
+  return { key: true, error: null, issues: nodes.map(issue), named: (answer.data.issues?.nodes ?? []).map(issue) };
 }

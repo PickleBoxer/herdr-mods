@@ -5,11 +5,11 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { LINEAR, parseLinear } from "./linear.js";
+import { linearArgs, parseLinear } from "./linear.js";
 
 const ok = (answer) => ({ code: 0, stdout: JSON.stringify(answer), stderr: "" });
 
-// Runs LINEAR with fake programs first on the PATH.
+// Runs linearArgs with fake programs first on the PATH.
 function run(t, programs, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "linear-"));
   t.after(() => rmSync(dir, { recursive: true }));
@@ -17,7 +17,7 @@ function run(t, programs, env = {}) {
     writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`);
     chmodSync(join(dir, name), 0o755);
   }
-  const r = spawnSync("sh", LINEAR, { cwd: dir, encoding: "utf8", env: { PATH: `${dir}:/usr/bin:/bin`, OUT: dir, ...env } });
+  const r = spawnSync("sh", linearArgs(), { cwd: dir, encoding: "utf8", env: { PATH: `${dir}:/usr/bin:/bin`, OUT: dir, ...env } });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, file: (name) => readFileSync(join(dir, name), "utf8") };
 }
 
@@ -38,13 +38,23 @@ test("takes the key from direnv", (t) => {
 });
 
 test("no key", (t) => {
-  assert.deepEqual(parseLinear(run(t, { curl: CURL })), { key: false, issues: [], error: null });
+  assert.deepEqual(parseLinear(run(t, { curl: CURL })), { key: false, issues: [], named: [], error: null });
 });
 
 test("issues", () => {
   const node = { identifier: "ENG-1", title: "One", url: "https://linear.app/a/issue/ENG-1", branchName: "eng-1-one", priority: 2, state: { name: "Todo", type: "unstarted" } };
-  assert.deepEqual(parseLinear(ok({ data: { viewer: { assignedIssues: { nodes: [node] } } } })), { key: true, error: null,
-    issues: [{ id: "ENG-1", title: "One", url: node.url, branch: "eng-1-one", priority: 2, state: "Todo", type: "unstarted" }] });
+  const issue = { id: "ENG-1", title: "One", url: node.url, branch: "eng-1-one", priority: 2, state: "Todo", type: "unstarted" };
+  const viewer = { assignedIssues: { nodes: [node] } };
+  assert.deepEqual(parseLinear(ok({ data: { viewer } })), { key: true, error: null, issues: [issue], named: [] });
+  assert.deepEqual(parseLinear(ok({ data: { viewer, issues: { nodes: [node] } } })).named, [issue]);
+});
+
+test("asks for named issues by team, and skips what isn't a key", () => {
+  const variables = (ids) => JSON.parse(linearArgs(ids).at(-1)).variables;
+  assert.deepEqual(variables(["ENG-1", "OPS-7", "ENG-2", "eng-3", "x"]), { any: true, named: { or: [
+    { team: { key: { eq: "ENG" } }, number: { in: [1, 2] } }, { team: { key: { eq: "OPS" } }, number: { in: [7] } }] } });
+  // Without keys the filter is empty and matches every issue, so it must not be asked.
+  assert.equal(variables([]).any, false);
 });
 
 test("errors", () => {

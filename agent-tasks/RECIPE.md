@@ -15,7 +15,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - The agent's status: a **Needs you** chip (`blocked` on a tint of it), a **Finished** chip (`done`, the same way), a turning `working` spinner, or nothing when idle.
   - Icons on hover: play, **Start an agent**, on tasks that aren't done and have no working or waiting agent. Pencil, **Open todo.md**. Trash, **Move to Trash**, on done tasks.
 - **Unfolded task:** under its row, with a `border` line on the left, from top to bottom:
-  - The source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago".
+  - The source issue, in `accent` when it has a web address, its state in Linear (`working` when started, `ansi2` when completed, else `dim`), then in `dim` the branch and "5m ago".
   - The branch line, hidden when there is nothing to show: "2 commits · 4 files" in `dim`, +106 in `ansi2`, −1 in `ansi1`, then the pull request: #42 in `accent` and passed (`ansi2`), failed (`ansi1`), running (`working`), merged or closed (`dim`). A **Fix CI** chip (`ansi1` on a tint of it) replaces "failed" when no agent works on the task or waits there. **Review diff** in `muted`, at the right.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished one, a ring for the rest.
@@ -42,6 +42,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Review diff:** opens the same changes in git's pager, in a new tab.
 - **Pull request:** the one `gh` finds for the branch, never for `main` or `master`. One failed check makes it failed, else one unfinished check makes it running. Only a check's last run counts. Without `gh` or a pull request, nothing shows.
 - **Linear:** the open issues assigned to the person, at most 100. Started states first, then unstarted, triage and backlog, and the most urgent first in each. A click opens the issue in the browser. Read every 3 minutes while the window shows, with the focused folder's `LINEAR_API_KEY`. Read-only.
+- **Issue state:** `agent-tasks` puts the issue keys its tasks name in `shared("status.linear.want")`, and `status` reads them with the open issues. The key comes from `Source:`, else the folder's name, else the branch. Only a key that Linear knows counts, because `utf-8` looks like one too.
 - **Tasks and Linear buttons:** open their panel, or hide it when it already shows.
 - **Updates:** files every 5 seconds, changes every 30 seconds and the pull request every 3 minutes, only while the panel shows. The last two only in checkouts with an unfolded task.
 
