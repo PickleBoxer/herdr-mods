@@ -1,50 +1,72 @@
-# herdr-mods
+<h1 align="center">herdr-mods</h1>
 
-Mods and layouts for the [Herdr](https://herdr.dev) desktop app.
+<p align="center">
+  Mods for the <a href="https://herdr.dev">Herdr</a> desktop app.<br>
+  See what each coding agent is working on, and which one is waiting for you.
+</p>
 
-| Folder                       | What it adds                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------- |
-| [`agent-tasks`](agent-tasks) | A layout with a Tasks panel that shows what your coding agents are working on, and a Linear panel |
+<p align="center">
+  <a href="https://github.com/PickleBoxer/herdr-mods/actions/workflows/test.yml"><img alt="Test status" src="https://github.com/PickleBoxer/herdr-mods/actions/workflows/test.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-![The Tasks panel beside an agent](agent-tasks/preview.png)
+<p align="center">
+  <a href="#the-mods">Mods</a> ·
+  <a href="#install">Install</a> ·
+  <a href="agent-tasks/README.md">Setup and usage</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+![Herdr with an agent in the middle and the Tasks panel on the right](agent-tasks/preview.png)
+
+## The mods
+
+These mods come together in one layout, [`agent-tasks`](agent-tasks/README.md).
+
+| | Mod&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | What it does |
+|:-:|---|---|
+| <img src="assets/agent-tasks.svg" width="40" alt=""> | [`agent-tasks`](agent-tasks/README.md#use-the-panel) | Adds the **Tasks** panel, with the steps, notes, and agent of each task in the repo. |
+| <img src="assets/linear.svg" width="40" alt=""> | [`linear`](agent-tasks/README.md#set-up-linear) | Adds the **Linear** panel, with your open issues grouped by state. |
+| <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the two panels. It has no panel of its own. |
+| <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks** and **Linear** buttons to Herdr's tab bar. |
+
+### Tasks panel
+
+<img align="right" width="340" src="assets/tasks-panel.png" alt="The Tasks panel with one open task: its pull request, four steps, and notes">
+
+Your agents write their plan to `.agents/tasks/` in the repo. The panel reads those files from every worktree and updates every 5 seconds.
+
+- See the finished steps, the decisions, and what the agent left out.
+- Read the question of a waiting agent, then click it to go to that agent.
+- Start an agent on a task in a new tab.
+- Review the diff of the branch.
+- Open the pull request, or start an agent on its failed checks.
+
+<br clear="all">
+
+### Linear panel
+
+The panel lists up to 100 open issues that are assigned to you, with the most urgent first in each state. Click an issue to open it in the browser, or start an agent on it from the panel.
+
+The panel is optional and needs a [Linear API key](agent-tasks/README.md#set-up-linear). The mods never change anything in Linear.
 
 ## Install
 
-Give this prompt to a coding agent, with the folder you want:
+You need Herdr, git, and macOS or Linux. Give this prompt to a coding agent:
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/PickleBoxer/herdr-mods/tree/main/agent-tasks
+Then follow "Set up your agents" in its README.md. Ask me before you change my files.
 ```
 
-Each folder's README has the manual steps and setup.
+When the agent is done, click **Tasks** at the top right of Herdr. The panel stays empty until an agent writes its first task.
 
-## Develop
+To copy the files yourself or to keep your own layout, follow the [manual steps](agent-tasks/README.md#install).
 
-Each folder is laid out like `~/.config/herdr-app`:
+## Contribute
 
-```text
-agent-tasks/
-├── README.md      how to install and use it
-├── RECIPE.md      the brief an agent can rebuild it from
-├── preview.png
-├── layouts/       only if it has a layout
-└── mods/<name>/
-```
-
-Link a mod from your clone, and run the command again after each edit, because Herdr doesn't notice changes in a linked folder:
-
-```sh
-ln -sfn "$PWD/agent-tasks/mods/agent-tasks" ~/.config/herdr-app/mods/agent-tasks
-```
-
-Check a change:
-
-```sh
-node --test */mods/*/*.test.mjs
-for t in */hooks/*.test.sh; do "$t"; done
-for m in */mods/*; do herdr-app check "$m"; done
-```
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the folder structure and how to test a change. For a bug or an idea, [open an issue](https://github.com/PickleBoxer/herdr-mods/issues).
 
 ## License
 
-[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), also [MIT](LICENSES/herdr-plugins.txt).
+[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), which is also [MIT](LICENSES/herdr-plugins.txt).
