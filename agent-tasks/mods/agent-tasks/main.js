@@ -1,5 +1,5 @@
 // The Tasks panel: the agents' tasks (.agents/tasks/) in the shown repo, from all its worktrees.
-// Look based on cc-tasks from https://github.com/digitaltracer/herdr-plugins (MIT).
+// Looks like Herdr's own sidebar. Started from cc-tasks in https://github.com/digitaltracer/herdr-plugins (MIT).
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";

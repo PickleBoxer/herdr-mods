@@ -89,7 +89,7 @@ herdr-app check agent-tasks/mods/agent-tasks
 
 ## Credits
 
-- The look of the Tasks panel is based on `cc-tasks` from [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), under the MIT license ([LICENSES/herdr-plugins.txt](LICENSES/herdr-plugins.txt)).
+- The first look of the Tasks panel was based on `cc-tasks` from [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), under the MIT license ([LICENSES/herdr-plugins.txt](LICENSES/herdr-plugins.txt)).
 - `agent-tabs` is a clone of Herdr's own `sheet-tabs` mod with a Tasks button, and the `tasks` layout is Herdr's `main` with the panel added.
 
 ## License
