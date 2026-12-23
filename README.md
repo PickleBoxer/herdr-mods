@@ -47,7 +47,6 @@ Keep work that changes code in several steps in `.agents/tasks/<slug>/` at the r
 - **Before you end a turn that changed code, update `todo.md`:** tick finished steps, add new decisions and assumptions under `## Notes`, and set `Status:`.
 - Before starting, list `.agents/tasks/` (search tools skip it) and continue the folder for this work if there is one. Never overwrite another folder.
 - Slug: the issue key plus a short title (`eng-123-order-export`), or only the title.
-- When you start or switch to a task and `$HC_TERMINAL_ID` is set, run `hc label $HC_TERMINAL_ID task=<slug>`, so the Tasks panel shows you on it.
 - Keep the folders out of git: create `.agents/tasks/.gitignore` with one line, `*`, if it isn't there.
 - Write `todo.md` before the first edit, and tick each step as soon as it is done and tested. Set `Status:` to `open`, `in-progress` or `done`, and leave out `Source:` without an issue:
 
@@ -71,7 +70,44 @@ Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
 - Add `plan.md` only for a design worth recording: `## Overview`, `## Architecture Decisions`, `## Open Questions`, `## Risks`.
 ````
 
-No hook is needed. If a task's "updated" time is old while its agent works, the agent isn't ticking its steps.
+If a task's "updated" time is old while its agent works, the agent isn't ticking its steps.
+
+### Show each agent on its own task
+
+The panel shows an agent's status on the task it works on. An agent that the play icon started is already matched to its task. For other agents the panel guesses: the task in progress in the agent's checkout that changed last. The guess can be wrong when a checkout has several tasks in progress. To make it exact, let the agent's terminal name the task.
+
+**Claude Code:** install the hook. When Claude Code changes a task's `todo.md`, the hook labels the agent's Herdr terminal with that task. It needs `jq` and `git`, and does nothing outside Herdr. Copy it from the clone:
+
+```sh
+mkdir -p ~/.claude/hooks
+cp herdr-mods/agent-tasks/hooks/herdr-task.sh ~/.claude/hooks/
+```
+
+Then add it to `~/.claude/settings.json`. If you already have `PostToolUse` hooks, add only the inner object to that list:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/herdr-task.sh" }]
+      }
+    ]
+  }
+}
+```
+
+The hook sets no label in two cases:
+
+- The command doesn't contain the task's folder name, for example after `cd` into the task folder.
+- The `todo.md` is in another worktree than the agent's folder.
+
+**Other agents (Codex, pi):** add this line to the instructions above:
+
+```markdown
+- When you start or switch to a task and `$HC_TERMINAL_ID` is set, run `hc label $HC_TERMINAL_ID task=<slug>`, so the Tasks panel shows you on it.
+```
 
 ## Develop
 
@@ -85,6 +121,7 @@ Check a change with:
 
 ```sh
 node --test agent-tasks/mods/agent-tasks/*.test.mjs
+agent-tasks/hooks/herdr-task.test.sh
 herdr-app check agent-tasks/mods/agent-tasks
 ```
 

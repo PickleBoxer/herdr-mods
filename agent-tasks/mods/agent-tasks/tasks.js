@@ -208,8 +208,9 @@ const checkoutOf = (checkouts, cwd) => checkouts.filter((c) => cwd === c || cwd?
 const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
-// The task folder an agent's terminal names, or null: its "task" label, which the agent sets itself
-// (hc label $HC_TERMINAL_ID task=<slug>), else the message startTab started it with.
+// The task folder an agent's terminal names, or null: its "task" label, set by the Claude Code hook
+// (hooks/herdr-task.sh) or by the agent (hc label $HC_TERMINAL_ID task=<slug>), else the message startTab
+// started it with.
 export function namedTask(terminal) {
   return terminal?.labels?.task || terminal?.argv?.join(" ").match(/Continue the task in \.agents\/tasks\/([^/\s]+)\//)?.[1] || null;
 }
