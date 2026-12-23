@@ -40,8 +40,11 @@ export function diffTab(task) {
   return { name: `Diff: ${task.branch ?? "detached"}`, folder: task.checkout, argv: ["sh", "-c", DIFF] };
 }
 
-// The pull request of the checkout's branch.
-export const PR = ["pr", "view", "--json", "number,url,state,statusCheckRollup"];
+// The pull request of the checkout's branch. Mods don't run in a shell, so direnv's hook never sets the folder's
+// GH_TOKEN for them. Plain gh when direnv is missing or the folder's .envrc isn't allowed.
+const GH = "gh pr view --json number,url,state,statusCheckRollup";
+export const PR = `direnv exec . true 2>/dev/null && exec direnv exec . ${GH}
+exec ${GH}`;
 
 const PASSED = ["SUCCESS", "NEUTRAL", "SKIPPED"];
 

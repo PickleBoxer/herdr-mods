@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, diffTab, parseChanges, parsePr } from "./branch.js";
+import { CHANGES, PR, diffTab, parseChanges, parsePr } from "./branch.js";
 
 test("what a branch changed since its base", (t) => {
   const base = mkdtempSync(join(tmpdir(), "changes-"));
@@ -41,6 +41,23 @@ test("what a branch changed since its base", (t) => {
   // The remote's default branch comes before a local main.
   git("update-ref", "refs/remotes/origin/main", "feat");
   assert.equal(read().commits, 0);
+});
+
+test("gh gets the folder's account from direnv, else the active one", (t) => {
+  const bin = mkdtempSync(join(tmpdir(), "gh-"));
+  t.after(() => rmSync(bin, { recursive: true }));
+  const program = (name, body) => writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  const account = () => {
+    const r = spawnSync("sh", ["-c", PR], { cwd: bin, encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin` } });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  program("gh", 'echo "${GH_TOKEN:-active} $1 $2"');
+  assert.equal(account(), "active pr view");
+  program("direnv", "exit 1"); // The .envrc isn't allowed.
+  assert.equal(account(), "active pr view");
+  program("direnv", 'shift 2; GH_TOKEN=folder exec "$@"');
+  assert.equal(account(), "folder pr view");
 });
 
 test("the branch's pull request and its checks", () => {

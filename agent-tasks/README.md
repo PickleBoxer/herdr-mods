@@ -83,4 +83,4 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 
 The panel starts Claude Code, or the installed agent you start most.
 
-Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. The panel asks GitHub every 3 minutes while it shows, and uses the network for nothing else. The only change it makes to your files is moving a task to the Trash.
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The panel asks GitHub every 3 minutes while it shows, and uses the network for nothing else. The only change it makes to your files is moving a task to the Trash.

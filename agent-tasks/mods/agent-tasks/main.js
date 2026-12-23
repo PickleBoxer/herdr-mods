@@ -112,7 +112,7 @@ export default class Tasks extends View {
       const cwd = task.checkout;
       this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", ["-c", CHANGES], { cwd, on }))));
       if (task.branch && !["main", "master"].includes(task.branch)) {
-        this.readBranch(cx, prKey(task), PR_POLL, async () => parsePr(stdout(await exec("gh", PR, { cwd, on }))));
+        this.readBranch(cx, prKey(task), PR_POLL, async () => parsePr(stdout(await exec("sh", ["-c", PR], { cwd, on }))));
       }
     }
   }

@@ -50,7 +50,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
 - From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `knownAgents`, `notify`, `run("agent.focus")`, `run("tab.new")`.
-- Programs: `sh`, `git`, `mktemp`, `awk`, `gh` (optional), `open` or `xdg-open`, `trash` or `gio`. The hook uses `bash`, `jq`, `git` and `hc`.
+- Programs: `sh`, `git`, `mktemp`, `awk`, `gh` and `direnv` (optional), `open` or `xdg-open`, `trash` or `gio`. The hook uses `bash`, `jq`, `git` and `hc`.
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
@@ -60,14 +60,14 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 ## Watch out
 
 - **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `visible()` in `main.js`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads `mods/agent-tasks/tasks.svg`.
-- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. Its only network use is `gh`. **Move to Trash** is the only change it makes to the person's files.
+- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. Its only network use is `gh`, which it runs through direnv when the folder's `.envrc` is allowed. **Move to Trash** is the only change it makes to the person's files.
 - **Hidden copies:** they keep their timers. Check the layout before reading.
 - **`stat`:** try `stat -c %Y` (GNU), then `stat -f %m` (BSD).
 - **Zoom:** `on_size_change` reports sizes after zoom. Divide by `settings().zoom`.
 - **Age text:** redraw once a minute even when the files are the same.
 - **Code fences:** skip them when parsing. They can hold example checkboxes.
 - **New files in the diff:** add them with `--intent-to-add` to a copy of the index (`GIT_INDEX_FILE`), never to the repo's own.
-- **`gh` account:** a mod uses `gh`'s active account, not a `GH_TOKEN` your shell sets per folder.
+- **`gh` account:** mods don't run in a shell, so they miss a `GH_TOKEN` that direnv sets per folder. Run `gh` through `direnv exec .` when that works, else plain.
 - **`agent-tabs`:** compare it with `sheet-tabs` after a Herdr update.
 - **Hook:** it sets no label when the command doesn't contain the task's folder name, or when `todo.md` is in another worktree than the agent's folder.
 - **Limits:** the first 64 KB of each file. Windows needs WSL.
