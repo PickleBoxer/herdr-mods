@@ -12,7 +12,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
   - Each task is a 30 px row: a chevron, the title (`foreground` in progress, else `muted`), a 44 × 4 px progress bar and the count of finished steps, such as 2/4. The bar is `working`, and `ansi2` with the count when the task is done. It hides when the panel is under 320 px wide. The tooltip is the branch.
   - The agent in the task's checkout: a **Needs you** chip (`blocked` on a tint of it) when it waits for an answer, a **Finished** chip (`done`, the same way) when it finished while you weren't looking, a turning `working` spinner while it works. Nothing for an idle agent.
-  - On hover, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
+  - On hover, a play icon, **Start an agent**, on tasks that aren't done and have no working or waiting agent, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
 - **Unfolded task:** under its row, with a `border` line on the left.
   - One line: the source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago", each after a small icon.
   - The goal, in `muted`.
@@ -26,7 +26,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Order:** within each status, the current checkout first, and in each checkout the task whose folder name or source has the branch's issue key (`feat/eng-123-export` matches `eng-123-order-export`).
 - **Folds:** a click on a task or on Notes folds or unfolds it. The first task in progress starts unfolded, with its notes.
-- **Clicks:** the chip or spinner goes to the agent. The source issue opens in the browser when `Source:` has a web address. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. Both are hidden for repos on other machines.
+- **Clicks:** the chip or spinner goes to the agent. The source issue opens in the browser when `Source:` has a web address. **Start an agent** opens a tab named after the task in the shown space, in the task's checkout, and tells the agent to continue that task folder. It starts Claude Code when it's installed, else the installed agent you start most, always a new one because an idle agent can still be full of other work. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. The last two are hidden for repos on other machines.
 - **Tasks button:** opens the panel, or hides it when it already shows Tasks.
 - **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. Only the spinner animates.
 
@@ -37,10 +37,10 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - `main.js`: the view.
   - `tasks.js`: the shell script that prints the task files and the parser for its output.
   - `visible.js`: whether the layout shows the mod.
-  - `tasks.svg`, `trash.svg`: the icons of the Tasks button and of **Move to Trash**.
+  - `tasks.svg`, `trash.svg`, `play.svg`: the icons of the Tasks button, **Move to Trash** and **Start an agent**.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks button.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
-- From `herdr`: `spaces`, `panes`, `agents`, `focused`, `layout`, `window`, `props`, `theme`, `checking`, `exec`, `run("agent.focus")`.
+- From `herdr`: `spaces`, `panes`, `agents`, `focused`, `layout`, `window`, `props`, `theme`, `checking`, `exec`, `knownAgents`, `notify`, `run("agent.focus")`, `run("tab.new")`.
 - Programs: `sh` and `git` (`rev-parse`, `worktree list`) to read. `open` or `xdg-open` for the pencil and the issue, `trash` or `gio` for the Trash.
 
 The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:

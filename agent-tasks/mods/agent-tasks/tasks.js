@@ -10,6 +10,7 @@
 //   byStatus       tasks in progress first, then open, then done
 //   parseCheckouts    the folders of all worktrees in SCRIPT's output
 //   agentsOn       which agent to show on each task
+//   startTab       the tab.new arguments that start an agent on a task
 //   parseSource    a "Source:" value as its name and web address
 //   parseTodo, parsePlan    one file each
 //
@@ -222,6 +223,16 @@ export function agentsOn(tasks, checkouts, agents) {
     }
   }
   return found;
+}
+
+// The tab.new arguments that start an agent on a task: Claude Code when it's installed, else the agent
+// started most. Null without one. `known` is Herdr's knownAgents().
+export function startTab(task, known) {
+  const installed = known.filter((a) => a.installed), agent = installed.find((a) => a.key === "claude") ?? installed[0];
+  return agent ? {
+    name: task.title, folder: task.checkout, argv: agent.run,
+    task: `Continue the task in .agents/tasks/${task.slug}/. Read its todo.md first, and plan.md if there is one.`,
+  } : null;
 }
 
 // "ENG-123 (https://...)", "[ENG-123](https://...)" or only an address, as { label, url }. Only web addresses count.

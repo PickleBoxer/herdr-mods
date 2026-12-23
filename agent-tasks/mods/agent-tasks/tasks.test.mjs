@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, TRASH, agentsOn, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo } from "./tasks.js";
+import { SCRIPT, TRASH, agentsOn, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo, startTab } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -170,6 +170,16 @@ test("a finished agent is on the done task it just changed", () => {
   assert.deepEqual(on([old, task("later", "done", -1), task("open", "open", 1)]), []);
   assert.deepEqual(on([last], { status: "working" }), []);
   assert.deepEqual(on([last], { since: null }), []);
+});
+
+test("starts Claude Code on a task, else the first installed agent", () => {
+  const task = { title: "Export orders", slug: "eng-1-export", checkout: "/r/trees/a" };
+  const agent = (key, installed) => ({ key, installed, run: [key] });
+  const tab = startTab(task, [agent("pi", true), agent("claude", true)]);
+  assert.deepEqual([tab.name, tab.folder, tab.argv], ["Export orders", "/r/trees/a", ["claude"]]);
+  assert.match(tab.task, /\.agents\/tasks\/eng-1-export\/.*todo\.md/);
+  assert.deepEqual(startTab(task, [agent("codex", false), agent("pi", true), agent("claude", false)]).argv, ["pi"]);
+  assert.equal(startTab(task, [agent("claude", false)]), null);
 });
 
 test("moves a folder with the trash command there is, and never deletes it", (t) => {

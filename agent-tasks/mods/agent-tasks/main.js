@@ -3,8 +3,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, notify, run, settings, theme, window, layout, props } from "herdr";
-import { SCRIPT, TRASH, agentsOn, ago, byStatus, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
+import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, theme, window, layout, props } from "herdr";
+import { SCRIPT, TRASH, agentsOn, ago, byStatus, parseCheckouts, parseOutput, parseSource, startTab } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
@@ -55,6 +55,7 @@ export default class Tasks extends View {
     this.hovered = null;
     this.width = null;
     this.readAt = 0;
+    this.starting = false;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
     cx.timer.every(POLL, (cx) => { if (visible()) this.refresh(cx); });
@@ -109,6 +110,21 @@ export default class Tasks extends View {
     });
   }
 
+  // In a new tab, not in an idle agent: that one can still be full of other work.
+  start(task, cx) {
+    if (this.starting) return;
+    this.starting = true;
+    const space = spaces().find((s) => s.active), { on } = location();
+    cx.spawn(async () => {
+      try {
+        const tab = startTab(task, await knownAgents({ on }));
+        if (tab) run("tab.new", { space: space.id, ...tab });
+        else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+      } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
+      this.starting = false;
+    });
+  }
+
   rowButton(t, id, label, glyph, click) {
     return div().id(id).p(2).flex_none().rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(label)
       .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(glyph);
@@ -136,6 +152,9 @@ export default class Tasks extends View {
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
+      // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
+      .when(hovered && !done && (!agent || agent.status === "done") && spaces().some((s) => s.active && s.machine === location().on), (el) => el
+        .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/play.svg").size(13), (cx) => this.start(task, cx))))
       // These work on this computer's files, so only for tasks on this computer.
       .when(hovered && !location().on, (el) => el
         .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
