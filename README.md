@@ -47,6 +47,7 @@ Keep work that changes code in several steps in `.agents/tasks/<slug>/` at the r
 - **Before you end a turn that changed code, update `todo.md`:** tick finished steps, add new decisions and assumptions under `## Notes`, and set `Status:`.
 - Before starting, list `.agents/tasks/` (search tools skip it) and continue the folder for this work if there is one. Never overwrite another folder.
 - Slug: the issue key plus a short title (`eng-123-order-export`), or only the title.
+- When you start or switch to a task and `$HC_TERMINAL_ID` is set, run `hc label $HC_TERMINAL_ID task=<slug>`, so the Tasks panel shows you on it.
 - Keep the folders out of git: create `.agents/tasks/.gitignore` with one line, `*`, if it isn't there.
 - Write `todo.md` before the first edit, and tick each step as soon as it is done and tested. Set `Status:` to `open`, `in-progress` or `done`, and leave out `Source:` without an issue:
 

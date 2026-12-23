@@ -22,7 +22,11 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 ## How it behaves
 
-- **Agent status:** an agent, in any tab on the shown machine, is on the first task in progress of the checkout its folder is in. When worktrees sit inside each other, the inner one counts. Without a task in progress, a finished agent is on the done task whose `todo.md` changed last in the 30 minutes before it finished, because agents often set the task to done in their last turn. With several agents on a task, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent.
+- **Agent status:** which task an agent, in any tab on the shown machine, is on:
+  - The task its terminal names, in the checkout its folder is in: the terminal's `task` label (`hc label $HC_TERMINAL_ID task=<slug>`, set by the agent), else the message **Start an agent** started it with.
+  - Without one, the task in progress there that changed last and that no other agent names. This is a guess.
+  - A done task counts only for a finished agent, when its `todo.md` changed in the 30 minutes before the agent finished, because agents often set the task to done in their last turn.
+  - When worktrees sit inside each other, the inner one counts. With several agents on a task, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent.
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Order:** within each status, the current checkout first, and in each checkout the task whose folder name or source has the branch's issue key (`feat/eng-123-export` matches `eng-123-order-export`).
 - **Folds:** a click on a task or on Notes folds or unfolds it. The first task in progress starts unfolded, with its notes.
@@ -40,7 +44,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - `tasks.svg`, `trash.svg`, `play.svg`: the icons of the Tasks button, **Move to Trash** and **Start an agent**.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks button.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
-- From `herdr`: `spaces`, `panes`, `agents`, `focused`, `layout`, `window`, `props`, `theme`, `checking`, `exec`, `knownAgents`, `notify`, `run("agent.focus")`, `run("tab.new")`.
+- From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `theme`, `checking`, `exec`, `knownAgents`, `notify`, `run("agent.focus")`, `run("tab.new")`.
 - Programs: `sh` and `git` (`rev-parse`, `worktree list`) to read. `open` or `xdg-open` for the pencil and the issue, `trash` or `gio` for the Trash.
 
 The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:

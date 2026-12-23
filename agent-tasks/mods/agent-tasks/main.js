@@ -3,8 +3,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, theme, window, layout, props } from "herdr";
-import { SCRIPT, TRASH, agentsOn, ago, byStatus, parseCheckouts, parseOutput, parseSource, startTab } from "./tasks.js";
+import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, terminals, theme, window, layout, props } from "herdr";
+import { SCRIPT, TRASH, agentsOn, ago, byStatus, namedTask, parseCheckouts, parseOutput, parseSource, startTab } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
@@ -29,11 +29,12 @@ function location() {
 }
 const key = () => JSON.stringify(location());
 
-// Agents on the shown machine, in any tab, with their folder.
+// Agents on the shown machine, in any tab, with their folder and the task they name.
 function agentsHere() {
-  const { on } = location(), all = panes();
+  const { on } = location(), all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
-    .map((a) => ({ address: a.address, status: a.status, since: a.since, cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
+    .map((a) => ({ address: a.address, status: a.status, since: a.since, slug: namedTask(terms.get(a.address)),
+      cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
 }
 
 // A copy can sit in the layout, in an overlay or in a pane. Hidden copies don't read.

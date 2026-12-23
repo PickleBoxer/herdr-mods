@@ -10,6 +10,7 @@
 //   byStatus       tasks in progress first, then open, then done
 //   parseCheckouts    the folders of all worktrees in SCRIPT's output
 //   agentsOn       which agent to show on each task
+//   namedTask      the task an agent's terminal says it is on
 //   startTab       the tab.new arguments that start an agent on a task
 //   parseSource    a "Source:" value as its name and web address
 //   parseTodo, parsePlan    one file each
@@ -207,20 +208,31 @@ const checkoutOf = (checkouts, cwd) => checkouts.filter((c) => cwd === c || cwd?
 const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
-// The agent to show on each task, by the task's folder. Agents are { cwd, status, since, ... }. An agent is on
-// the first task in progress of its checkout. A finished one often set its task to done in its last turn,
-// so without a task in progress it is on the done task that changed shortly before it finished.
+// The task folder an agent's terminal names, or null: its "task" label, which the agent sets itself
+// (hc label $HC_TERMINAL_ID task=<slug>), else the message startTab started it with.
+export function namedTask(terminal) {
+  return terminal?.labels?.task || terminal?.argv?.join(" ").match(/Continue the task in \.agents\/tasks\/([^/\s]+)\//)?.[1] || null;
+}
+
+// The agent to show on each task, by the task's folder. Agents are { cwd, status, since, slug, ... }, with
+// slug from namedTask. An agent is on the task it names, in its own checkout. Without one it is on the task in
+// progress there that changed last, but not on one that another agent names. A finished agent often set its
+// task to done in its last turn, so a done task counts when it changed shortly before the agent finished.
 export function agentsOn(tasks, checkouts, agents) {
+  const here = (agent) => { const c = checkoutOf(checkouts, agent.cwd); return tasks.filter((x) => x.checkout === c); };
+  const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
+    && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
+  const active = agents.filter((a) => URGENCY.includes(a.status));
+  const named = new Map(active.map((a) => [a, a.slug && here(a).find((x) => x.slug === a.slug && (x.status !== "done" || justDone(a, x)))]));
+  const claimed = new Set(named.values());
+  const guess = (agent) => {
+    const free = here(agent).filter((x) => !claimed.has(x)).sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0));
+    return free.find((x) => x.status === "in-progress") ?? free.find((x) => justDone(agent, x));
+  };
   const found = new Map();
-  for (const status of URGENCY) {
-    for (const agent of agents.filter((a) => a.status === status)) {
-      const checkout = checkoutOf(checkouts, agent.cwd), here = tasks.filter((x) => x.checkout === checkout);
-      const task = here.find((x) => x.status === "in-progress") ?? (status === "done" && agent.since
-        ? here.filter((x) => x.status === "done" && x.updated <= agent.since && x.updated > agent.since - LAST_TURN)
-          .sort((a, b) => b.updated - a.updated)[0]
-        : null);
-      if (task && !found.has(task.dir)) found.set(task.dir, agent);
-    }
+  for (const agent of active.toSorted((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status))) {
+    const task = named.get(agent) ?? guess(agent);
+    if (task && !found.has(task.dir)) found.set(task.dir, agent);
   }
   return found;
 }
