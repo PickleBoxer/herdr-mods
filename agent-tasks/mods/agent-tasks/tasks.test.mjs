@@ -1,11 +1,11 @@
 // node --test agent-tasks/mods/agent-tasks/tasks.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseTodo, waitingOn } from "./tasks.js";
+import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseTodo, waitingOn } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -149,4 +149,26 @@ test("a waiting agent is on the first task in progress of its checkout", () => {
   assert.deepEqual(on("/r/trees/a/src", "/r/src"), [["a1", "/r/trees/a/src"], ["m1", "/r/src"]]);
   assert.deepEqual(on("/r", "/r/src"), [["m1", "/r"]]);
   assert.deepEqual(on("/r/trees/empty", "/r2", null), []);
+});
+
+test("moves a folder with the trash command there is, and never deletes it", (t) => {
+  const base = mkdtempSync(join(tmpdir(), "agent trash "));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const folder = join(base, "a task");
+  mkdirSync(folder);
+  // Stubs that print their arguments, so the test doesn't touch the real Trash.
+  const bin = (name, ...commands) => {
+    mkdirSync(join(base, name));
+    for (const c of commands) {
+      writeFileSync(join(base, name, c), `#!/bin/sh\nprintf '%s|' ${c} "$@"`);
+      chmodSync(join(base, name, c), 0o755);
+    }
+    return spawnSync("/bin/sh", ["-c", TRASH, "sh", folder], { env: { PATH: join(base, name) }, encoding: "utf8" });
+  };
+  assert.equal(bin("mac", "trash", "gio").stdout, `trash|${folder}|`);
+  assert.equal(bin("linux", "gio").stdout, `gio|trash|${folder}|`);
+  const none = bin("none");
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /Needs the trash or gio command/);
+  assert.ok(existsSync(folder));
 });

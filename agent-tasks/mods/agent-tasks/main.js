@@ -3,8 +3,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, run, theme, window, layout, props } from "herdr";
-import { SCRIPT, ago, byStatus, parseCheckouts, parseOutput, waitingOn } from "./tasks.js";
+import { spaces, panes, agents, focused, checking, exec, notify, run, theme, window, layout, props } from "herdr";
+import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, waitingOn } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
@@ -91,6 +91,25 @@ export default class Tasks extends View {
       .on_click((_e, cx) => { this.folds.set(key, !open); cx.notify(); });
   }
 
+  // The folder isn't in git, so it goes to the Trash instead of being deleted.
+  remove(task, cx) {
+    cx.spawn(async (cx) => {
+      let error = null;
+      try {
+        const r = await exec("sh", ["-c", TRASH, "sh", task.dir]);
+        if (r.code !== 0) error = r.stderr.trim() || `exit code ${r.code}`;
+      } catch (e) { error = String(e); }
+      if (error) notify({ title: "Cannot move the task to the Trash", body: error, level: "error" });
+      else this.tasks = this.tasks.filter((x) => x.dir !== task.dir);
+      cx.notify();
+    });
+  }
+
+  rowButton(t, id, label, glyph, click) {
+    return div().id(id).p(2).flex_none().rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(label)
+      .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(glyph);
+  }
+
   taskRow(t, task, key, open, agent) {
     const hovered = this.hovered === task.dir;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
@@ -105,11 +124,11 @@ export default class Tasks extends View {
         .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().hover((s) => s.bg(t.blocked + "38")).tooltip("Go to the agent")
         .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); })
         .child("Needs you")))
-      // Opens an app on this computer, so only for tasks on this computer.
-      .when(hovered && !location().on, (el) => el.child(div().id(`open-${task.dir}`).p(2).flex_none().rounded(4).text_color(t.dim)
-        .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Open todo.md")
-        .on_click((_e, cx) => { cx.stop_propagation(); exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`]); })
-        .child(icon("square-pen", 13))))
+      // These work on this computer's files, so only for tasks on this computer.
+      .when(hovered && !location().on, (el) => el
+        .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
+        .when(task.status === "done", (el) => el.child(this.rowButton(t, `remove-${task.dir}`, "Move to Trash",
+          svg("mods/agent-tasks/trash.svg").size(13), (cx) => this.remove(task, cx)))))
       .child(div().flex_none().text_size(11.5).text_color(t.dim)
         .child(`${task.steps.filter((s) => s.state === "done").length}/${task.steps.length}`));
   }

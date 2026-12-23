@@ -1,10 +1,11 @@
 // Reads agents' task folders for the Tasks panel. Agents write them (pickle's references/task-folder.md
-// defines the format); this only reads. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
+// defines the format); the panel reads them and can move a done task to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
 //   todo.md    title, "Status:", "Source:", the steps (checkboxes or "## Task N" blocks), and "## Notes":
 //              "Decision:", "Assumption:" and "Not done:" lines
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Open Questions, Risks
 //
 //   SCRIPT         shell script that prints the files of every worktree, run by main.js every 5 s while shown
+//   TRASH          shell script that moves the folder $1 to the Trash (macOS, or gio on Linux)
 //   parseOutput    its output as tasks: this checkout's first, the branch's own task before the others
 //   byStatus       tasks in progress first, then open, then done
 //   parseCheckouts    the folders of all worktrees in SCRIPT's output
@@ -34,6 +35,11 @@ git worktree list --porcelain | while IFS= read -r line; do
   esac
 done
 exit 0`;
+
+export const TRASH = `
+if command -v trash >/dev/null; then trash "$1"
+elif command -v gio >/dev/null; then gio trash "$1"
+else echo "Needs the trash or gio command" >&2; exit 1; fi`;
 
 const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|`/g, "").trim();
 

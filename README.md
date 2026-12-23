@@ -30,11 +30,11 @@ To keep your own layout, copy only `mods/agent-tasks` and open the panel one of 
 
 To update, copy the files again from a new clone.
 
-The panel runs `git` and `sh` to read the task files, every 5 seconds while it shows. It never writes to them and doesn't use the network.
+The panel runs `git` and `sh` to read the task files, every 5 seconds while it shows. It never edits them. The only change it can make is moving a done task's folder to the Trash, when you click that icon. It doesn't use the network.
 
 ## Set up your agents
 
-The panel only reads. Your agents write the files, so tell them how. If you use the [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code, its skills already do. Otherwise add the text below to one of these files:
+The panel doesn't write task files. Your agents do, so tell them how. If you use the [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code, its skills already do. Otherwise add the text below to one of these files:
 
 - **For you, in every project:** `~/.claude/CLAUDE.md` in your home folder (Claude Code).
 - **For everyone in one repo:** `CLAUDE.md` in the repo's root, or `AGENTS.md` for other agents.

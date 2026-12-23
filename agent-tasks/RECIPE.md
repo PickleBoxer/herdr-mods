@@ -12,7 +12,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
   - Each task is a 30 px row: a chevron, the title (`foreground` in progress, else `muted`) and the count of finished steps, such as 2/4. The tooltip is the branch.
   - A **Needs you** chip (`blocked` on a tint of it) when an agent in the task's checkout waits for an answer.
-  - A pencil icon on hover, **Open todo.md**.
+  - On hover, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
 - **Unfolded task:** under its row, with a `border` line on the left.
   - One `dim` line: the source issue, the branch and "updated 5m ago".
   - The goal, in `muted`.
@@ -26,7 +26,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Order:** within each status, the current checkout first, and in each checkout the task whose folder name or source has the branch's issue key (`feat/eng-123-export` matches `eng-123-order-export`).
 - **Folds:** a click on a task or on Notes folds or unfolds it. The first task in progress starts unfolded, with its notes.
-- **Clicks:** the chip goes to the agent. **Open todo.md** opens VS Code, else the default editor. It is hidden for repos on other machines.
+- **Clicks:** the chip goes to the agent. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. Both are hidden for repos on other machines.
 - **Tasks button:** opens the panel, or hides it when it already shows Tasks.
 - **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. Nothing animates.
 
@@ -37,11 +37,11 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - `main.js`: the view.
   - `tasks.js`: the shell script that prints the task files and the parser for its output.
   - `visible.js`: whether the layout shows the mod.
-  - `tasks.svg`: the button's icon.
+  - `tasks.svg`, `trash.svg`: the icons of the Tasks button and of **Move to Trash**.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks button.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
 - From `herdr`: `spaces`, `panes`, `agents`, `focused`, `layout`, `window`, `props`, `theme`, `checking`, `exec`, `run("agent.focus")`.
-- Programs: `sh` and `git` (`rev-parse`, `worktree list`) to read. `open` or `xdg-open` for the button.
+- Programs: `sh` and `git` (`rev-parse`, `worktree list`) to read. `open` or `xdg-open` for the pencil, `trash` or `gio` for the Trash.
 
 The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 
