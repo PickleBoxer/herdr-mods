@@ -30,7 +30,25 @@ To keep your own layout, copy only `mods/agent-tasks` and open the panel one of 
 
 To update, copy the files again from a new clone.
 
-The panel runs `git` and `sh` to read the task files, every 5 seconds while it shows, and to count what the branch of an unfolded task changed, every 30 seconds. It never edits those files. The only change it can make is moving a done task's folder to the Trash, when you click that icon. The play icon on a task starts an agent on it in a new tab: Claude Code, or the installed agent you start most. **Review diff** opens a new tab with everything the branch changed since its base, committed or not. With the [GitHub CLI](https://cli.github.com) (`gh`) installed and signed in, the panel also shows the pull request of an unfolded task's branch and whether its checks passed. It asks GitHub every 3 minutes, only while it shows, and never for `main` or `master`. That is its only use of the network. Without `gh` it shows no pull request.
+## What the panel can do
+
+| Click | What happens |
+|---|---|
+| A task | Shows its goal, steps, notes and branch |
+| The play icon | Starts an agent on the task in a new tab |
+| **Needs you**, **Finished** or the spinner | Goes to the agent |
+| The issue key | Opens the issue, when `Source:` has a web address |
+| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work |
+| `#42` | Opens the branch's pull request |
+| **Fix CI** | Starts an agent on the pull request's failed checks |
+| The pencil icon | Opens `todo.md` |
+| The trash icon | Moves a done task's folder to the Trash |
+
+The panel starts Claude Code, or the installed agent you start most.
+
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), installed and signed in. The panel asks GitHub every 3 minutes, only while it shows, and never for `main` or `master`. It doesn't use the network for anything else.
+
+The panel never edits your files. Moving a task to the Trash is the only change it makes itself.
 
 ## Set up your agents
 
@@ -74,16 +92,18 @@ If a task's "updated" time is old while its agent works, the agent isn't ticking
 
 ### Show each agent on its own task
 
-The panel shows an agent's status on the task it works on. An agent that the play icon started is already matched to its task. For other agents the panel guesses: the task in progress in the agent's checkout that changed last. The guess can be wrong when a checkout has several tasks in progress. To make it exact, let the agent's terminal name the task.
+When a checkout has several tasks in progress, the panel guesses that an agent is on the one that changed last. Agents that the panel started are always matched. For other agents, set a label.
 
-**Claude Code:** install the hook. When Claude Code changes a task's `todo.md`, the hook labels the agent's Herdr terminal with that task. It needs `jq` and `git`, and does nothing outside Herdr. Copy it from the clone:
+**Claude Code:** install the hook. It sets the label when Claude Code changes a task's `todo.md`. It needs `jq` and `git`.
+
+Copy the hook from the clone:
 
 ```sh
 mkdir -p ~/.claude/hooks
 cp herdr-mods/agent-tasks/hooks/herdr-task.sh ~/.claude/hooks/
 ```
 
-Then add it to `~/.claude/settings.json`. If you already have `PostToolUse` hooks, add only the inner object to that list:
+Then add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, add only the object with `matcher` to it:
 
 ```json
 {
@@ -98,7 +118,7 @@ Then add it to `~/.claude/settings.json`. If you already have `PostToolUse` hook
 }
 ```
 
-The hook sets no label in two cases:
+The hook doesn't set the label in these cases:
 
 - The command doesn't contain the task's folder name, for example after `cd` into the task folder.
 - The `todo.md` is in another worktree than the agent's folder.
