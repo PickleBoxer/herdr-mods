@@ -12,19 +12,27 @@ const LAST_TURN = 30 * 60_000;
 // (hooks/herdr-task.sh) or by the agent (hc label $HC_TERMINAL_ID task=<slug>), else the message startTab
 // started it with.
 export function namedTask(terminal) {
-  return terminal?.labels?.task || terminal?.argv?.join(" ").match(/Continue the task in \.agents\/tasks\/([^/\s]+)\//)?.[1] || null;
+  return terminal?.labels?.task || started(terminal)?.[2] || null;
+}
+const started = (terminal) => terminal?.argv?.join(" ").match(/(Continue|Fix CI for) the task in \.agents\/tasks\/([^/\s]+)\//);
+
+// Whether startTab started the agent to fix CI, and it is still on that task.
+export function fixesCi(terminal) {
+  const [, kind, slug] = started(terminal) ?? [];
+  return kind === "Fix CI for" && slug === namedTask(terminal);
 }
 
-// The agent to show on each task, by the task's folder. Agents are { cwd, status, since, slug, ... }, with
-// slug from namedTask. An agent is on the task it names, in its own checkout. Without one it is on the task in
+// The agent to show on each task, by the task's folder. Agents are { cwd, status, since, slug, fixing, ... },
+// with slug from namedTask and fixing from fixesCi. An agent is on the task it names, in its own checkout. Without one it is on the task in
 // progress there that changed last, but not on one that another agent names. A finished agent often set its
 // task to done in its last turn, so a done task counts when it changed shortly before the agent finished.
+// It also counts for an agent that fixes its CI.
 export function agentsOn(tasks, checkouts, agents) {
   const here = (agent) => { const c = checkoutOf(checkouts, agent.cwd); return tasks.filter((x) => x.checkout === c); };
   const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
     && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
   const active = agents.filter((a) => URGENCY.includes(a.status));
-  const named = new Map(active.map((a) => [a, a.slug && here(a).find((x) => x.slug === a.slug && (x.status !== "done" || justDone(a, x)))]));
+  const named = new Map(active.map((a) => [a, a.slug && here(a).find((x) => x.slug === a.slug && (x.status !== "done" || a.fixing || justDone(a, x)))]));
   const claimed = new Set(named.values());
   const guess = (agent) => {
     const free = here(agent).filter((x) => !claimed.has(x)).sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0));
@@ -38,12 +46,16 @@ export function agentsOn(tasks, checkouts, agents) {
   return found;
 }
 
-// The tab.new arguments that start an agent on a task: Claude Code when it's installed, else the agent
-// started most. Null without one. `known` is Herdr's knownAgents().
-export function startTab(task, known) {
+// The tab.new arguments that start an agent on a task, or on the failed checks of its pull request: Claude Code
+// when it's installed, else the agent started most. Null without one. `known` is Herdr's knownAgents().
+// namedTask and fixesCi find the task in the message.
+export function startTab(task, known, pr = null) {
   const installed = known.filter((a) => a.installed), agent = installed.find((a) => a.key === "claude") ?? installed[0];
-  return agent ? {
-    name: task.title, folder: task.checkout, argv: agent.run,
-    task: `Continue the task in .agents/tasks/${task.slug}/. Read its todo.md first, and plan.md if there is one.`,
-  } : null;
+  if (!agent) return null;
+  const read = `the task in .agents/tasks/${task.slug}/. Read its todo.md first, and plan.md if there is one.`;
+  return {
+    name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv: agent.run,
+    task: pr ? `Fix CI for ${read} Checks failed on ${pr.url}. Find them with "gh pr checks" and read their logs with `
+      + `"gh run view --log-failed". Fix only what made them fail.` : `Continue ${read}`,
+  };
 }

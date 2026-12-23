@@ -1,7 +1,7 @@
 // node --test agent-tasks/mods/agent-tasks/agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsOn, namedTask, startTab } from "./agents.js";
+import { agentsOn, fixesCi, namedTask, startTab } from "./agents.js";
 import { parseCheckouts } from "./tasks.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
@@ -58,6 +58,25 @@ test("a finished agent is on the done task it just changed", () => {
   assert.deepEqual(on([old, task("later", "done", -1), task("open", "open", 1)]), []);
   assert.deepEqual(on([last], { status: "working" }), []);
   assert.deepEqual(on([last], { since: null }), []);
+});
+
+test("an agent that fixes a task's CI", () => {
+  const task = { title: "A", slug: "a", dir: "/r/.agents/tasks/a", checkout: "/r", status: "done", updated: 0 };
+  const known = [{ key: "claude", installed: true, run: ["claude"] }];
+  const tab = startTab(task, known, { number: 42, url: "https://github.com/acme/shop/pull/42" });
+  assert.equal(tab.name, "Fix CI: A");
+  assert.match(tab.task, /https:\/\/github\.com\/acme\/shop\/pull\/42\. /);
+  const terminal = { argv: ["claude", tab.task] };
+  assert.equal(namedTask(terminal), "a");
+  assert.equal(fixesCi(terminal), true);
+  assert.equal(fixesCi({ ...terminal, labels: { task: "a" } }), true);
+  assert.equal(fixesCi({ ...terminal, labels: { task: "b" } }), false);
+  assert.equal(fixesCi({ argv: ["claude", startTab(task, known).task] }), false);
+  assert.equal(fixesCi(undefined), false);
+  // It shows on a done task. Another agent that still names that task doesn't.
+  const shown = (fixing) => agentsOn([task], ["/r"], [{ cwd: "/r", status: "working", slug: "a", fixing }]).size;
+  assert.equal(shown(true), 1);
+  assert.equal(shown(false), 0);
 });
 
 test("starts Claude Code on a task, else the first installed agent", () => {

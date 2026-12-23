@@ -15,7 +15,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - On hover, a play icon, **Start an agent**, on tasks that aren't done and have no working or waiting agent, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
 - **Unfolded task:** under its row, with a `border` line on the left.
   - One line: the source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago", each after a small icon.
-  - What the branch changed since its base, in `dim`: "2 commits · 4 files", then +106 in `ansi2` and −1 in `ansi1`. Then the branch's pull request: #42 in `accent`, and its state: passed in `ansi2`, failed in `ansi1`, running in `working`, merged or closed in `dim`. At the right, **Review diff** in `muted`. The line hides when there is no change and no pull request.
+  - What the branch changed since its base, in `dim`: "2 commits · 4 files", then +106 in `ansi2` and −1 in `ansi1`. Then the branch's pull request: #42 in `accent`, and its state: passed in `ansi2`, failed in `ansi1`, running in `working`, merged or closed in `dim`. A **Fix CI** chip (`ansi1` on a tint of it) takes the place of "failed" when no agent works on the task or waits there. At the right, **Review diff** in `muted`. The line hides when there is no change and no pull request.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished step and a ring for the rest.
   - **Notes** with their count, one more fold. Each note starts with its kind: Decision, Assumption, Note, Question, Risk or Not done. Only Question has a color, `blocked`.
@@ -35,6 +35,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Changes:** the numbers belong to the branch, so tasks in one checkout show the same ones. They count commits, uncommitted work and new files, without `.agents/`. The base is where the branch left the first of `origin/HEAD`, `origin/main`, `origin/master`, `main` and `master` that exists. Without one, only uncommitted work counts.
 - **Review diff:** opens a tab in the task's checkout with the same changes in git's pager. Always a new tab, so the diff is current. It doesn't use Herdr's Changes panel, because that shows only uncommitted work.
 - **Pull request:** the one `gh` finds for the checkout's branch, never for `main` or `master`. One failed check makes it failed, else one unfinished check makes it running. A check that ran again counts once, with its last run. A click opens the pull request. Nothing shows when `gh` is missing, signed out or finds none.
+- **Fix CI:** starts an agent as **Start an agent** does, in a tab named "Fix CI: " and the task. Its message names the task folder and the pull request, and tells it to find the failed checks with `gh`. This agent also shows on a done task. The message leaves out the names of the checks, because a stranger's pull request can set them.
 - **Tasks button:** opens the panel, or hides it when it already shows Tasks.
 - **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. The changes are counted every 30 seconds, and the pull request is read every 3 minutes, both only in checkouts with an unfolded task. Only the spinner animates.
 

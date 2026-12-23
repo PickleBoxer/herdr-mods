@@ -4,7 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, terminals, theme, window, layout, props } from "herdr";
-import { agentsOn, namedTask, startTab } from "./agents.js";
+import { agentsOn, fixesCi, namedTask, startTab } from "./agents.js";
 import { CHANGES, PR, diffTab, parseChanges, parsePr } from "./branch.js";
 import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
@@ -19,9 +19,6 @@ const NOTE = {
   decision: "Decision", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
 };
 
-// Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
-const changesKey = (task) => `changes ${task.checkout} ${task.branch}`;
-const prKey = (task) => `pr ${task.checkout} ${task.branch}`;
 const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.stdout; };
 
 const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
@@ -35,12 +32,16 @@ function location() {
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 const key = () => JSON.stringify(location());
+// Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
+const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch]);
+const prKey = (task) => JSON.stringify(["pr", location().on, task.checkout, task.branch]);
 
 // Agents on the shown machine, in any tab, with their folder and the task they name.
 function agentsHere() {
   const { on } = location(), all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
     .map((a) => ({ address: a.address, status: a.status, since: a.since, slug: namedTask(terms.get(a.address)),
+      fixing: fixesCi(terms.get(a.address)),
       cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
 }
 
@@ -60,7 +61,7 @@ export default class Tasks extends View {
     this.output = null;
     this.message = "Loading tasks…";
     this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
-    this.branches = new Map(); // { at, running, value } by changesKey and prKey.
+    this.branches = new Map(); // { at, running, value } by changesKey and prKey. Kept when the focus moves, so gh isn't asked again.
     this.hovered = null;
     this.width = null;
     this.readAt = 0;
@@ -73,7 +74,7 @@ export default class Tasks extends View {
   refresh(cx) {
     const at = key();
     if (this.reading === at || checking()) return;
-    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.branches.clear(); this.message = "Loading tasks…"; }
+    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.message = "Loading tasks…"; }
     this.reading = at;
     this.readAt = Date.now();
     const { cwd, on } = location();
@@ -134,6 +135,9 @@ export default class Tasks extends View {
   // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
   canOpenTab() { return spaces().some((s) => s.active && s.machine === location().on); }
 
+  // Not while an agent works on the task or waits there.
+  canStart(agent) { return (!agent || agent.status === "done") && this.canOpenTab(); }
+
   // A 28 px row that folds what is below it.
   foldRow(t, key, open) {
     return h_flex().id(key).h(28).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer().hover((s) => s.bg(t.hover))
@@ -155,13 +159,13 @@ export default class Tasks extends View {
   }
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
-  start(task, cx) {
+  start(task, cx, pr = null) {
     if (this.starting) return;
     this.starting = true;
     const space = spaces().find((s) => s.active), { on } = location();
     cx.spawn(async () => {
       try {
-        const tab = startTab(task, await knownAgents({ on }));
+        const tab = startTab(task, await knownAgents({ on }), pr);
         if (tab) run("tab.new", { space: space.id, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
@@ -196,7 +200,7 @@ export default class Tasks extends View {
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
-      .when(hovered && !done && (!agent || agent.status === "done") && this.canOpenTab(), (el) => el
+      .when(hovered && !done && this.canStart(agent), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/play.svg").size(13), (cx) => this.start(task, cx))))
       // These work on this computer's files, so only for tasks on this computer.
       .when(hovered && !location().on, (el) => el
@@ -225,11 +229,12 @@ export default class Tasks extends View {
   }
 
   // What the branch changed since its base, and its pull request. The numbers are the branch's, so tasks in one checkout show the same.
-  branchLine(t, task, changes, pr) {
+  branchLine(t, task, changes, pr, agent) {
     const { commits, files, add, del } = changes ?? { commits: 0, files: 0, add: 0, del: 0 };
     const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
     const counts = [commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ");
     const colors = { passed: t.ansi2, failed: t.ansi1, running: t.working };
+    const fixable = pr?.state === "failed" && this.canStart(agent);
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .child(icon("git-compare", 11))
       .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
@@ -238,7 +243,10 @@ export default class Tasks extends View {
       .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Open the pull request")
         .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", pr.url]))
         .child(div().text_color(t.accent).child(`#${pr.number}`))
-        .when(Boolean(pr.state), (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))))
+        .when(Boolean(pr.state) && !fixable, (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))))
+      .when(fixable, (el) => el.child(div().id(`fix-${task.dir}`).px(5).py(1).flex_none().rounded(5).cursor_pointer()
+        .bg(t.ansi1 + "26").text_color(t.ansi1).hover((s) => s.bg(t.ansi1 + "38")).tooltip("Checks failed. Start an agent to fix them")
+        .on_click((_e, cx) => this.start(task, cx, pr)).child("Fix CI")))
       .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
@@ -258,7 +266,7 @@ export default class Tasks extends View {
             .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", url])))))
         .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
         .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
-      .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr)))
+      .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr, agent)))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
       .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))
