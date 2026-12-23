@@ -3,8 +3,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
-import { agentsOn, fixesCi, namedTask, startTab } from "./agents.js";
+import { spaces, panes, agents, focused, checking, exec, hc, knownAgents, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
+import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { CHANGES, PR, diffTab, parseChanges, parsePr } from "./branch.js";
 import { SCRIPT, TRASH, ago, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
@@ -62,13 +62,15 @@ export default class Tasks extends View {
     this.message = "Loading tasks…";
     this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
     this.branches = new Map(); // { at, running, value } by changesKey and prKey. Kept when the focus moves, so gh isn't asked again.
+    this.waiting = []; // The addresses of the waiting agents on the shown tasks.
+    this.questions = new Map(); // What they ask, by address. Not shared: Herdr saves that to a file.
     this.hovered = null;
     this.width = null;
     this.readAt = 0;
     this.starting = false;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
-    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); } });
+    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.readQuestions(cx, this.waiting); } });
   }
 
   refresh(cx) {
@@ -99,6 +101,19 @@ export default class Tasks extends View {
       this.wantIssues();
       cx.notify();
     });
+  }
+
+  // Again on every poll, because an agent can ask its next question without working in between.
+  readQuestions(cx, addresses) {
+    for (const address of addresses) {
+      cx.spawn(async (cx) => {
+        const r = await hc(["read", address]).catch(() => null);
+        const text = r?.code === 0 ? question(r.stdout) : null;
+        if (!this.waiting.includes(address) || this.questions.get(address) === text) return;
+        this.questions.set(address, text);
+        cx.notify();
+      });
+    }
   }
 
   // Asks the status mod for the tasks' Linear issues. Without that mod or a Linear key, no states show.
@@ -194,7 +209,7 @@ export default class Tasks extends View {
 
   // As in Herdr's agents list, but "Finished" is a chip too: a dot says too little beside a progress bar.
   agentMark(t, task, agent) {
-    const mark = h_flex().id(`agent-${task.dir}`).h(18).flex_none().items_center().rounded(5).tooltip("Go to the agent")
+    const mark = h_flex().id(`agent-${task.dir}`).h(18).flex_none().items_center().rounded(5).tooltip(this.questions.get(agent.address) ?? "Go to the agent")
       .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); });
     if (agent.status === "working") return mark.px(3).hover((s) => s.bg(t.hover)).child(icon("spinner", 12).text_color(t.working).spin(900));
     const color = agent.status === "blocked" ? t.blocked : t.done;
@@ -273,6 +288,7 @@ export default class Tasks extends View {
     const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
     const issue = this.issueOf(task), source = parseSource(task.source), label = source.label ?? issue?.id, url = source.url ?? issue?.url;
+    const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
     const stateColor = { started: t.working, completed: t.ansi2 }[issue?.type] ?? t.dim;
     const changes = this.branches.get(changesKey(task))?.value, pr = this.branches.get(prKey(task))?.value;
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
@@ -284,6 +300,9 @@ export default class Tasks extends View {
           .tooltip(`${issue.state} in Linear`).child(issue.state)))
         .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
         .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
+      .when(Boolean(asks), (el) => el.child(div().id(`asks-${task.dir}`).mx(8).my(4).px(8).py(5).flex_none().rounded(6).cursor_pointer()
+        .bg(t.blocked + "1a").text_size(12.5).line_height("18px").hover((s) => s.bg(t.blocked + "2b")).tooltip("Go to the agent")
+        .on_click(() => run("agent.focus", { terminal: agent.address })).child(asks)))
       .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr, agent)))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
@@ -300,6 +319,13 @@ export default class Tasks extends View {
     this.renderedAt = Date.now();
     const t = theme();
     const marks = agentsOn(this.tasks, this.checkouts, agentsHere());
+    this.waiting = [...marks.values()].filter((a) => a.status === "blocked").map((a) => a.address);
+    for (const address of this.questions.keys()) if (!this.waiting.includes(address)) this.questions.delete(address);
+    const unread = this.waiting.filter((a) => !this.questions.has(a));
+    if (visible() && !checking() && unread.length) {
+      for (const address of unread) this.questions.set(address, null);
+      this.readQuestions(cx, unread);
+    }
 
     return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); }).size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).child(div().font_medium().child("Tasks")))

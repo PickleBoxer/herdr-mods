@@ -16,6 +16,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - Icons on hover: play, **Start an agent**, on tasks that aren't done and have no working or waiting agent. Pencil, **Open todo.md**. Trash, **Move to Trash**, on done tasks.
 - **Unfolded task:** under its row, with a `border` line on the left, from top to bottom:
   - The source issue, in `accent` when it has a web address, its state in Linear (`working` when started, `ansi2` when completed, else `dim`), then in `dim` the branch and "5m ago".
+  - What a waiting agent asks, on a tint of `blocked`. For a permission to run a command, "Allow this?" and the command. Folded tasks have it as the **Needs you** tooltip.
   - The branch line, hidden when there is nothing to show: "2 commits · 4 files" in `dim`, +106 in `ansi2`, −1 in `ansi1`, then the pull request: #42 in `accent` and passed (`ansi2`), failed (`ansi1`), running (`working`), merged or closed (`dim`). A **Fix CI** chip (`ansi1` on a tint of it) replaces "failed" when no agent works on the task or waits there. **Review diff** in `muted`, at the right.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished one, a ring for the rest.
@@ -31,6 +32,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - Without a name, it is on the task in progress there that changed last and that no other agent names.
   - A done task shows only a finished agent, and only when `todo.md` changed in the 30 minutes before it finished.
   - In nested worktrees, the inner one counts. With several agents, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent.
+- **What it asks:** read from the agent's screen with `hc read`, every 5 seconds while it waits: the text above the last numbered options with a ❯ cursor, as Claude Code draws them. Nothing shows for other prompts. It stays in memory, because shared state is saved to a file and a command can contain secrets.
 - **Order:** within each status, the current checkout first, then the task whose folder name or source has the branch's issue key.
 - **Folds:** a click on a task or on Notes. The first task in progress starts unfolded, with its notes.
 - **Links:** the chip or spinner goes to the agent. The issue and the pull request open in the browser.
@@ -55,7 +57,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks and Linear buttons.
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
-- From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `knownAgents`, `notify`, `shared`, `setShared`, `run("agent.focus")`, `run("tab.new")`.
+- From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `hc`, `knownAgents`, `notify`, `shared`, `setShared`, `run("agent.focus")`, `run("tab.new")`.
 - Programs: `sh`, `git`, `mktemp`, `awk`, `curl`, `gh` and `direnv` (optional), `open` or `xdg-open`, `trash` or `gio`. The hook uses `bash`, `jq`, `git` and `hc`.
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:

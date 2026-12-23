@@ -1,7 +1,7 @@
 // node --test agent-tasks/mods/agent-tasks/agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsOn, fixesCi, namedTask, startTab } from "./agents.js";
+import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { parseCheckouts } from "./tasks.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
@@ -87,4 +87,17 @@ test("starts Claude Code on a task, else the first installed agent", () => {
   assert.match(tab.task, /\.agents\/tasks\/eng-1-export\/.*todo\.md/);
   assert.deepEqual(startTab(task, [agent("codex", false), agent("pi", true), agent("claude", false)]).argv, ["pi"]);
   assert.equal(startTab(task, [agent("claude", false)]), null);
+});
+
+test("what a waiting agent asks", () => {
+  const line = "─".repeat(60), dashes = "╌".repeat(60), foot = "\n\n tab to amend · esc to cancel\n";
+  const history = "❯ Do these:\n  1. one\n  2. two\n\n⏺ Working on it\n";
+  assert.equal(question(`${history}${line}\n  Ask · Database\n\n  Which database should\n  the export use?\n    1. Postgres\n       Good for shared access.\n  ❯ 2. SQLite\n       One file.\n    3. Type something else${foot}`),
+    "Which database should the export use?");
+  assert.equal(question(`${line}\n Create file\n ../a.txt\n\n${dashes}\n  1 hello\n${dashes}\n\n Do you want to create a.txt?\n ❯ 1. Yes\n   2. No${foot}`),
+    "Do you want to create a.txt?");
+  assert.equal(question(`${line}\n Bash command\n Set the mode\n\n${dashes}\n touch /tmp/a &&\n chmod 700 /tmp/a\n${dashes}\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No${foot}`),
+    "Allow this? touch /tmp/a && chmod 700 /tmp/a");
+  assert.equal(question(`${history}${line}\n❯ \n${line}`), null);
+  assert.equal(question(""), null);
 });

@@ -1,4 +1,4 @@
-// Which agent the Tasks panel shows on each task, and how it starts one.
+// Which agent the Tasks panel shows on each task, what it asks, and how the panel starts one.
 // No Herdr imports, so `node --test agents.test.mjs` can run it.
 
 // The deepest checkout a folder is in, because a worktree can sit inside another.
@@ -58,4 +58,29 @@ export function startTab(task, known, pr = null) {
     task: pr ? `Fix CI for ${read} Checks failed on ${pr.url}. Find them with "gh pr checks" and read their logs with `
       + `"gh run view --log-failed". Fix only what made them fail.` : `Continue ${read}`,
   };
+}
+
+// What a waiting agent asks, from its screen: the text above its last list of numbered options with a cursor, as
+// Claude Code draws them. "Do you want to proceed?" says nothing on its own, so then what it wants to run. Else null.
+export function question(screen) {
+  const lines = screen.split(/\r?\n/).map((l) => l.trim());
+  const cursor = lines.findLastIndex((l) => /^[❯›]\s*\d+\.\s/.test(l));
+  const first = lines.findLastIndex((l, i) => i <= cursor && /^([❯›]\s*)?1\.\s/.test(l));
+  if (first < 0) return null;
+  // The paragraph that ends at or above a line.
+  const above = (at) => {
+    const rule = (l) => /^[─╌━]{3,}/.test(l), text = [];
+    while (at >= 0 && !lines[at]) at--;
+    for (; at >= 0 && lines[at] && !rule(lines[at]); at--) text.unshift(lines[at]);
+    return { text: text.join(" "), next: at };
+  };
+  const asked = above(first - 1);
+  let text = asked.text;
+  if (/^Do you want to proceed\?$/i.test(text)) {
+    let at = asked.next;
+    while (at >= 0 && (!lines[at] || /^╌{3,}/.test(lines[at]))) at--;
+    const wants = above(at).text;
+    if (wants) text = `Allow this? ${wants}`;
+  }
+  return text ? text.slice(0, 300) : null;
 }

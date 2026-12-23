@@ -90,7 +90,7 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 |---|---|
 | A task | Shows its goal, steps, notes and branch |
 | The play icon | Starts an agent on the task in a new tab |
-| **Needs you**, **Finished** or the spinner | Goes to the agent |
+| **Needs you**, **Finished**, the spinner or an agent's question | Goes to the agent |
 | The issue key | Opens the issue, when `Source:` has a web address |
 | **Review diff** | Opens the branch's diff in a new tab, with uncommitted work |
 | `#42` | Opens the branch's pull request |
