@@ -1,6 +1,6 @@
 # Agent tasks
 
-Herdr's own `main` layout with a third side panel, Tasks, next to Files and Changes. It shows what each coding agent is working on: the goal, the steps with their progress, the decisions and assumptions to review, and what is left out. It reads the task files agents keep in `.agents/tasks/`, from every git worktree of the shown repo.
+Herdr's own `main` layout with a third side panel, Tasks, next to Files and Changes. It shows each coding agent's task: the goal, the steps and the notes to review. It reads the task files that agents keep in `.agents/tasks/`, from every git worktree of the shown repo.
 
 ![Agent tasks](preview.png)
 
@@ -11,11 +11,22 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Panel header:** 32 px, "Tasks".
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
   - Each task is a 30 px row: a chevron, the title (`foreground` in progress, else `muted`), a 44 × 4 px progress bar and the count of finished steps, such as 2/4. The bar is `working`, and `ansi2` with the count when the task is done. It hides when the panel is under 320 px wide. The tooltip is the branch.
-  - The agent in the task's checkout: a **Needs you** chip (`blocked` on a tint of it) when it waits for an answer, a **Finished** chip (`done`, the same way) when it finished while you weren't looking, a turning `working` spinner while it works. Nothing for an idle agent.
-  - On hover, a play icon, **Start an agent**, on tasks that aren't done and have no working or waiting agent, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
+  - The agent's status:
+    - Waiting for an answer: a **Needs you** chip, `blocked` on a tint of it.
+    - Finished while you weren't looking: a **Finished** chip, `done` on a tint of it.
+    - Working: a turning `working` spinner.
+    - Idle: nothing.
+  - Icons on hover:
+    - Play, **Start an agent**: on tasks that aren't done and have no working or waiting agent.
+    - Pencil, **Open todo.md**: on every task.
+    - Trash, **Move to Trash**: on done tasks.
 - **Unfolded task:** under its row, with a `border` line on the left.
   - One line: the source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago", each after a small icon.
-  - What the branch changed since its base, in `dim`: "2 commits · 4 files", then +106 in `ansi2` and −1 in `ansi1`. Then the branch's pull request: #42 in `accent`, and its state: passed in `ansi2`, failed in `ansi1`, running in `working`, merged or closed in `dim`. A **Fix CI** chip (`ansi1` on a tint of it) takes the place of "failed" when no agent works on the task or waits there. At the right, **Review diff** in `muted`. The line hides when there is no change and no pull request.
+  - The branch line, hidden when there is no change and no pull request:
+    - Changes since the base, in `dim`: "2 commits · 4 files", then +106 in `ansi2` and −1 in `ansi1`.
+    - The pull request: #42 in `accent`, then passed in `ansi2`, failed in `ansi1`, running in `working`, or merged or closed in `dim`.
+    - A **Fix CI** chip, `ansi1` on a tint of it, in place of "failed" when no agent works on the task or waits there.
+    - **Review diff** in `muted`, at the right.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished step and a ring for the rest.
   - **Notes** with their count, one more fold. Each note starts with its kind: Decision, Assumption, Note, Question, Risk or Not done. Only Question has a color, `blocked`.
@@ -31,7 +42,11 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Order:** within each status, the current checkout first, and in each checkout the task whose folder name or source has the branch's issue key (`feat/eng-123-export` matches `eng-123-order-export`).
 - **Folds:** a click on a task or on Notes folds or unfolds it. The first task in progress starts unfolded, with its notes.
-- **Clicks:** the chip or spinner goes to the agent. The source issue opens in the browser when `Source:` has a web address. **Start an agent** opens a tab named after the task in the shown space, in the task's checkout, and tells the agent to continue that task folder. It starts Claude Code when it's installed, else the installed agent you start most, always a new one because an idle agent can still be full of other work. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. The last two are hidden for repos on other machines.
+- **Agent mark:** a click on the chip or spinner goes to the agent.
+- **Source issue:** a click opens it in the browser when `Source:` has a web address.
+- **Start an agent:** opens a tab named after the task in the shown space, in the task's checkout, and tells the agent to continue that task folder. It starts Claude Code when it's installed, else the installed agent you start most. It is always a new agent, because an idle one can still be full of other work.
+- **Open todo.md:** opens VS Code, else the default editor. Hidden for repos on other machines.
+- **Move to Trash:** moves the task's folder without asking, and shows an error when it can't. Hidden for repos on other machines.
 - **Changes:** the numbers belong to the branch, so tasks in one checkout show the same ones. They count commits, uncommitted work and new files, without `.agents/`. The base is where the branch left the first of `origin/HEAD`, `origin/main`, `origin/master`, `main` and `master` that exists. Without one, only uncommitted work counts.
 - **Review diff:** opens a tab in the task's checkout with the same changes in git's pager. Always a new tab, so the diff is current. It doesn't use Herdr's Changes panel, because that shows only uncommitted work.
 - **Pull request:** the one `gh` finds for the checkout's branch, never for `main` or `master`. One failed check makes it failed, else one unfinished check makes it running. A check that ran again counts once, with its last run. A click opens the pull request. Nothing shows when `gh` is missing, signed out or finds none.
@@ -62,6 +77,8 @@ The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 
 ## Watch out
 
+- **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `visible()` in `main.js`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads `mods/agent-tasks/tasks.svg`.
+- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. Its only network use is `gh`. **Move to Trash** is the only change it makes to the person's files.
 - **Polling:** worktrees come and go and folders on other machines can't be watched, so the panel polls.
 - **Hidden copies:** a mod in a hidden column or behind another stack child keeps its timers. Check the layout before reading.
 - **`stat`:** GNU and BSD versions take different flags. Try `stat -c %Y` first, then `stat -f %m`.
