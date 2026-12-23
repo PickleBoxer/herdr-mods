@@ -10,23 +10,25 @@ Mods and layouts for the [Herdr](https://herdr.dev) desktop app, one folder each
 
 ## Install agent-tasks
 
-Needs git, and macOS or Linux on the machine with the repo. In a clone of this repo:
+Needs git, and macOS or Linux on the machine with the repo. Copy the files into Herdr's folder:
 
 ```sh
-ln -s "$PWD/agent-tasks/mods/agent-tasks" "$PWD/agent-tasks/mods/agent-tabs" ~/.config/herdr-app/mods/
-ln -s "$PWD/agent-tasks/layouts/tasks.json" ~/.config/herdr-app/layouts/
+git clone https://github.com/PickleBoxer/herdr-mods.git
+cp -R herdr-mods/agent-tasks/mods herdr-mods/agent-tasks/layouts ~/.config/herdr-app/
 herdr-app do layout.switch '{"name":"tasks"}'
 ```
 
+This replaces files of the same name: `mods/agent-tasks`, `mods/agent-tabs` and `layouts/tasks.json`. You can delete the clone afterwards.
+
 Click **Tasks** at the top right to open the panel. ⌘⇧L switches between layouts.
 
-To keep your own layout, link only `mods/agent-tasks` and open the panel one of these ways:
+To keep your own layout, copy only `mods/agent-tasks` and open the panel one of these ways:
 
 - **Pane:** `herdr-app do pane.split '{"direction":"right","mod":"agent-tasks"}'`
 - **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
 - **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
 
-To update, run `git pull`, then restart Herdr or make the links again: it doesn't notice changes inside a linked folder.
+To update, copy the files again from a new clone.
 
 The panel runs `git` and `sh` to read the task files, every 5 seconds while it shows. It never writes to them and doesn't use the network.
 
@@ -71,6 +73,14 @@ Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
 No hook is needed. If a task's "updated" time is old while its agent works, the agent isn't ticking its steps.
 
 ## Develop
+
+Link the mods from your clone instead of copying them. Herdr doesn't notice changes inside a linked folder, so make the link again after an edit:
+
+```sh
+ln -sfn "$PWD/agent-tasks/mods/agent-tasks" ~/.config/herdr-app/mods/agent-tasks
+```
+
+Check a change with:
 
 ```sh
 node --test agent-tasks/mods/agent-tasks/*.test.mjs
