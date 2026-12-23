@@ -3,14 +3,14 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, notify, run, theme, window, layout, props } from "herdr";
+import { spaces, panes, agents, focused, checking, exec, notify, run, settings, theme, window, layout, props } from "herdr";
 import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, waitingOn } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
-// Below this width the row has no progress bar, so the title keeps its room.
+// Below this width (at zoom 1) the row has no progress bar, so the title keeps its room.
 const BAR_MIN_WIDTH = 320;
 const NOTE = {
   decision: "Decision", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
@@ -133,7 +133,7 @@ export default class Tasks extends View {
         .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
         .when(done, (el) => el.child(this.rowButton(t, `remove-${task.dir}`, "Move to Trash",
           svg("mods/agent-tasks/trash.svg").size(13), (cx) => this.remove(task, cx)))))
-      .when(total > 0 && (this.width ?? Infinity) >= BAR_MIN_WIDTH, (el) => el.child(h_flex().w(44).h(4).flex_none().rounded(2).bg(t.selected)
+      .when(total > 0 && (this.width ?? Infinity) / settings().zoom >= BAR_MIN_WIDTH, (el) => el.child(h_flex().w(44).h(4).flex_none().rounded(2).bg(t.selected)
         .child(div().h(4).w(44 * finished / total).rounded(2).bg(done ? t.ansi2 : t.working))))
       .child(div().flex_none().text_size(11.5).text_color(done ? t.ansi2 : t.dim).child(`${finished}/${total}`));
   }
