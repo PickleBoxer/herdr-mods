@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, ago, parseOutput, parsePlan, parseTodo } from "./tasks.js";
+import { SCRIPT, ago, byStatus, parseOutput, parsePlan, parseTodo } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -132,4 +132,9 @@ test("how long ago", () => {
   const now = 1_700_000_000_000, m = 60_000;
   assert.deepEqual([-5 * m, 0, m, 59 * m, 60 * m, 1439 * m, 1440 * m, 4000 * m].map((x) => ago(now - x, now)),
     ["just now", "just now", "1m ago", "59m ago", "1h ago", "23h ago", "1d ago", "2d ago"]);
+});
+
+test("in progress first, then open, then done", () => {
+  const tasks = [["a", "done"], ["b", "open"], ["c", "in-progress"], ["d", "open"], ["e", "in-progress"]].map(([slug, status]) => ({ slug, status }));
+  assert.deepEqual(byStatus(tasks).map((x) => x.slug), ["c", "e", "b", "d", "a"]);
 });

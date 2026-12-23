@@ -6,6 +6,7 @@
 //
 //   SCRIPT         shell script that prints the files of every worktree, run by main.js every 5 s while shown
 //   parseOutput    its output as tasks: this checkout's first, the branch's own task before the others
+//   byStatus       tasks in progress first, then open, then done
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test tasks.test.mjs` can run it.
@@ -176,4 +177,11 @@ export function parseOutput(output) {
   }
   const rank = (t) => (t.here ? 0 : 2) + (onBranch(t) ? 0 : 1);
   return tasks.sort((a, b) => rank(a) - rank(b));
+}
+
+const STATUSES = ["in-progress", "open", "done"];
+
+// Tasks in progress first, then open, then done, each in the order they had.
+export function byStatus(tasks) {
+  return tasks.toSorted((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status));
 }

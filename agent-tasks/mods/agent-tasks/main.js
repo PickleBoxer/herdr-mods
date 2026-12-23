@@ -1,20 +1,21 @@
 // The Tasks panel: the agents' tasks (.agents/tasks/) in the shown repo, from all its worktrees.
 // Look based on cc-tasks from https://github.com/digitaltracer/herdr-plugins (MIT).
 
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, run, theme, window, layout, props } from "herdr";
-import { SCRIPT, ago, parseOutput } from "./tasks.js";
+import { SCRIPT, ago, byStatus, parseOutput } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
-const STEP = { done: ["✓", "done"], now: ["◐", "working"], todo: ["○", "dim"] };
 const NOTE = {
-  decision: ["DECISION", "accent"], assumption: ["ASSUMPTION", "working"], note: ["NOTE", "muted"],
-  undone: ["NOT DONE", "working"], question: ["QUESTION", "blocked"], risk: ["RISK", "blocked"],
+  decision: "Decision", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
 };
+
+const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+const chevron = (open) => icon(open ? "chevron-down" : "chevron-right", 12);
 
 // The focused pane's folder and machine, as in the changes mod.
 function location() {
@@ -38,9 +39,9 @@ export default class Tasks extends View {
   init(_props, cx) {
     this.tasks = [];
     this.output = null;
-    this.note = "Loading tasks…";
-    this.selected = null;
-    this.all = false;
+    this.message = "Loading tasks…";
+    this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
+    this.hovered = null;
     this.readAt = 0;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
@@ -50,7 +51,7 @@ export default class Tasks extends View {
   refresh(cx) {
     const at = key();
     if (this.reading === at || checking()) return;
-    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.note = "Loading tasks…"; }
+    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.message = "Loading tasks…"; }
     this.reading = at;
     this.readAt = Date.now();
     const { cwd, on } = location();
@@ -63,45 +64,82 @@ export default class Tasks extends View {
       } catch (e) { note = `Cannot read tasks: ${e}`; }
       if (this.reading === at) this.reading = null;
       if (this.shown !== at) return;
-      if (output === this.output && note === this.note) {
+      if (output === this.output && note === this.message) {
         // Nothing new, but "5m ago" moves on.
         if (Date.now() - this.renderedAt >= 60_000) cx.notify();
         return;
       }
       this.output = output;
-      this.note = note;
-      this.tasks = parseOutput(output);
+      this.message = note;
+      this.tasks = byStatus(parseOutput(output));
       cx.notify();
     });
+  }
+
+  // A 28 px row that folds what is below it.
+  foldRow(t, key, open) {
+    return h_flex().id(key).h(28).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer().hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { this.folds.set(key, !open); cx.notify(); });
+  }
+
+  taskRow(t, task, key, open) {
+    const hovered = this.hovered === task.dir;
+    return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
+      .on_hover((over, cx) => {
+        if (over) this.hovered = task.dir;
+        else if (this.hovered === task.dir) this.hovered = null;
+        cx.notify();
+      })
+      .child(chevron(open).text_color(t.dim))
+      .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
+      // Opens an app on this computer, so only for tasks on this computer.
+      .when(hovered && !location().on, (el) => el.child(div().id(`open-${task.dir}`).p(2).flex_none().rounded(4).text_color(t.dim)
+        .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Open todo.md")
+        .on_click((_e, cx) => { cx.stop_propagation(); exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`]); })
+        .child(icon("square-pen", 13))))
+      .child(div().flex_none().text_size(11.5).text_color(t.dim)
+        .child(`${task.steps.filter((s) => s.state === "done").length}/${task.steps.length}`));
+  }
+
+  // The agents list's marks: a check, a filled dot, a ring.
+  step(t, { text, state }) {
+    const dot = div().size(7).rounded_full();
+    return h_flex().px(8).py(4).gap(7).flex_none().items_start()
+      .child(h_flex().w(14).h(18).flex_none().items_center().justify_center().text_color(t.dim)
+        .child(state === "done" ? icon("check", 12) : state === "now" ? dot.bg(t.working) : dot.border(1.5).border_color(t.idle ?? t.dim)))
+      .child(div().flex_1().min_w(0).line_height("18px")
+        .text_color(state === "now" ? t.foreground : state === "done" ? t.dim : t.muted).child(text));
+  }
+
+  note(t, { kind, text }) {
+    return h_flex().px(8).py(4).gap(8).flex_none().items_start().text_size(12.5).line_height("18px")
+      .child(div().w(72).flex_none().text_color(kind === "question" ? t.blocked : t.dim).child(NOTE[kind]))
+      .child(div().flex_1().min_w(0).text_color(t.muted).child(text));
+  }
+
+  // The first task in progress starts unfolded, with its notes.
+  task(t, task, first) {
+    const key = `task-${task.dir}`, notesKey = `notes-${task.dir}`, start = first && task.status === "in-progress";
+    const open = this.folds.get(key) ?? start, notesOpen = this.folds.get(notesKey) ?? start;
+    const row = this.taskRow(t, task, key, open);
+    if (!open) return [row];
+    // "ENG-123 (https://...)" shows as ENG-123.
+    const about = [task.source?.replace(/\s*\(https?:[^)]*\)$/, ""), task.branch ?? "detached", task.updated && `updated ${ago(task.updated)}`];
+    return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
+      .child(div().px(8).py(2).truncate().text_size(11.5).text_color(t.dim).child(about.filter(Boolean).join(" · ")))
+      .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
+      .children(task.steps.map((s) => this.step(t, s)))
+      .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))
+      .when(task.notes.length > 0, (el) => el.child(this.foldRow(t, notesKey, notesOpen).text_color(t.dim)
+        .child(h_flex().w(14).flex_none().justify_center().child(chevron(notesOpen)))
+        .child("Notes").child(div().text_size(11.5).child(String(task.notes.length)))))
+      .when(notesOpen, (el) => el.children(task.notes.map((n) => this.note(t, n))))];
   }
 
   render(cx) {
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
     this.renderedAt = Date.now();
     const t = theme();
-    const active = this.tasks.filter((x) => x.status === "in-progress");
-    const rest = this.tasks.length - active.length;
-    const list = this.all ? [...active, ...this.tasks.filter((x) => x.status !== "in-progress")] : active;
-    const task = list.find((x) => x.dir === this.selected) ?? list[0] ?? null;
-
-    const label = (text) => div().pb(2).text_size(11).font_medium().text_color(t.dim).child(text);
-    const where = (x) => x.branch ?? "detached";
-    const count = (x) => `${x.steps.filter((s) => s.state === "done").length}/${x.steps.length}`;
-
-    const row = (x) => h_flex().id(`task-${x.dir}`).px(8).py(6).gap(8).items_center().rounded(6).cursor_pointer()
-      .bg(x === task ? t.selected : t.background).hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { this.selected = x.dir; cx.notify(); })
-      .child(div().size(8).flex_none().rounded(4).bg(x.status === "in-progress" ? t.working : x.status === "done" ? t.done : t.dim))
-      .child(div().flex_1().min_w(0).truncate().child(x.title))
-      .child(div().max_w(110).min_w(0).truncate().text_size(11).text_color(x.here ? t.accent : t.dim).child(where(x)))
-      .child(div().flex_none().text_size(11).text_color(t.dim).child(count(x)));
-
-    const notes = (title, kinds) => {
-      const items = task.notes.filter((n) => kinds.includes(n.kind));
-      return items.length ? [v_flex().gap(5).child(label(title)).children(items.map((n, i) => h_flex().id(`${title}-${i}`).gap(8).items_start()
-        .child(div().flex_none().mt(1).px(5).py(1).rounded(4).bg(t.raised).text_size(9.5).font_semibold().text_color(t[NOTE[n.kind][1]]).child(NOTE[n.kind][0]))
-        .child(div().flex_1().min_w(0).child(n.text))))] : [];
-    };
 
     // Agents in the shown tab that wait for an answer.
     const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active)?.id;
@@ -111,38 +149,11 @@ export default class Tasks extends View {
       .child(div().flex_none().text_size(11).font_semibold().text_color(t.blocked).child("WAITING ON YOU"))
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(a.pane_name ?? a.title));
 
-    const detail = () => [
-      v_flex().gap(3)
-        .child(h_flex().gap(8).items_start()
-          .child(div().flex_1().min_w(0).text_size(15).font_semibold().child(task.title))
-          // Opens an app on this computer, so only for tasks on this computer.
-          .when(!location().on, (el) => el.child(div().id("open-todo").flex_none().px(8).py(3).rounded(5).cursor_pointer().text_size(11)
-            .border_1().border_color(t.border).bg(t.raised).hover((s) => s.bg(t.hover))
-            .on_click(() => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])).child("Open todo.md"))))
-        .child(div().text_size(11).text_color(t.dim).child(`${task.slug} · ${where(task)} · ${task.status}${task.updated ? ` · updated ${ago(task.updated)}` : ""}`))
-        .when(Boolean(task.source), (el) => el.child(div().text_size(11).text_color(t.accent).child(task.source))),
-      ...(task.overview ? [v_flex().child(label("GOAL")).child(div().child(task.overview))] : []),
-      v_flex().gap(4).child(label(`STEPS ${count(task)}`))
-        .children(task.steps.map((s, n) => h_flex().id(`step-${n}`).gap(8).items_start()
-          .child(div().w(14).flex_none().text_color(t[STEP[s.state][1]]).child(STEP[s.state][0]))
-          .child(div().flex_1().min_w(0).text_color(s.state === "done" ? t.muted : t.foreground).child(s.text))))
-        .when(!task.steps.length, (el) => el.child(div().text_color(t.dim).child("No steps in todo.md"))),
-      ...notes("DECISIONS AND ASSUMPTIONS", ["decision", "assumption", "note"]),
-      ...notes("NOT DONE OR OPEN", ["undone", "question", "risk"]),
-    ];
-
-    const empty = this.note ?? (rest ? "No task in progress" : "No tasks in this repo");
-    return v_flex().id("agent-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(12.5)
-      .child(h_flex().h(32).flex_none().px(14).gap(8).items_center()
-        .child(div().font_medium().child("Tasks"))
-        .child(div().flex_1())
-        .when(rest > 0, (el) => el.child(div().id("toggle-all").px(6).py(2).rounded(5).cursor_pointer().text_size(11).text_color(t.muted)
-          .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.all = !this.all; cx.notify(); })
-          .child(this.all ? "In progress only" : `${rest} open or done`))))
+    return v_flex().id("agent-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).child(div().font_medium().child("Tasks")))
       .children(waiting.map(banner))
-      .when(list.length > 1, (el) => el.child(v_flex().id("task-list").flex_none().max_h(220).overflow_y_scroll().px(6).pb(6).gap(1)
-        .border_b(1).border_color(t.border).children(list.map(row))))
-      .child(v_flex().id("task-detail").flex_1().min_h(0).overflow_y_scroll().px(14).py(10).gap(14)
-        .children(task ? detail() : [div().text_color(t.dim).child(empty)]));
+      .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
+        .children(this.tasks.flatMap((x, i) => this.task(t, x, i === 0)))
+        .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));
   }
 }
