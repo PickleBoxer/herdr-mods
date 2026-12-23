@@ -4,7 +4,9 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, terminals, theme, window, layout, props } from "herdr";
-import { CHANGES, PR, SCRIPT, TRASH, agentsOn, ago, byStatus, diffTab, namedTask, parseChanges, parseCheckouts, parseOutput, parsePr, parseSource, startTab } from "./tasks.js";
+import { agentsOn, namedTask, startTab } from "./agents.js";
+import { CHANGES, PR, diffTab, parseChanges, parsePr } from "./branch.js";
+import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000, PR_POLL = 180_000;

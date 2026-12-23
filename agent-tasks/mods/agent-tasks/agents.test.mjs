@@ -1,0 +1,71 @@
+// node --test agent-tasks/mods/agent-tasks/agents.test.mjs
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { agentsOn, namedTask, startTab } from "./agents.js";
+import { parseCheckouts } from "./tasks.js";
+
+test("an agent that names no task is on one in progress in its checkout", () => {
+  const output = "\x1eC/r\n\x1eW/r\n\x1eW/r/trees/a\n\x1eBfeat/a\n\x1eW/r/trees/empty\n";
+  assert.deepEqual(parseCheckouts(output), ["/r", "/r/trees/a", "/r/trees/empty"]);
+  const task = (dir, checkout, status) => ({ dir, checkout, status });
+  const tasks = [task("m1", "/r", "in-progress"), task("m2", "/r", "in-progress"), task("a0", "/r/trees/a", "open"), task("a1", "/r/trees/a", "in-progress")];
+  const on = (...folders) => [...agentsOn(tasks, parseCheckouts(output), folders.map((cwd) => ({ cwd, status: "blocked" })))].map(([dir, a]) => [dir, a.cwd]);
+  assert.deepEqual(on("/r"), [["m1", "/r"]]);
+  assert.deepEqual(on("/r/trees/a/src", "/r/src"), [["a1", "/r/trees/a/src"], ["m1", "/r/src"]]);
+  assert.deepEqual(on("/r", "/r/src"), [["m1", "/r"]]);
+  assert.deepEqual(on("/r/trees/empty", "/r2", null), []);
+});
+
+test("agents on several tasks in one checkout", () => {
+  const since = 1_700_000_000_000, m = 60_000;
+  const task = (slug, status, age) => ({ dir: slug, slug, checkout: "/r", status, updated: since - age * m });
+  const tasks = [task("a", "in-progress", 50), task("b", "in-progress", 5), task("c", "open", 9), task("d", "done", 2), task("e", "done", 99)];
+  const on = (...list) => Object.fromEntries([...agentsOn(tasks, ["/r"], list.map(([address, slug, status = "working"]) => ({ address, slug, status, cwd: "/r", since })))]
+    .map(([dir, a]) => [dir, a.address]));
+  assert.deepEqual(on(["t1", "a"], ["t2", "b"], ["t3", "c"]), { a: "t1", b: "t2", c: "t3" });
+  assert.deepEqual(on(["t1", null]), { b: "t1" }, "the one that changed last");
+  assert.deepEqual(on(["t1", null], ["t2", "b"]), { a: "t1", b: "t2" }, "not one another agent names");
+  assert.deepEqual(on(["t1", "d", "done"]), { d: "t1" }, "just finished, before the ones in progress");
+  assert.deepEqual(on(["t1", "e", "done"]), { b: "t1" }, "done long ago, so it is on something else");
+  assert.deepEqual(on(["t1", "d"]), { b: "t1" }, "still working after its task was done");
+  assert.deepEqual(on(["t1", "gone"]), { b: "t1" });
+});
+
+test("the task a terminal names: its label, else its start message", () => {
+  const started = { argv: ["claude", startTab({ title: "A", slug: "eng-1-a", checkout: "/r" }, [{ key: "claude", installed: true, run: ["claude"] }]).task] };
+  assert.equal(namedTask(started), "eng-1-a");
+  assert.equal(namedTask({ ...started, labels: { task: "eng-2-b" } }), "eng-2-b");
+  assert.equal(namedTask({ argv: ["claude"], labels: { where: "x" } }), null);
+  assert.equal(namedTask(undefined), null);
+});
+
+test("the most urgent agent shows, and an idle one doesn't", () => {
+  const tasks = [{ dir: "a", checkout: "/r", status: "in-progress" }];
+  const shown = (...statuses) => agentsOn(tasks, ["/r"], statuses.map((status) => ({ cwd: "/r", status }))).get("a")?.status;
+  assert.equal(shown("working", "done", "blocked"), "blocked");
+  assert.equal(shown("idle", "working", "done"), "done");
+  assert.equal(shown("idle", "working"), "working");
+  assert.equal(shown("idle"), undefined);
+});
+
+test("a finished agent is on the done task it just changed", () => {
+  const since = 1_700_000_000_000, m = 60_000;
+  const task = (dir, status, age) => ({ dir, checkout: "/r", status, updated: since - age * m });
+  const on = (tasks, agent) => [...agentsOn(tasks, ["/r"], [{ cwd: "/r", status: "done", since, ...agent }]).keys()];
+  const old = task("old", "done", 31), earlier = task("earlier", "done", 20), last = task("last", "done", 1);
+  assert.deepEqual(on([old, earlier, last]), ["last"]);
+  assert.deepEqual(on([last, task("now", "in-progress", 60)]), ["now"]);
+  assert.deepEqual(on([old, task("later", "done", -1), task("open", "open", 1)]), []);
+  assert.deepEqual(on([last], { status: "working" }), []);
+  assert.deepEqual(on([last], { since: null }), []);
+});
+
+test("starts Claude Code on a task, else the first installed agent", () => {
+  const task = { title: "Export orders", slug: "eng-1-export", checkout: "/r/trees/a" };
+  const agent = (key, installed) => ({ key, installed, run: [key] });
+  const tab = startTab(task, [agent("pi", true), agent("claude", true)]);
+  assert.deepEqual([tab.name, tab.folder, tab.argv], ["Export orders", "/r/trees/a", ["claude"]]);
+  assert.match(tab.task, /\.agents\/tasks\/eng-1-export\/.*todo\.md/);
+  assert.deepEqual(startTab(task, [agent("codex", false), agent("pi", true), agent("claude", false)]).argv, ["pi"]);
+  assert.equal(startTab(task, [agent("claude", false)]), null);
+});

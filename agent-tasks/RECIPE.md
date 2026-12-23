@@ -43,7 +43,9 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - `layouts/tasks.json`: `main` with two changes. The `tabs` block uses `agent-tabs`, and the `panel-body` stack has a third block, `tasks`, with `agent-tasks`.
 - `mods/agent-tasks`: no props, works as a layout block, a pane or an overlay.
   - `main.js`: the view.
-  - `tasks.js`: the shell scripts that print the task files and the branch's changes, and the parsers for their output.
+  - `tasks.js`: the shell script that prints the task files, the parsers for them and their order.
+  - `branch.js`: the branch's changes, its diff and its pull request.
+  - `agents.js`: which agent is on which task, and how to start one.
   - `visible.js`: whether the layout shows the mod.
   - `tasks.svg`, `trash.svg`, `play.svg`: the icons of the Tasks button, **Move to Trash** and **Start an agent**.
 - `hooks/herdr-task.sh`: a Claude Code PostToolUse hook for Edit, Write and Bash. It sets the terminal's `task` label when a tool call changes a task's `todo.md`. Optional. `herdr-task.test.sh` is its test.
