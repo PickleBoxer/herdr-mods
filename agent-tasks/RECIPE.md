@@ -15,6 +15,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - On hover, a play icon, **Start an agent**, on tasks that aren't done and have no working or waiting agent, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
 - **Unfolded task:** under its row, with a `border` line on the left.
   - One line: the source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago", each after a small icon.
+  - What the branch changed since its base, in `dim`: "2 commits · 4 files", then +106 in `ansi2` and −1 in `ansi1`. At the right, **Review diff** in `muted`. Hidden when nothing changed.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished step and a ring for the rest.
   - **Notes** with their count, one more fold. Each note starts with its kind: Decision, Assumption, Note, Question, Risk or Not done. Only Question has a color, `blocked`.
@@ -31,22 +32,24 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Order:** within each status, the current checkout first, and in each checkout the task whose folder name or source has the branch's issue key (`feat/eng-123-export` matches `eng-123-order-export`).
 - **Folds:** a click on a task or on Notes folds or unfolds it. The first task in progress starts unfolded, with its notes.
 - **Clicks:** the chip or spinner goes to the agent. The source issue opens in the browser when `Source:` has a web address. **Start an agent** opens a tab named after the task in the shown space, in the task's checkout, and tells the agent to continue that task folder. It starts Claude Code when it's installed, else the installed agent you start most, always a new one because an idle agent can still be full of other work. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. The last two are hidden for repos on other machines.
+- **Changes:** the numbers belong to the branch, so tasks in one checkout show the same ones. They count commits, uncommitted work and new files, without `.agents/`. The base is where the branch left the first of `origin/HEAD`, `origin/main`, `origin/master`, `main` and `master` that exists. Without one, only uncommitted work counts.
+- **Review diff:** opens a tab in the task's checkout with the same changes in git's pager. Always a new tab, so the diff is current. It doesn't use Herdr's Changes panel, because that shows only uncommitted work.
 - **Tasks button:** opens the panel, or hides it when it already shows Tasks.
-- **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. Only the spinner animates.
+- **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. The changes are counted every 30 seconds, only in checkouts with an unfolded task. Only the spinner animates.
 
 ## Built from
 
 - `layouts/tasks.json`: `main` with two changes. The `tabs` block uses `agent-tabs`, and the `panel-body` stack has a third block, `tasks`, with `agent-tasks`.
 - `mods/agent-tasks`: no props, works as a layout block, a pane or an overlay.
   - `main.js`: the view.
-  - `tasks.js`: the shell script that prints the task files and the parser for its output.
+  - `tasks.js`: the shell scripts that print the task files and the branch's changes, and the parsers for their output.
   - `visible.js`: whether the layout shows the mod.
   - `tasks.svg`, `trash.svg`, `play.svg`: the icons of the Tasks button, **Move to Trash** and **Start an agent**.
 - `hooks/herdr-task.sh`: a Claude Code PostToolUse hook for Edit, Write and Bash. It sets the terminal's `task` label when a tool call changes a task's `todo.md`. Optional. `herdr-task.test.sh` is its test.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks button.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
 - From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `theme`, `checking`, `exec`, `knownAgents`, `notify`, `run("agent.focus")`, `run("tab.new")`.
-- Programs: `sh` and `git` (`rev-parse`, `worktree list`) to read. `open` or `xdg-open` for the pencil and the issue, `trash` or `gio` for the Trash. The hook uses `bash`, `jq`, `git` and `hc`.
+- Programs: `sh` and `git` (`rev-parse`, `worktree list`, `merge-base`, `rev-list`, `ls-files`, `diff`) with `mktemp` and `awk` to read. `open` or `xdg-open` for the pencil and the issue, `trash` or `gio` for the Trash. The hook uses `bash`, `jq`, `git` and `hc`.
 
 The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 
@@ -63,6 +66,7 @@ The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 - **Code fences:** skip them when parsing. They can hold example headings and checkboxes.
 - **`agent-tabs`:** Herdr updates don't reach a clone. Compare it with `sheet-tabs` after an update.
 - **Limits:** the first 64 KB of each file. Reading needs a POSIX shell, so Windows without WSL doesn't work.
+- **New files in the diff:** `git diff` leaves out untracked files. Add them with `--intent-to-add` to a copy of the index (`GIT_INDEX_FILE`), never to the repo's own.
 - **Hook limits:** it sets no label when the command doesn't contain the task's folder name, for example after `cd` into that folder, or when the `todo.md` is in another worktree than the agent's folder.
 - **Setup:** the panel stays empty until agents write task files. The repo's README has the instructions to give them.
 
@@ -72,6 +76,7 @@ The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 - The Tasks button opens and closes the panel.
 - A `todo.md` with one ticked and two open steps shows 1/3, with a check, a dot and a ring.
 - Tasks from a second worktree show with that worktree's branch.
+- A branch with a commit, an uncommitted edit and a new file counts all three, **Review diff** shows them, and `git status` stays the same.
 - Ticking a step in the file shows in the panel within about 5 seconds.
 - A blocked agent in a checkout with a task in progress puts **Needs you** on that task, and a click on it goes to the agent. A working one shows the spinner.
 - With the hook installed, a Claude Code agent that edits a `todo.md` gets that task's label in `hc`, and its mark moves to that task.

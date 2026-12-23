@@ -4,10 +4,10 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, knownAgents, notify, run, settings, terminals, theme, window, layout, props } from "herdr";
-import { SCRIPT, TRASH, agentsOn, ago, byStatus, namedTask, parseCheckouts, parseOutput, parseSource, startTab } from "./tasks.js";
+import { CHANGES, SCRIPT, TRASH, agentsOn, ago, byStatus, diffTab, namedTask, parseChanges, parseCheckouts, parseOutput, parseSource, startTab } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
-const POLL = 5000;
+const POLL = 5000, CHANGES_POLL = 30_000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
@@ -53,19 +53,20 @@ export default class Tasks extends View {
     this.output = null;
     this.message = "Loading tasks…";
     this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
+    this.changes = new Map(); // { at, value } by checkout, value from parseChanges.
     this.hovered = null;
     this.width = null;
     this.readAt = 0;
     this.starting = false;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
-    cx.timer.every(POLL, (cx) => { if (visible()) this.refresh(cx); });
+    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.countChanges(cx); } });
   }
 
   refresh(cx) {
     const at = key();
     if (this.reading === at || checking()) return;
-    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.message = "Loading tasks…"; }
+    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.changes.clear(); this.message = "Loading tasks…"; }
     this.reading = at;
     this.readAt = Date.now();
     const { cwd, on } = location();
@@ -90,6 +91,34 @@ export default class Tasks extends View {
       cx.notify();
     });
   }
+
+  // The first task in progress starts unfolded, with its notes.
+  startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
+  isOpen(task) { return this.folds.get(`task-${task.dir}`) ?? this.startsOpen(task); }
+
+  // Only for unfolded tasks: git compares the whole checkout.
+  countChanges(cx) {
+    if (checking()) return;
+    const at = this.shown, { on } = location();
+    if (at !== key()) return;
+    for (const cwd of new Set(this.tasks.filter((x) => this.isOpen(x)).map((x) => x.checkout))) {
+      const last = this.changes.get(cwd);
+      if (last && (last.running || Date.now() - last.at < CHANGES_POLL)) continue;
+      const next = { at: Date.now(), running: true, value: last?.value ?? null };
+      this.changes.set(cwd, next);
+      cx.spawn(async (cx) => {
+        const r = await exec("sh", ["-c", CHANGES], { cwd, on }).catch(() => null);
+        const value = r?.code === 0 ? parseChanges(r.stdout) : null;
+        next.running = false;
+        if (this.changes.get(cwd) !== next || JSON.stringify(value) === JSON.stringify(next.value)) return;
+        next.value = value;
+        cx.notify();
+      });
+    }
+  }
+
+  // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
+  canOpenTab() { return spaces().some((s) => s.active && s.machine === location().on); }
 
   // A 28 px row that folds what is below it.
   foldRow(t, key, open) {
@@ -153,8 +182,7 @@ export default class Tasks extends View {
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
-      // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
-      .when(hovered && !done && (!agent || agent.status === "done") && spaces().some((s) => s.active && s.machine === location().on), (el) => el
+      .when(hovered && !done && (!agent || agent.status === "done") && this.canOpenTab(), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/play.svg").size(13), (cx) => this.start(task, cx))))
       // These work on this computer's files, so only for tasks on this computer.
       .when(hovered && !location().on, (el) => el
@@ -182,13 +210,26 @@ export default class Tasks extends View {
       .child(div().flex_1().min_w(0).text_color(t.muted).child(text));
   }
 
-  // The first task in progress starts unfolded, with its notes.
-  task(t, task, first, agent) {
-    const key = `task-${task.dir}`, notesKey = `notes-${task.dir}`, start = first && task.status === "in-progress";
-    const open = this.folds.get(key) ?? start, notesOpen = this.folds.get(notesKey) ?? start;
+  // What the branch changed since its base. The numbers are the branch's, so tasks in one checkout show the same.
+  changesLine(t, task, { commits, files, add, del }) {
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
+      .child(icon("git-compare", 11))
+      .child(div().min_w(0).truncate().child([commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ")))
+      .when(add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${add}`)))
+      .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
+      .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
+        .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
+          .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
+          .on_click(() => run("tab.new", { space: spaces().find((s) => s.active).id, ...diffTab(task) })).child("Review diff")));
+  }
+
+  task(t, task, agent) {
+    const key = `task-${task.dir}`, notesKey = `notes-${task.dir}`;
+    const open = this.isOpen(task), notesOpen = this.folds.get(notesKey) ?? this.startsOpen(task);
     const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
-    const { label, url } = parseSource(task.source);
+    const { label, url } = parseSource(task.source), changes = this.changes.get(task.checkout)?.value;
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
@@ -196,6 +237,7 @@ export default class Tasks extends View {
             .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", url])))))
         .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
         .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
+      .when(Boolean(changes), (el) => el.child(this.changesLine(t, task, changes)))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
       .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))
@@ -207,6 +249,7 @@ export default class Tasks extends View {
 
   render(cx) {
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
+    if (visible()) this.countChanges(cx);
     this.renderedAt = Date.now();
     const t = theme();
     const marks = agentsOn(this.tasks, this.checkouts, agentsHere());
@@ -214,7 +257,7 @@ export default class Tasks extends View {
     return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); }).size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).child(div().font_medium().child("Tasks")))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
-        .children(this.tasks.flatMap((x, i) => this.task(t, x, i === 0, marks.get(x.dir))))
+        .children(this.tasks.flatMap((x) => this.task(t, x, marks.get(x.dir))))
         .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));
   }
 }

@@ -30,7 +30,7 @@ To keep your own layout, copy only `mods/agent-tasks` and open the panel one of 
 
 To update, copy the files again from a new clone.
 
-The panel runs `git` and `sh` to read the task files, every 5 seconds while it shows. It never edits them. The only change it can make is moving a done task's folder to the Trash, when you click that icon. The play icon on a task starts an agent on it in a new tab: Claude Code, or the installed agent you start most. The panel itself doesn't use the network.
+The panel runs `git` and `sh` to read the task files, every 5 seconds while it shows, and to count what the branch of an unfolded task changed, every 30 seconds. It never edits those files. The only change it can make is moving a done task's folder to the Trash, when you click that icon. The play icon on a task starts an agent on it in a new tab: Claude Code, or the installed agent you start most. **Review diff** opens a new tab with everything the branch changed since its base, committed or not. The panel itself doesn't use the network.
 
 ## Set up your agents
 

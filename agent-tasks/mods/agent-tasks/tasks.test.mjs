@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, TRASH, agentsOn, ago, byStatus, namedTask, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo, startTab } from "./tasks.js";
+import { CHANGES, SCRIPT, TRASH, agentsOn, ago, byStatus, diffTab, namedTask, parseChanges, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo, startTab } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -225,6 +225,42 @@ test("moves a folder with the trash command there is, and never deletes it", (t)
   assert.equal(none.status, 1);
   assert.match(none.stderr, /Needs the trash or gio command/);
   assert.ok(existsSync(folder));
+});
+
+test("what a branch changed since its base", (t) => {
+  const base = mkdtempSync(join(tmpdir(), "changes-"));
+  t.after(() => rmSync(base, { recursive: true }));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: base, stdio: "pipe", encoding: "utf8" });
+  const sh = (argv) => { const r = spawnSync(argv[0], argv.slice(1), { cwd: base, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  const read = () => parseChanges(sh(["sh", "-c", CHANGES]));
+  git("init", "-qb", "main");
+  assert.equal(read(), null);
+  writeFileSync(join(base, "a.txt"), "1\n2\n");
+  git("add", ".");
+  git("commit", "-qm", "one");
+  assert.equal(read(), null);
+  git("checkout", "-qb", "feat");
+  writeFileSync(join(base, "a.txt"), "1\n2\n3\n");
+  git("commit", "-qam", "two");
+  assert.deepEqual(read(), { commits: 1, files: 1, add: 1, del: 0 });
+  // Uncommitted and new files count. Task files and a worktree inside the repo don't.
+  writeFileSync(join(base, "a.txt"), "2\n3\n");
+  writeFileSync(join(base, "né w[1].txt"), "new\n");
+  mkdirSync(join(base, ".agents/tasks/x"), { recursive: true });
+  writeFileSync(join(base, ".agents/tasks/x/todo.md"), "# X\n");
+  git("worktree", "add", "-q", "-b", "other", "inner");
+  const status = git("status", "--porcelain");
+  assert.deepEqual(read(), { commits: 1, files: 2, add: 2, del: 1 });
+  const tab = diffTab({ branch: "feat", checkout: base }), diff = sh(tab.argv);
+  assert.equal(tab.name, "Diff: feat");
+  assert.equal(tab.folder, base);
+  assert.match(diff, /^\+3$/m);
+  assert.match(diff, /^\+new$/m);
+  assert.doesNotMatch(diff, /todo\.md|inner/);
+  assert.equal(git("status", "--porcelain"), status);
+  // The remote's default branch comes before a local main.
+  git("update-ref", "refs/remotes/origin/main", "feat");
+  assert.equal(read().commits, 0);
 });
 
 test("the source's name and web address", () => {
