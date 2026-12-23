@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test agent-tasks/mods/agent-tasks/tasks.test.mjs
+      - run: node --test agent-tasks/mods/agent-tasks/*.test.mjs

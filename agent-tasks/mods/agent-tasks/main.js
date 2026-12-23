@@ -3,10 +3,13 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, run, theme, window, layout } from "herdr";
+import { spaces, panes, agents, focused, checking, exec, run, theme, window, layout, props } from "herdr";
 import { SCRIPT, parseOutput } from "./tasks.js";
+import { shownIn } from "./visible.js";
 
 const POLL = 5000;
+// VS Code when it's installed, else the default text editor (macOS) or app (Linux).
+const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
 const STEP = { done: ["✓", "done"], now: ["◐", "working"], todo: ["○", "dim"] };
 const NOTE = {
   decision: ["DECISION", "accent"], assumption: ["ASSUMPTION", "working"], note: ["NOTE", "muted"],
@@ -22,20 +25,20 @@ function location() {
 }
 const key = () => JSON.stringify(location());
 
-function find(node, id) {
-  if (node?.id === id) return node;
-  for (const child of node?.children ?? []) { const f = find(child, id); if (f) return f; }
-  return null;
-}
+// A copy can sit in the layout, in an overlay or in a pane. Hidden copies don't read.
 function visible() {
-  const panel = find(layout(), "panel");
-  return window()?.visible !== false && Boolean(panel) && !panel.hidden && find(panel, "panel-body")?.active === "tasks";
+  if (window()?.visible === false) return false;
+  if (props()?.overlay) return true;
+  const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active)?.id;
+  if (panes().some((p) => p.tab === tab && p.mod === "agent-tasks")) return true;
+  return shownIn(layout(), "agent-tasks") ?? false;
 }
 
 export default class Tasks extends View {
   init(_props, cx) {
     this.tasks = [];
     this.output = null;
+    this.note = "Loading tasks…";
     this.selected = null;
     this.all = false;
     this.readAt = 0;
@@ -106,10 +109,10 @@ export default class Tasks extends View {
       v_flex().gap(3)
         .child(h_flex().gap(8).items_start()
           .child(div().flex_1().min_w(0).text_size(15).font_semibold().child(task.title))
-          // Opens an app on this Mac, so only for tasks on this computer.
+          // Opens an app on this computer, so only for tasks on this computer.
           .when(!location().on, (el) => el.child(div().id("open-todo").flex_none().px(8).py(3).rounded(5).cursor_pointer().text_size(11)
             .border_1().border_color(t.border).bg(t.raised).hover((s) => s.bg(t.hover))
-            .on_click(() => exec("open", ["-a", "Visual Studio Code", `${task.dir}/todo.md`])).child("Open todo.md"))))
+            .on_click(() => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])).child("Open todo.md"))))
         .child(div().text_size(11).text_color(t.dim).child(`${task.slug} · ${where(task)} · ${task.status}`))
         .when(Boolean(task.source), (el) => el.child(div().text_size(11).text_color(t.accent).child(task.source))),
       ...(task.overview ? [v_flex().child(label("GOAL")).child(div().child(task.overview))] : []),
