@@ -1,0 +1,6 @@
+.DS_Store
+.agents/tasks/
+
+# Written by Herdr into each mod folder
+gpui-kit.d.ts
+jsconfig.json

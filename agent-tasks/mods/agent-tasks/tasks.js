@@ -1,0 +1,169 @@
+// Reads agents' task folders for the Tasks panel. Agents write them (pickle's references/task-folder.md
+// defines the format); this only reads. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
+//   todo.md    title, "Status:", "Source:", the steps (checkboxes or "## Task N" blocks), and "## Notes":
+//              "Decision:", "Assumption:" and "Not done:" lines
+//   plan.md    optional: Overview (the goal), Architecture Decisions, Open Questions, Risks
+//
+//   SCRIPT         shell script that prints the files of every worktree, run by main.js every 5 s while shown
+//   parseOutput    its output as tasks: this checkout's first, the branch's own task before the others
+//   parseTodo, parsePlan    one file each
+//
+// No Herdr imports, so `node --test tasks.test.mjs` can run it.
+
+// Records start with \x1e and a letter: C current checkout, W checkout, B its branch, T todo.md, P plan.md.
+export const SCRIPT = String.raw`
+top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
+printf '\036C%s\n' "$top"
+git worktree list --porcelain | while IFS= read -r line; do
+  case "$line" in
+    "worktree "*)
+      wt=${"$"}{line#worktree }
+      printf '\036W%s\n' "$wt"
+      for dir in "$wt"/.agents/tasks/*/; do
+        [ -f "$dir/todo.md" ] || continue
+        printf '\036T%s\n' "$dir"; head -c 65536 "$dir/todo.md"
+        [ -f "$dir/plan.md" ] || continue
+        printf '\036P\n'; head -c 65536 "$dir/plan.md"
+      done ;;
+    "branch refs/heads/"*) printf '\036B%s\n' "${"$"}{line#branch refs/heads/}" ;;
+  esac
+done
+exit 0`;
+
+const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|`/g, "").trim();
+
+// Lines outside fenced code: a fence can hold example headings and checkboxes.
+function lines(text) {
+  let fenced = false;
+  return text.split(/\r?\n/).filter((line) => {
+    if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return false; }
+    return !fenced;
+  });
+}
+
+// Two formats: a top-level checkbox per task, or a "## Task 1: ..." block whose checkboxes are its criteria.
+export function parseTodo(text) {
+  const all = lines(text);
+  const todo = { title: null, status: null, source: null, steps: [], notes: parseNotes(all) };
+  let block = null, notes = false;
+  for (const line of all) {
+    const heading = line.match(/^(#{1,6})\s+(?:\[([ xX])\]\s*)?(.+?)\s*$/);
+    if (heading) {
+      const [, marks, mark, name] = heading;
+      if (marks.length === 1 && !todo.title) { todo.title = plain(name); continue; }
+      if (/^(Task|Checkpoint)\b/i.test(name)) {
+        block = { text: plain(name.replace(/^Task\s+[\w.]+\s*[:.-]\s*/i, "")), level: marks.length, own: mark, boxes: [] };
+        todo.steps.push(block);
+        notes = false;
+      } else if (!block || marks.length <= block.level) {
+        block = null;
+        notes = /^Notes$/i.test(name);
+      }
+      continue;
+    }
+    const field = !block && line.match(/^(Status|Source):\s*(.+?)\s*$/i);
+    if (field) { todo[field[1].toLowerCase()] ??= field[2]; continue; }
+    const box = !notes && line.match(/^(\s*)[-*]\s+\[([ xX])\]\s+(.+)$/);
+    if (!box) continue;
+    const done = box[2] !== " ";
+    if (block) block.boxes.push(done);
+    else if (!box[1]) todo.steps.push({ text: plain(box[3].replace(/^\**Task\s+[\w.]+\s*[:.-]\s*/i, "")), done });
+  }
+  let now = false;
+  todo.steps = todo.steps.map(({ text, done, own, boxes }) => {
+    done ??= own ? own !== " " : boxes.length > 0 && boxes.every(Boolean);
+    const state = done ? "done" : now ? "todo" : "now";
+    if (!done) now = true;
+    return { text, state };
+  });
+  const finished = todo.steps.filter((s) => s.state === "done").length;
+  todo.status = todo.status?.toLowerCase().match(/^(open|in-progress|done)\b/)?.[1]
+    ?? (!finished ? "open" : finished === todo.steps.length ? "done" : "in-progress");
+  return todo;
+}
+
+// The lines under a heading, up to the next heading of its level or above.
+function section(all, name) {
+  const at = all.findIndex((l) => /^#{2,6}\s/.test(l) && name.test(l.replace(/^#+\s+/, "").trim()));
+  if (at < 0) return [];
+  const level = all[at].match(/^#+/)[0].length, rest = all.slice(at + 1);
+  const end = rest.findIndex((l) => (l.match(/^(#+)\s/)?.[1].length ?? 7) <= level);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+// Top-level bullets, with wrapped lines joined and nested bullets left out. A ticked one is settled.
+function bullets(all) {
+  const items = [];
+  let open = false;
+  for (const line of all) {
+    const top = line.match(/^[-*]\s+(?:\[([ xX])\]\s+)?(.+)$/);
+    if (top) { items.push({ text: top[2], done: /x/i.test(top[1] ?? "") }); open = true; }
+    else if (open && /^\s+[^\s*-]/.test(line)) items.at(-1).text += ` ${line.trim()}`;
+    else open = false;
+  }
+  return items.filter((x) => !x.done).map((x) => plain(x.text));
+}
+
+const KINDS = { decision: "decision", assumption: "assumption", "not done": "undone" };
+function parseNotes(all) {
+  return bullets(section(all, /^Notes$/i)).map((text) => {
+    const m = text.match(/^(Decision|Assumption|Not done):\s*(.+)$/i);
+    return m ? { kind: KINDS[m[1].toLowerCase()], text: m[2] } : { kind: "note", text };
+  });
+}
+
+// Rows of "| Risk | Impact | Mitigation |", without the header.
+function parseRisks(all) {
+  const rows = all.filter((l) => /^\s*\|/.test(l)), rule = rows.findIndex((l) => /^[\s|:-]+$/.test(l));
+  return rows.slice(rule + 1).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map(plain)).filter((c) => c[0])
+    .map(([risk, impact, fix]) => `${risk}${impact ? ` (${impact})` : ""}${fix ? `: ${fix}` : ""}`);
+}
+
+// The plan's goal (first paragraph of its overview), decisions, open questions and risks.
+export function parsePlan(text) {
+  const all = lines(text), overview = section(all, /^Overview$/i).join("\n").trim().split(/\n\s*\n|\n#/)[0];
+  const as = (kind) => (text) => ({ kind, text });
+  return {
+    overview: plain(overview.replace(/\s*\n\s*/g, " ")) || null,
+    notes: [
+      ...bullets(section(all, /^Architecture Decisions$/i)).map(as("decision")),
+      ...bullets(section(all, /^Open Questions$/i)).map(as("question")),
+      ...parseRisks(section(all, /^Risks\b/i)).map(as("risk")),
+    ],
+  };
+}
+
+// A tracker key in the branch (feat/eng-123-export) that the task's slug or source also has.
+function onBranch(task) {
+  return (task.branch?.match(/[a-z][a-z0-9]*-\d+/gi) ?? [])
+    .some((key) => new RegExp(`(^|[^a-z0-9])${key}(?!\\d)`, "i").test(`${task.slug} ${task.source ?? ""}`));
+}
+
+// SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first.
+export function parseOutput(output) {
+  let current = null, checkout = null, task = null;
+  const tasks = [];
+  for (const record of output.split("\x1e").slice(1)) {
+    const end = record.indexOf("\n"), kind = record[0], value = record.slice(1, end), body = record.slice(end + 1);
+    if (kind === "C") current = value;
+    else if (kind === "W") checkout = { path: value, branch: null };
+    else if (kind === "B") checkout.branch = value;
+    else if (kind === "T") {
+      const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
+      task = { dir, slug, checkout, overview: null, ...parseTodo(body) };
+      tasks.push(task);
+    } else if (kind === "P") {
+      const plan = parsePlan(body);
+      task.overview = plan.overview;
+      task.notes = [...plan.notes, ...task.notes];
+    }
+  }
+  for (const t of tasks) {
+    t.branch = t.checkout.branch;
+    t.here = t.checkout.path === current;
+    t.title ??= t.slug;
+    delete t.checkout;
+  }
+  const rank = (t) => (t.here ? 0 : 2) + (onBranch(t) ? 0 : 1);
+  return tasks.sort((a, b) => rank(a) - rank(b));
+}
