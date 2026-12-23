@@ -5,11 +5,11 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, hc, knownAgents, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
-import { CHANGES, PR, diffTab, parseChanges, parsePr } from "./branch.js";
+import { CHANGES, diffTab, parseChanges } from "./branch.js";
 import { SCRIPT, TRASH, ago, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
-const POLL = 5000, CHANGES_POLL = 30_000, PR_POLL = 180_000;
+const POLL = 5000, CHANGES_POLL = 30_000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
@@ -34,7 +34,8 @@ function location() {
 const key = () => JSON.stringify(location());
 // Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
 const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch]);
-const prKey = (task) => JSON.stringify(["pr", location().on, task.checkout, task.branch]);
+// As the status mod names pull requests.
+const prKey = (task) => JSON.stringify([location().on, task.checkout, task.branch]);
 
 // Agents on the shown machine, in any tab, with their folder and the task they name.
 function agentsHere() {
@@ -61,7 +62,7 @@ export default class Tasks extends View {
     this.output = null;
     this.message = "Loading tasks…";
     this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
-    this.branches = new Map(); // { at, running, value } by changesKey and prKey. Kept when the focus moves, so gh isn't asked again.
+    this.branches = new Map(); // { at, running, value } by changesKey. Kept when the focus moves.
     this.waiting = []; // The addresses of the waiting agents on the shown tasks.
     this.questions = new Map(); // What they ask, by address. Not shared: Herdr saves that to a file.
     this.hovered = null;
@@ -70,7 +71,7 @@ export default class Tasks extends View {
     this.starting = false;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
-    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.readQuestions(cx, this.waiting); } });
+    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); } });
   }
 
   refresh(cx) {
@@ -99,6 +100,7 @@ export default class Tasks extends View {
       this.tasks = byStatus(parseOutput(output));
       this.checkouts = parseCheckouts(output);
       this.wantIssues();
+      this.wantPrs();
       cx.notify();
     });
   }
@@ -124,6 +126,14 @@ export default class Tasks extends View {
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
+  // Asks the status mod for the pull requests of unfolded tasks. Without that mod or gh, none show.
+  wantPrs() {
+    if (this.shown !== key() || this.output === null) return;
+    const branches = this.tasks.filter((x) => this.isOpen(x) && x.branch && !["main", "master"].includes(x.branch));
+    const want = [...new Set(branches.map(prKey))];
+    if (JSON.stringify(shared("status.github.want")) !== JSON.stringify(want)) setShared("status.github.want", want);
+  }
+
   issueOf(task) {
     const { issues = [], named = [] } = shared("status.linear") ?? {}, all = [...named, ...issues];
     return issueKeys(task).map((id) => all.find((x) => x.id === id)).find(Boolean) ?? null;
@@ -133,20 +143,17 @@ export default class Tasks extends View {
   startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
   isOpen(task) { return this.folds.get(`task-${task.dir}`) ?? this.startsOpen(task); }
 
-  // Reads what changes slowly, only for unfolded tasks: git compares the whole checkout, and gh asks GitHub.
+  // Only for unfolded tasks, because git compares the whole checkout.
   refreshBranches(cx) {
     const { on } = location();
     if (checking() || this.shown !== key()) return;
     for (const task of this.tasks.filter((x) => this.isOpen(x))) {
       const cwd = task.checkout;
       this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", ["-c", CHANGES], { cwd, on }))));
-      if (task.branch && !["main", "master"].includes(task.branch)) {
-        this.readBranch(cx, prKey(task), PR_POLL, async () => parsePr(stdout(await exec("sh", ["-c", PR], { cwd, on }))));
-      }
     }
   }
 
-  // Null when the read fails: gh is missing or signed out, or the branch has no pull request.
+  // Null when the read fails.
   readBranch(cx, id, every, read) {
     const last = this.branches.get(id);
     if (last && (last.running || Date.now() - last.at < every)) return;
@@ -170,7 +177,7 @@ export default class Tasks extends View {
   // A 28 px row that folds what is below it.
   foldRow(t, key, open) {
     return h_flex().id(key).h(28).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer().hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { this.folds.set(key, !open); cx.notify(); });
+      .on_click((_e, cx) => { this.folds.set(key, !open); this.wantPrs(); cx.notify(); });
   }
 
   // The folder isn't in git, so it goes to the Trash instead of being deleted.
@@ -290,7 +297,7 @@ export default class Tasks extends View {
     const issue = this.issueOf(task), source = parseSource(task.source), label = source.label ?? issue?.id, url = source.url ?? issue?.url;
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
     const stateColor = { started: t.working, completed: t.ansi2 }[issue?.type] ?? t.dim;
-    const changes = this.branches.get(changesKey(task))?.value, pr = this.branches.get(prKey(task))?.value;
+    const changes = this.branches.get(changesKey(task))?.value, pr = shared("status.github")?.[prKey(task)];
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)

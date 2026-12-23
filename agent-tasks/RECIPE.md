@@ -46,13 +46,13 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Linear:** the open issues assigned to the person, at most 100. Started states first, then unstarted, triage and backlog, and the most urgent first in each. A click opens the issue in the browser. **Start an agent** opens a tab named after the issue in the focused folder, because Linear doesn't know the repo. The message has the key, title and address, and tells the agent to continue the issue's task folder if there is one. Read every 3 minutes while the window shows, with the focused folder's `LINEAR_API_KEY`. Read-only.
 - **Issue state:** `agent-tasks` puts the issue keys its tasks name in `shared("status.linear.want")`, and `status` reads them with the open issues. The key comes from `Source:`, else the folder's name, else the branch. Only a key that Linear knows counts, because `utf-8` looks like one too.
 - **Tasks and Linear buttons:** open their panel, or hide it when it already shows.
-- **Updates:** files every 5 seconds, changes every 30 seconds and the pull request every 3 minutes, only while the panel shows. The last two only in checkouts with an unfolded task.
+- **Updates:** files every 5 seconds, and changes every 30 seconds, only while the panel shows. `status` reads the pull request every 3 minutes while the window shows. Changes and pull requests only for checkouts with an unfolded task.
 
 ## Built from
 
 - `layouts/tasks.json`: `main`, but the `tabs` block uses `agent-tabs`, the `panel-body` stack also has the blocks `tasks`, with `agent-tasks`, and `linear`, with `linear`, and the 8 px `work-bottom` row is a block with `status`.
-- `mods/agent-tasks`: no props, works as a layout block, a pane or an overlay. `main.js` is the view, `tasks.js` reads the task files, `branch.js` reads the changes and the pull request, `agents.js` matches and starts agents, and `visible.js` tells whether the layout shows the mod.
-- `mods/status`: reads what several mods show and shares it, as `shared("status.linear")`. Draws nothing. `linear.js` has the request and its parser.
+- `mods/agent-tasks`: no props, works as a layout block, a pane or an overlay. `main.js` is the view, `tasks.js` reads the task files, `branch.js` reads the changes, `agents.js` matches and starts agents, and `visible.js` tells whether the layout shows the mod.
+- `mods/status`: reads what several mods show and shares it, as `shared("status.linear")` and `shared("status.github")`. Mods ask for issues and branches in `status.linear.want` and `status.github.want`. Draws nothing. `linear.js` and `github.js` have the requests and their parsers.
 - `mods/linear`: the Linear panel. It only reads `shared("status.linear")`.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks and Linear buttons.
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
@@ -68,7 +68,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 ## Watch out
 
 - **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `visible()` in `main.js`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads `mods/agent-tasks/tasks.svg`.
-- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. Its only network use is `gh`. `status` only sends a request to `api.linear.app`. Both use direnv when the folder's `.envrc` is allowed. **Move to Trash** is the only change it makes to the person's files.
+- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. It uses no network. `status` runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. **Move to Trash** is the only change it makes to the person's files.
 - **Hidden copies:** they keep their timers. Check the layout before reading.
 - **`stat`:** try `stat -c %Y` (GNU), then `stat -f %m` (BSD).
 - **Zoom:** `on_size_change` reports sizes after zoom. Divide by `settings().zoom`.
@@ -76,7 +76,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 - **Code fences:** skip them when parsing. They can hold example checkboxes.
 - **New files in the diff:** add them with `--intent-to-add` to a copy of the index (`GIT_INDEX_FILE`), never to the repo's own.
 - **`gh` account:** mods don't run in a shell, so they miss a `GH_TOKEN` that direnv sets per folder. Run `gh` through `direnv exec .` when that works, else plain.
-- **`status`:** a mod only runs in a layout that shows it. Without its block, the Linear button never shows.
+- **`status`:** a mod only runs in a layout that shows it. Without its block, no pull requests, Linear button or issue states show.
 - **Linear key:** pass it to `curl` through stdin, because other users can see a program's arguments. Never put it in shared state, which Herdr saves to a file.
 - **`agent-tabs`:** compare it with `sheet-tabs` after a Herdr update.
 - **Hook:** it sets no label when the command doesn't contain the task's folder name, or when `todo.md` is in another worktree than the agent's folder.

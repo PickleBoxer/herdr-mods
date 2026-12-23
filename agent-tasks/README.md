@@ -27,11 +27,13 @@ Click **Tasks** at the top right to open the panel.
 
 ### Keep your own layout
 
-Copy only `mods/agent-tasks`, then open the panel in one of these ways:
+Copy `mods/agent-tasks`, then open the panel in one of these ways:
 
 - **Pane:** `herdr-app do pane.split '{"direction":"right","mod":"agent-tasks"}'`
 - **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
 - **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
+
+Pull requests, **Fix CI** and Linear states also need `mods/status`. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "status" } }`.
 
 ## Set up Linear
 
@@ -100,4 +102,4 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 
 The panel starts Claude Code, or the installed agent you start most.
 
-Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The panel asks GitHub every 3 minutes while it shows. The only change it makes to your files is moving a task to the Trash.
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` mod asks GitHub every 3 minutes while the window shows, for the tasks you last unfolded. The only change it makes to your files is moving a task to the Trash.

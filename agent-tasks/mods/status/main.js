@@ -5,12 +5,19 @@
 //                             focused folder, cwd on machine on. Null until the first answer there. See parseLinear in linear.js.
 //   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
 //                             the folder they are for, as JSON.stringify([machine, folder]).
+//   shared("status.github")   the pull requests by branch, each { number, url, state } or null. A branch is
+//                             JSON.stringify([machine, checkout, branch]). See parsePr in github.js.
+//   shared("status.github.want")   the branches to read, set by the mod that shows them.
 
 import { View, div } from "gpui-kit";
 import { checking, exec, focused, panes, setShared, shared, spaces, window } from "herdr";
+import { PR, parsePr } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 
-const POLL = 5000, LINEAR_POLL = 180_000;
+const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000;
+
+// What the last refresh was for: the focused folder and what mods want.
+const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want")]); };
 
 // The focused pane's folder and machine, as in agent-tasks.
 function location() {
@@ -28,6 +35,7 @@ function publish(key, value) {
 export default class Status extends View {
   init(_props, cx) {
     this.linear = new Map(); // { at, running, ids, value } by folder: folders can have different keys.
+    this.prs = new Map(); // { at, running, value } by branch.
     if (checking()) return;
     cx.timer.every(POLL, (cx) => this.refresh(cx));
     this.refresh(cx);
@@ -35,9 +43,29 @@ export default class Status extends View {
 
   refresh(cx) {
     if (window()?.visible === false) return;
+    this.shown = wanted();
+    for (const branch of shared("status.github.want") ?? []) this.readPr(cx, branch);
+    this.readLinear(cx);
+  }
+
+  // Null when gh is missing or signed out, or the branch has no pull request.
+  readPr(cx, branch) {
+    const last = this.prs.get(branch);
+    if (last && (last.running || Date.now() - last.at < PR_POLL)) return;
+    const next = { at: Date.now(), running: true, value: last?.value ?? null }, [on, cwd] = JSON.parse(branch);
+    this.prs.set(branch, next);
+    cx.spawn(async () => {
+      const r = await exec("sh", ["-c", PR], { cwd, on }).catch(() => null);
+      try { next.value = r?.code === 0 ? parsePr(r.stdout) : null; } catch { next.value = null; }
+      next.running = false;
+      publish("status.github", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.value])));
+    });
+  }
+
+  readLinear(cx) {
     const { cwd, on } = location();
     if (!cwd) return;
-    const id = this.shown = JSON.stringify([on, cwd]), last = this.linear.get(id);
+    const id = JSON.stringify([on, cwd]), last = this.linear.get(id);
     publish("status.linear", last?.value ?? null);
     // Another folder's keys can belong to another Linear workspace, so they aren't sent.
     const want = shared("status.linear.want"), ids = want?.at === id ? want.ids : last?.ids ?? [];
@@ -56,10 +84,10 @@ export default class Status extends View {
     });
   }
 
-  // Also runs when the focus moves. Then the issues must follow at once, because agents start in their folder.
+  // Also runs when the focus moves or a mod wants more. The issues must follow the focus at once, because agents
+  // start in their folder.
   render(cx) {
-    const { cwd, on } = location();
-    if (!checking() && cwd && JSON.stringify([on, cwd]) !== this.shown) cx.spawn(async (cx) => this.refresh(cx));
+    if (!checking() && window()?.visible !== false && wanted() !== this.shown) cx.spawn(async (cx) => this.refresh(cx));
     return div();
   }
 }
