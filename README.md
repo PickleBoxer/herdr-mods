@@ -6,6 +6,76 @@ Mods and layouts for the [Herdr](https://herdr.dev) desktop app, one folder each
 |---|---|
 | [`agent-tasks`](agent-tasks) | A layout with a Tasks panel: the tasks your coding agents keep in `.agents/tasks/`, from every worktree of the shown repo |
 
+![The Tasks panel beside an agent](agent-tasks/preview.png)
+
+## Install agent-tasks
+
+Needs git, and macOS or Linux on the machine with the repo. In a clone of this repo:
+
+```sh
+ln -s "$PWD/agent-tasks/mods/agent-tasks" "$PWD/agent-tasks/mods/agent-tabs" ~/.config/herdr-app/mods/
+ln -s "$PWD/agent-tasks/layouts/tasks.json" ~/.config/herdr-app/layouts/
+herdr-app do layout.switch '{"name":"tasks"}'
+```
+
+Click **Tasks** at the top right to open the panel. ⌘⇧L switches between layouts.
+
+To keep your own layout, link only `mods/agent-tasks` and open the panel one of these ways:
+
+- **Pane:** `herdr-app do pane.split '{"direction":"right","mod":"agent-tasks"}'`
+- **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
+- **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
+
+To update, run `git pull`, then restart Herdr or make the links again: it doesn't notice changes inside a linked folder.
+
+The panel runs `git` and `sh` to read the task files, every 5 seconds while it shows. It never writes to them and doesn't use the network.
+
+## Set up your agents
+
+The panel only reads. Your agents write the files, so tell them how. If you use the [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code, its skills already do. Otherwise add the text below to one of these files:
+
+- **For you, in every project:** `~/.claude/CLAUDE.md` in your home folder (Claude Code).
+- **For everyone in one repo:** `CLAUDE.md` in the repo's root, or `AGENTS.md` for other agents.
+
+````markdown
+## Task folders
+
+Keep work that changes code in several steps in `.agents/tasks/<slug>/` at the root of the checkout you work in. Skip it for quick fixes and questions.
+
+- Before starting, list `.agents/tasks/` (search tools skip it) and continue the folder for this work if there is one. Never overwrite another folder.
+- Slug: the issue key plus a short title (`eng-123-order-export`), or only the title.
+- Keep the folders out of git: create `.agents/tasks/.gitignore` with one line, `*`, if it isn't there.
+- Write `todo.md` before the first edit, and tick each step as soon as it is done and tested. Set `Status:` to `open`, `in-progress` or `done`, and leave out `Source:` without an issue:
+
+```markdown
+# Export orders as CSV
+
+Status: in-progress
+Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
+
+- [x] Add the export endpoint
+- [ ] Add the download button
+
+## Notes
+
+- Decision: stream the file, because large exports ran out of memory
+- Assumption: admins only
+- Not done: XLSX
+```
+
+- `## Notes` holds what a reviewer needs to know, one line each.
+- Add `plan.md` only for a design worth recording: `## Overview`, `## Architecture Decisions`, `## Open Questions`, `## Risks`.
+````
+
+No hook is needed. If a task's "updated" time is old while its agent works, the agent isn't ticking its steps.
+
+## Develop
+
+```sh
+node --test agent-tasks/mods/agent-tasks/*.test.mjs
+herdr-app check agent-tasks/mods/agent-tasks
+```
+
 ## Credits
 
 - The look of the Tasks panel is based on `cc-tasks` from [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), under the MIT license ([LICENSES/herdr-plugins.txt](LICENSES/herdr-plugins.txt)).
