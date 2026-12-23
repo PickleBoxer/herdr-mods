@@ -7,6 +7,8 @@
 //   SCRIPT         shell script that prints the files of every worktree, run by main.js every 5 s while shown
 //   parseOutput    its output as tasks: this checkout's first, the branch's own task before the others
 //   byStatus       tasks in progress first, then open, then done
+//   parseCheckouts    the folders of all worktrees in SCRIPT's output
+//   waitingOn      which task each waiting agent is on
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test tasks.test.mjs` can run it.
@@ -173,7 +175,7 @@ export function parseOutput(output) {
     t.branch = t.checkout.branch;
     t.here = t.checkout.path === current;
     t.title ??= t.slug;
-    delete t.checkout;
+    t.checkout = t.checkout.path;
   }
   const rank = (t) => (t.here ? 0 : 2) + (onBranch(t) ? 0 : 1);
   return tasks.sort((a, b) => rank(a) - rank(b));
@@ -184,4 +186,21 @@ const STATUSES = ["in-progress", "open", "done"];
 // Tasks in progress first, then open, then done, each in the order they had.
 export function byStatus(tasks) {
   return tasks.toSorted((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status));
+}
+
+export function parseCheckouts(output) {
+  return output.split("\x1e").filter((r) => r[0] === "W").map((r) => r.slice(1, r.indexOf("\n")));
+}
+
+// Waiting agents ({ cwd, ... }) by the folder of the task they are on: the first task in progress of
+// the checkout the agent is in. The deepest checkout counts, because a worktree can sit inside another.
+export function waitingOn(tasks, checkouts, waiting) {
+  const found = new Map();
+  for (const agent of waiting) {
+    const checkout = checkouts.filter((c) => agent.cwd === c || agent.cwd?.startsWith(`${c}/`))
+      .sort((a, b) => b.length - a.length)[0];
+    const task = checkout && tasks.find((x) => x.checkout === checkout && x.status === "in-progress");
+    if (task && !found.has(task.dir)) found.set(task.dir, agent);
+  }
+  return found;
 }

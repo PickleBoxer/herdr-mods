@@ -4,7 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, run, theme, window, layout, props } from "herdr";
-import { SCRIPT, ago, byStatus, parseOutput } from "./tasks.js";
+import { SCRIPT, ago, byStatus, parseCheckouts, parseOutput, waitingOn } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
@@ -26,6 +26,13 @@ function location() {
 }
 const key = () => JSON.stringify(location());
 
+// Agents on the shown machine that wait for an answer, in any tab, with their folder.
+function waitingAgents() {
+  const { on } = location(), all = panes();
+  return agents().filter((a) => a.status === "blocked" && (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
+    .map((a) => ({ address: a.address, cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
+}
+
 // A copy can sit in the layout, in an overlay or in a pane. Hidden copies don't read.
 function visible() {
   if (window()?.visible === false) return false;
@@ -38,6 +45,7 @@ function visible() {
 export default class Tasks extends View {
   init(_props, cx) {
     this.tasks = [];
+    this.checkouts = [];
     this.output = null;
     this.message = "Loading tasks…";
     this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
@@ -72,6 +80,7 @@ export default class Tasks extends View {
       this.output = output;
       this.message = note;
       this.tasks = byStatus(parseOutput(output));
+      this.checkouts = parseCheckouts(output);
       cx.notify();
     });
   }
@@ -82,7 +91,7 @@ export default class Tasks extends View {
       .on_click((_e, cx) => { this.folds.set(key, !open); cx.notify(); });
   }
 
-  taskRow(t, task, key, open) {
+  taskRow(t, task, key, open, agent) {
     const hovered = this.hovered === task.dir;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
       .on_hover((over, cx) => {
@@ -92,6 +101,10 @@ export default class Tasks extends View {
       })
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
+      .when(Boolean(agent), (el) => el.child(h_flex().id(`waiting-${task.dir}`).h(18).px(6).flex_none().items_center().rounded(5)
+        .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().hover((s) => s.bg(t.blocked + "38")).tooltip("Go to the agent")
+        .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); })
+        .child("Needs you")))
       // Opens an app on this computer, so only for tasks on this computer.
       .when(hovered && !location().on, (el) => el.child(div().id(`open-${task.dir}`).p(2).flex_none().rounded(4).text_color(t.dim)
         .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Open todo.md")
@@ -118,10 +131,10 @@ export default class Tasks extends View {
   }
 
   // The first task in progress starts unfolded, with its notes.
-  task(t, task, first) {
+  task(t, task, first, agent) {
     const key = `task-${task.dir}`, notesKey = `notes-${task.dir}`, start = first && task.status === "in-progress";
     const open = this.folds.get(key) ?? start, notesOpen = this.folds.get(notesKey) ?? start;
-    const row = this.taskRow(t, task, key, open);
+    const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
     // "ENG-123 (https://...)" shows as ENG-123.
     const about = [task.source?.replace(/\s*\(https?:[^)]*\)$/, ""), task.branch ?? "detached", task.updated && `updated ${ago(task.updated)}`];
@@ -140,20 +153,12 @@ export default class Tasks extends View {
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
     this.renderedAt = Date.now();
     const t = theme();
-
-    // Agents in the shown tab that wait for an answer.
-    const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active)?.id;
-    const waiting = agents().filter((a) => a.tab === tab && a.status === "blocked");
-    const banner = (a) => h_flex().id(`waiting-${a.address}`).flex_none().mx(10).mb(8).px(10).py(7).gap(8).items_center().rounded(7).cursor_pointer()
-      .bg(t.raised).border_1().border_color(t.blocked).hover((s) => s.bg(t.hover)).on_click(() => run("agent.focus", { terminal: a.address }))
-      .child(div().flex_none().text_size(11).font_semibold().text_color(t.blocked).child("WAITING ON YOU"))
-      .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(a.pane_name ?? a.title));
+    const waiting = waitingOn(this.tasks, this.checkouts, waitingAgents());
 
     return v_flex().id("agent-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).child(div().font_medium().child("Tasks")))
-      .children(waiting.map(banner))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
-        .children(this.tasks.flatMap((x, i) => this.task(t, x, i === 0)))
+        .children(this.tasks.flatMap((x, i) => this.task(t, x, i === 0, waiting.get(x.dir))))
         .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));
   }
 }

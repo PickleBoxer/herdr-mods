@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, ago, byStatus, parseOutput, parsePlan, parseTodo } from "./tasks.js";
+import { SCRIPT, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseTodo, waitingOn } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -137,4 +137,16 @@ test("how long ago", () => {
 test("in progress first, then open, then done", () => {
   const tasks = [["a", "done"], ["b", "open"], ["c", "in-progress"], ["d", "open"], ["e", "in-progress"]].map(([slug, status]) => ({ slug, status }));
   assert.deepEqual(byStatus(tasks).map((x) => x.slug), ["c", "e", "b", "d", "a"]);
+});
+
+test("a waiting agent is on the first task in progress of its checkout", () => {
+  const output = "\x1eC/r\n\x1eW/r\n\x1eW/r/trees/a\n\x1eBfeat/a\n\x1eW/r/trees/empty\n";
+  assert.deepEqual(parseCheckouts(output), ["/r", "/r/trees/a", "/r/trees/empty"]);
+  const task = (dir, checkout, status) => ({ dir, checkout, status });
+  const tasks = [task("m1", "/r", "in-progress"), task("m2", "/r", "in-progress"), task("a0", "/r/trees/a", "open"), task("a1", "/r/trees/a", "in-progress")];
+  const on = (...folders) => [...waitingOn(tasks, parseCheckouts(output), folders.map((cwd) => ({ cwd })))].map(([dir, a]) => [dir, a.cwd]);
+  assert.deepEqual(on("/r"), [["m1", "/r"]]);
+  assert.deepEqual(on("/r/trees/a/src", "/r/src"), [["a1", "/r/trees/a/src"], ["m1", "/r/src"]]);
+  assert.deepEqual(on("/r", "/r/src"), [["m1", "/r"]]);
+  assert.deepEqual(on("/r/trees/empty", "/r2", null), []);
 });
