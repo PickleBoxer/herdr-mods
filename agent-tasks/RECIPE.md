@@ -10,13 +10,13 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Tab bar:** a **Tasks** button with a checklist icon after Files and Changes. Its background is `selected` while the panel is open on Tasks.
 - **Panel header:** 32 px, "Tasks".
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
-  - Each task is a 30 px row: a chevron, the title (`foreground` in progress, else `muted`) and the count of finished steps, such as 2/4. The tooltip is the branch.
+  - Each task is a 30 px row: a chevron, the title (`foreground` in progress, else `muted`), a 44 × 4 px progress bar and the count of finished steps, such as 2/4. The bar is `working`, and `ansi2` with the count when the task is done. It hides when the panel is under 320 px wide. The tooltip is the branch.
   - A **Needs you** chip (`blocked` on a tint of it) when an agent in the task's checkout waits for an answer.
   - On hover, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
 - **Unfolded task:** under its row, with a `border` line on the left.
-  - One `dim` line: the source issue, the branch and "updated 5m ago".
+  - One line: the source issue in `accent`, then in `dim` the branch and "5m ago", each after a small icon.
   - The goal, in `muted`.
-  - The steps: a check for done, a `working` dot for the first unfinished step and a ring for the rest.
+  - The steps: an `ansi2` check for done, a `working` dot for the first unfinished step and a ring for the rest.
   - **Notes** with their count, one more fold. Each note starts with its kind: Decision, Assumption, Note, Question, Risk or Not done. Only Question has a color, `blocked`.
 - **Empty states:** "Loading tasks…", "Not in a git repo", "No tasks in this repo".
 
@@ -53,6 +53,7 @@ The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 - **Polling:** worktrees come and go and folders on other machines can't be watched, so the panel polls.
 - **Hidden copies:** a mod in a hidden column or behind another stack child keeps its timers. Check the layout before reading.
 - **`stat`:** GNU and BSD versions take different flags. Try `stat -c %Y` first, then `stat -f %m`.
+- **Zoom:** `on_size_change` reports sizes after zoom. Divide by `settings().zoom` before comparing them with a px size.
 - **Age text:** redraw once a minute even when the files are the same, or "5m ago" stops.
 - **Code fences:** skip them when parsing. They can hold example headings and checkboxes.
 - **`agent-tabs`:** Herdr updates don't reach a clone. Compare it with `sheet-tabs` after an update.
