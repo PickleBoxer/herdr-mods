@@ -1,11 +1,11 @@
 // node --test agent-tasks/mods/agent-tasks/tasks.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, parseOutput, parsePlan, parseTodo } from "./tasks.js";
+import { SCRIPT, ago, parseOutput, parsePlan, parseTodo } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -122,6 +122,14 @@ test("reads every checkout: this one first, the branch's task first", (t) => {
     ["eng-12-b", true, "feat/eng-12-b"], ["Other (ENG-123)", true, "feat/eng-12-b"], ["On main", false, "main"],
   ]);
   assert.equal(tasks[0].overview, "Why.");
+  utimesSync(join(tree, ".agents/tasks/eng-12-b/todo.md"), 1_700_000_000, 1_700_000_000);
+  assert.equal(read(tree)[0].updated, 1_700_000_000_000);
   assert.deepEqual(read(main).map((x) => x.here), [true, false, false]);
   assert.equal(spawnSync("sh", ["-c", SCRIPT], { cwd: base }).status, 3);
+});
+
+test("how long ago", () => {
+  const now = 1_700_000_000_000, m = 60_000;
+  assert.deepEqual([-5 * m, 0, m, 59 * m, 60 * m, 1439 * m, 1440 * m, 4000 * m].map((x) => ago(now - x, now)),
+    ["just now", "just now", "1m ago", "59m ago", "1h ago", "23h ago", "1d ago", "2d ago"]);
 });

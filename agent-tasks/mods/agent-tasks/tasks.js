@@ -10,7 +10,7 @@
 //
 // No Herdr imports, so `node --test tasks.test.mjs` can run it.
 
-// Records start with \x1e and a letter: C current checkout, W checkout, B its branch, T todo.md, P plan.md.
+// Records start with \x1e and a letter: C current checkout, W checkout, B its branch, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
 printf '\036C%s\n' "$top"
@@ -22,6 +22,8 @@ git worktree list --porcelain | while IFS= read -r line; do
       for dir in "$wt"/.agents/tasks/*/; do
         [ -f "$dir/todo.md" ] || continue
         printf '\036T%s\n' "$dir"; head -c 65536 "$dir/todo.md"
+        # GNU stat, then BSD (macOS).
+        printf '\036M%s\n' "$(stat -c %Y "$dir/todo.md" 2>/dev/null || stat -f %m "$dir/todo.md")"
         [ -f "$dir/plan.md" ] || continue
         printf '\036P\n'; head -c 65536 "$dir/plan.md"
       done ;;
@@ -139,6 +141,12 @@ function onBranch(task) {
     .some((key) => new RegExp(`(^|[^a-z0-9])${key}(?!\\d)`, "i").test(`${task.slug} ${task.source ?? ""}`));
 }
 
+// How long ago a time in ms was: "just now", "5m ago", "3h ago", "2d ago".
+export function ago(ms, now = Date.now()) {
+  const m = Math.floor((now - ms) / 60_000);
+  return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
+}
+
 // SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first.
 export function parseOutput(output) {
   let current = null, checkout = null, task = null;
@@ -150,8 +158,10 @@ export function parseOutput(output) {
     else if (kind === "B") checkout.branch = value;
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
-      task = { dir, slug, checkout, overview: null, ...parseTodo(body) };
+      task = { dir, slug, checkout, updated: null, overview: null, ...parseTodo(body) };
       tasks.push(task);
+    } else if (kind === "M") {
+      task.updated = Number(value) * 1000 || null;
     } else if (kind === "P") {
       const plan = parsePlan(body);
       task.overview = plan.overview;

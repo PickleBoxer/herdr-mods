@@ -4,7 +4,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, run, theme, window, layout, props } from "herdr";
-import { SCRIPT, parseOutput } from "./tasks.js";
+import { SCRIPT, ago, parseOutput } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
@@ -62,7 +62,12 @@ export default class Tasks extends View {
         else note = r.code === 3 ? "Not in a git repo" : `Cannot read tasks: ${r.stderr}`;
       } catch (e) { note = `Cannot read tasks: ${e}`; }
       if (this.reading === at) this.reading = null;
-      if (this.shown !== at || (output === this.output && note === this.note)) return;
+      if (this.shown !== at) return;
+      if (output === this.output && note === this.note) {
+        // Nothing new, but "5m ago" moves on.
+        if (Date.now() - this.renderedAt >= 60_000) cx.notify();
+        return;
+      }
       this.output = output;
       this.note = note;
       this.tasks = parseOutput(output);
@@ -72,6 +77,7 @@ export default class Tasks extends View {
 
   render(cx) {
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
+    this.renderedAt = Date.now();
     const t = theme();
     const active = this.tasks.filter((x) => x.status === "in-progress");
     const rest = this.tasks.length - active.length;
@@ -113,7 +119,7 @@ export default class Tasks extends View {
           .when(!location().on, (el) => el.child(div().id("open-todo").flex_none().px(8).py(3).rounded(5).cursor_pointer().text_size(11)
             .border_1().border_color(t.border).bg(t.raised).hover((s) => s.bg(t.hover))
             .on_click(() => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])).child("Open todo.md"))))
-        .child(div().text_size(11).text_color(t.dim).child(`${task.slug} · ${where(task)} · ${task.status}`))
+        .child(div().text_size(11).text_color(t.dim).child(`${task.slug} · ${where(task)} · ${task.status}${task.updated ? ` · updated ${ago(task.updated)}` : ""}`))
         .when(Boolean(task.source), (el) => el.child(div().text_size(11).text_color(t.accent).child(task.source))),
       ...(task.overview ? [v_flex().child(label("GOAL")).child(div().child(task.overview))] : []),
       v_flex().gap(4).child(label(`STEPS ${count(task)}`))
