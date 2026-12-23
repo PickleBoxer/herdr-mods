@@ -4,7 +4,7 @@ Mods and layouts for the [Herdr](https://herdr.dev) desktop app.
 
 | Folder                       | What it adds                                                                  |
 | ---------------------------- | ----------------------------------------------------------------------------- |
-| [`agent-tasks`](agent-tasks) | A layout with a Tasks panel that shows what your coding agents are working on |
+| [`agent-tasks`](agent-tasks) | A layout with a Tasks panel that shows what your coding agents are working on, and a Linear panel |
 
 ![The Tasks panel beside an agent](agent-tasks/preview.png)
 

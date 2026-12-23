@@ -1,6 +1,6 @@
 # Agent tasks
 
-A Herdr layout with a Tasks panel. The panel shows the tasks your coding agents keep in `.agents/tasks/`, from every worktree of the shown repo.
+A Herdr layout with a Tasks panel. The panel shows the tasks your coding agents keep in `.agents/tasks/`, from every worktree of the shown repo. A second panel lists your open Linear issues.
 
 ![The Tasks panel beside an agent](preview.png)
 
@@ -13,7 +13,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/Pic
 Then follow "Set up your agents" in its README.md. Ask me before you change my files.
 ```
 
-Or copy the files yourself. This replaces `mods/agent-tasks`, `mods/agent-tabs` and `layouts/tasks.json` if you have them:
+Or copy the files yourself. This replaces `layouts/tasks.json` and the mods `agent-tasks`, `agent-tabs`, `linear` and `status` if you have them:
 
 ```sh
 git clone https://github.com/PickleBoxer/herdr-mods.git
@@ -32,6 +32,21 @@ Copy only `mods/agent-tasks`, then open the panel in one of these ways:
 - **Pane:** `herdr-app do pane.split '{"direction":"right","mod":"agent-tasks"}'`
 - **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
 - **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
+
+## Set up Linear
+
+Optional. The **Linear** button shows in folders with a Linear API key.
+
+1. In Linear's settings, create a personal API key. Read access is enough.
+2. Set it as `LINEAR_API_KEY`, for all folders in your shell's profile or per folder with [direnv](https://direnv.net):
+
+   ```sh
+   export LINEAR_API_KEY=lin_api_...
+   ```
+
+Don't commit the key: keep the file with it out of git.
+
+The panel lists the open issues assigned to you, at most 100. A click on one opens it in the browser. The `status` mod reads them every 3 minutes while the window shows, so keep its block in the layout. It never changes anything in Linear.
 
 ## Set up your agents
 
@@ -83,4 +98,4 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 
 The panel starts Claude Code, or the installed agent you start most.
 
-Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The panel asks GitHub every 3 minutes while it shows, and uses the network for nothing else. The only change it makes to your files is moving a task to the Trash.
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The panel asks GitHub every 3 minutes while it shows. The only change it makes to your files is moving a task to the Trash.

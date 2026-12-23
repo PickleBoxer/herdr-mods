@@ -1,4 +1,4 @@
-// Clone of Herdr's sheet-tabs with a Tasks button for the agent-tasks panel. Herdr updates don't reach it:
+// Clone of Herdr's sheet-tabs with Tasks and Linear buttons for the agent-tasks and linear panels. Herdr updates don't reach it:
 // compare with `diff ~/.config/herdr-app/mods/sheet-tabs/main.js main.js` after one.
 
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
@@ -243,7 +243,9 @@ export default class Tabs extends View {
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "tasks"];
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "tasks", "linear"];
+    // Only in folders with a Linear key, or to close the panel when it is open.
+    const linear = Boolean(shared("status.linear")?.key) || shownPanel(findNode(root, "panel"), findNode(root, "panel-body")) === "linear";
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
@@ -254,8 +256,8 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 70;
-    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "tasks").length * 32;
+    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 70 + (linear ? 72 : 0);
+    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "tasks" || (panel === "linear" && linear)).length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -375,6 +377,7 @@ export default class Tabs extends View {
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
         .when(panelIcons, el => el.child(panelButton("tasks", "Tasks", "mods/agent-tasks/tasks.svg")))
+        .when(panelIcons && linear, el => el.child(panelButton("linear", "Linear", "mods/linear/linear.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

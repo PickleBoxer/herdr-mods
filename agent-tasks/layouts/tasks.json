@@ -409,6 +409,13 @@
                           "content": {
                             "mod": "agent-tasks"
                           }
+                        },
+                        {
+                          "id": "linear",
+                          "type": "block",
+                          "content": {
+                            "mod": "linear"
+                          }
                         }
                       ]
                     }
@@ -436,11 +443,13 @@
         },
         {
           "id": "work-bottom",
-          "type": "row",
+          "type": "block",
           "size": {
             "px": 8
           },
-          "children": []
+          "content": {
+            "mod": "status"
+          }
         }
       ]
     }
