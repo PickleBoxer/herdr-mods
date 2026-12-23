@@ -10,6 +10,8 @@ import { shownIn } from "./visible.js";
 const POLL = 5000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
+// Below this width the row has no progress bar, so the title keeps its room.
+const BAR_MIN_WIDTH = 320;
 const NOTE = {
   decision: "Decision", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
 };
@@ -50,6 +52,7 @@ export default class Tasks extends View {
     this.message = "Loading tasks…";
     this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
     this.hovered = null;
+    this.width = null;
     this.readAt = 0;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
@@ -111,7 +114,8 @@ export default class Tasks extends View {
   }
 
   taskRow(t, task, key, open, agent) {
-    const hovered = this.hovered === task.dir;
+    const hovered = this.hovered === task.dir, done = task.status === "done";
+    const total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
       .on_hover((over, cx) => {
         if (over) this.hovered = task.dir;
@@ -127,10 +131,11 @@ export default class Tasks extends View {
       // These work on this computer's files, so only for tasks on this computer.
       .when(hovered && !location().on, (el) => el
         .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
-        .when(task.status === "done", (el) => el.child(this.rowButton(t, `remove-${task.dir}`, "Move to Trash",
+        .when(done, (el) => el.child(this.rowButton(t, `remove-${task.dir}`, "Move to Trash",
           svg("mods/agent-tasks/trash.svg").size(13), (cx) => this.remove(task, cx)))))
-      .child(div().flex_none().text_size(11.5).text_color(t.dim)
-        .child(`${task.steps.filter((s) => s.state === "done").length}/${task.steps.length}`));
+      .when(total > 0 && (this.width ?? Infinity) >= BAR_MIN_WIDTH, (el) => el.child(h_flex().w(44).h(4).flex_none().rounded(2).bg(t.selected)
+        .child(div().h(4).w(44 * finished / total).rounded(2).bg(done ? t.ansi2 : t.working))))
+      .child(div().flex_none().text_size(11.5).text_color(done ? t.ansi2 : t.dim).child(`${finished}/${total}`));
   }
 
   // The agents list's marks: a check, a filled dot, a ring.
@@ -138,7 +143,7 @@ export default class Tasks extends View {
     const dot = div().size(7).rounded_full();
     return h_flex().px(8).py(4).gap(7).flex_none().items_start()
       .child(h_flex().w(14).h(18).flex_none().items_center().justify_center().text_color(t.dim)
-        .child(state === "done" ? icon("check", 12) : state === "now" ? dot.bg(t.working) : dot.border(1.5).border_color(t.idle ?? t.dim)))
+        .child(state === "done" ? icon("check", 12).text_color(t.ansi2) : state === "now" ? dot.bg(t.working) : dot.border(1.5).border_color(t.idle ?? t.dim)))
       .child(div().flex_1().min_w(0).line_height("18px")
         .text_color(state === "now" ? t.foreground : state === "done" ? t.dim : t.muted).child(text));
   }
@@ -156,9 +161,12 @@ export default class Tasks extends View {
     const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
     // "ENG-123 (https://...)" shows as ENG-123.
-    const about = [task.source?.replace(/\s*\(https?:[^)]*\)$/, ""), task.branch ?? "detached", task.updated && `updated ${ago(task.updated)}`];
+    const source = task.source?.replace(/\s*\(https?:[^)]*\)$/, "");
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
-      .child(div().px(8).py(2).truncate().text_size(11.5).text_color(t.dim).child(about.filter(Boolean).join(" · ")))
+      .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
+        .when(Boolean(source), (el) => el.child(div().max_w(140).flex_none().truncate().text_color(t.accent).child(source)))
+        .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
+        .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
       .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))
@@ -174,7 +182,7 @@ export default class Tasks extends View {
     const t = theme();
     const waiting = waitingOn(this.tasks, this.checkouts, waitingAgents());
 
-    return v_flex().id("agent-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+    return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); }).size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).child(div().font_medium().child("Tasks")))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
         .children(this.tasks.flatMap((x, i) => this.task(t, x, i === 0, waiting.get(x.dir))))
