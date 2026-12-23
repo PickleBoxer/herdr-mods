@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseTodo, waitingOn } from "./tasks.js";
+import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parsePlan, parseSource, parseTodo, waitingOn } from "./tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -171,4 +171,14 @@ test("moves a folder with the trash command there is, and never deletes it", (t)
   assert.equal(none.status, 1);
   assert.match(none.stderr, /Needs the trash or gio command/);
   assert.ok(existsSync(folder));
+});
+
+test("the source's name and web address", () => {
+  const url = "https://linear.app/acme/issue/ENG-123";
+  assert.deepEqual(parseSource(`ENG-123 (${url})`), { label: "ENG-123", url });
+  assert.deepEqual(parseSource(`[ENG-123](${url})`), { label: "ENG-123", url });
+  assert.deepEqual(parseSource(url), { label: url, url });
+  assert.deepEqual(parseSource("ENG-123"), { label: "ENG-123", url: null });
+  assert.deepEqual(parseSource("ENG-123 (file:///etc/passwd)"), { label: "ENG-123 (file:///etc/passwd)", url: null });
+  assert.deepEqual(parseSource(null), { label: null, url: null });
 });

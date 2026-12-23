@@ -4,12 +4,13 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, notify, run, settings, theme, window, layout, props } from "herdr";
-import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, waitingOn } from "./tasks.js";
+import { SCRIPT, TRASH, ago, byStatus, parseCheckouts, parseOutput, parseSource, waitingOn } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
+const OPEN_URL = 'open "$1" || xdg-open "$1"';
 // Below this width (at zoom 1) the row has no progress bar, so the title keeps its room.
 const BAR_MIN_WIDTH = 320;
 const NOTE = {
@@ -160,11 +161,12 @@ export default class Tasks extends View {
     const open = this.folds.get(key) ?? start, notesOpen = this.folds.get(notesKey) ?? start;
     const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
-    // "ENG-123 (https://...)" shows as ENG-123.
-    const source = task.source?.replace(/\s*\(https?:[^)]*\)$/, "");
+    const { label, url } = parseSource(task.source);
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
-        .when(Boolean(source), (el) => el.child(div().max_w(140).flex_none().truncate().text_color(t.accent).child(source)))
+        .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
+          .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(url)
+            .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", url])))))
         .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
         .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))

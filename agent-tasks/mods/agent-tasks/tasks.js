@@ -10,6 +10,7 @@
 //   byStatus       tasks in progress first, then open, then done
 //   parseCheckouts    the folders of all worktrees in SCRIPT's output
 //   waitingOn      which task each waiting agent is on
+//   parseSource    a "Source:" value as its name and web address
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test tasks.test.mjs` can run it.
@@ -209,4 +210,11 @@ export function waitingOn(tasks, checkouts, waiting) {
     if (task && !found.has(task.dir)) found.set(task.dir, agent);
   }
   return found;
+}
+
+// "ENG-123 (https://...)", "[ENG-123](https://...)" or only an address, as { label, url }. Only web addresses count.
+export function parseSource(source) {
+  const url = source?.match(/https?:\/\/[^\s)>]+/i)?.[0] ?? null;
+  const label = source && plain(source).replace(/\s*\(https?:[^)]*\)$/i, "");
+  return { label: label || null, url };
 }

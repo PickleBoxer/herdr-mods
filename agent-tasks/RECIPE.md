@@ -14,7 +14,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - A **Needs you** chip (`blocked` on a tint of it) when an agent in the task's checkout waits for an answer.
   - On hover, a pencil icon, **Open todo.md**, and on done tasks a trash icon, **Move to Trash**.
 - **Unfolded task:** under its row, with a `border` line on the left.
-  - One line: the source issue in `accent`, then in `dim` the branch and "5m ago", each after a small icon.
+  - One line: the source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago", each after a small icon.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished step and a ring for the rest.
   - **Notes** with their count, one more fold. Each note starts with its kind: Decision, Assumption, Note, Question, Risk or Not done. Only Question has a color, `blocked`.
@@ -26,7 +26,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Order:** within each status, the current checkout first, and in each checkout the task whose folder name or source has the branch's issue key (`feat/eng-123-export` matches `eng-123-order-export`).
 - **Folds:** a click on a task or on Notes folds or unfolds it. The first task in progress starts unfolded, with its notes.
-- **Clicks:** the chip goes to the agent. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. Both are hidden for repos on other machines.
+- **Clicks:** the chip goes to the agent. The source issue opens in the browser when `Source:` has a web address. **Open todo.md** opens VS Code, else the default editor. **Move to Trash** moves the task's folder there without asking, and shows an error when it can't. Both are hidden for repos on other machines.
 - **Tasks button:** opens the panel, or hides it when it already shows Tasks.
 - **Updates:** the files are read every 5 seconds while the panel shows, and not at all while it is hidden. Nothing animates.
 
@@ -41,7 +41,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks button.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
 - From `herdr`: `spaces`, `panes`, `agents`, `focused`, `layout`, `window`, `props`, `theme`, `checking`, `exec`, `run("agent.focus")`.
-- Programs: `sh` and `git` (`rev-parse`, `worktree list`) to read. `open` or `xdg-open` for the pencil, `trash` or `gio` for the Trash.
+- Programs: `sh` and `git` (`rev-parse`, `worktree list`) to read. `open` or `xdg-open` for the pencil and the issue, `trash` or `gio` for the Trash.
 
 The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 
