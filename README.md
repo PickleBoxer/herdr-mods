@@ -2,8 +2,8 @@
 
 Mods and layouts for the [Herdr](https://herdr.dev) desktop app.
 
-| Folder | What it adds |
-|---|---|
+| Folder                       | What it adds                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------- |
 | [`agent-tasks`](agent-tasks) | A layout with a Tasks panel that shows what your coding agents are working on |
 
 ![The Tasks panel beside an agent](agent-tasks/preview.png)
@@ -16,7 +16,7 @@ Give this prompt to a coding agent, with the folder you want:
 Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/PickleBoxer/herdr-mods/tree/main/agent-tasks
 ```
 
-Each folder's README has the manual steps and the setup.
+Each folder's README has the manual steps and setup.
 
 ## Develop
 
@@ -31,7 +31,7 @@ agent-tasks/
 └── mods/<name>/
 ```
 
-Link a mod from your clone to work on it. Herdr doesn't notice changes inside a linked folder, so run the command again after each edit:
+Link a mod from your clone, and run the command again after each edit, because Herdr doesn't notice changes in a linked folder:
 
 ```sh
 ln -sfn "$PWD/agent-tasks/mods/agent-tasks" ~/.config/herdr-app/mods/agent-tasks

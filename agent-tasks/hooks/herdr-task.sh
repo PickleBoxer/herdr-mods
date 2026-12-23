@@ -2,6 +2,14 @@
 # PostToolUse hook (Edit, Write, Bash): label this Herdr terminal with the task whose todo.md the tool just
 # changed, so the Tasks panel shows this agent on it. Does nothing outside a Herdr terminal. Needs jq and git.
 # Agents also read other tasks' files, so naming a task isn't enough: its todo.md must have changed during the call.
+#
+# Install: copy this file to ~/.claude/hooks/ and add this to ~/.claude/settings.json. If you already have a
+# PostToolUse list, add only the object with "matcher" to it.
+#
+#   { "hooks": { "PostToolUse": [
+#     { "matcher": "Edit|Write|Bash",
+#       "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/herdr-task.sh" }] }
+#   ] } }
 
 [ -n "$HC_TERMINAL_ID" ] || exit 0
 input="$(cat)"
