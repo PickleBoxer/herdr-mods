@@ -1,8 +1,8 @@
 // Reads what several mods show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
 // It only runs while a layout shows it: layouts/tasks.json has it in the bottom row.
 //
-//   shared("status.linear")   { key, issues, named, error }: Linear issues, read with the key of the focused
-//                             folder. Null until the first answer there. See parseLinear in linear.js.
+//   shared("status.linear")   { key, issues, named, error, cwd, on }: Linear issues, read with the key of the
+//                             focused folder, cwd on machine on. Null until the first answer there. See parseLinear in linear.js.
 //   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
 //                             the folder they are for, as JSON.stringify([machine, folder]).
 
@@ -37,7 +37,7 @@ export default class Status extends View {
     if (window()?.visible === false) return;
     const { cwd, on } = location();
     if (!cwd) return;
-    const id = JSON.stringify([on, cwd]), last = this.linear.get(id);
+    const id = this.shown = JSON.stringify([on, cwd]), last = this.linear.get(id);
     publish("status.linear", last?.value ?? null);
     // Another folder's keys can belong to another Linear workspace, so they aren't sent.
     const want = shared("status.linear.want"), ids = want?.at === id ? want.ids : last?.ids ?? [];
@@ -49,12 +49,17 @@ export default class Status extends View {
       const r = await exec("sh", linearArgs(ids), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
       const value = parseLinear(r);
       // After an error, the last issues are still useful.
-      next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [] };
+      next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [], cwd, on };
       next.running = false;
       const now = location();
       if (id === JSON.stringify([now.on, now.cwd])) publish("status.linear", next.value);
     });
   }
 
-  render() { return div(); }
+  // Also runs when the focus moves. Then the issues must follow at once, because agents start in their folder.
+  render(cx) {
+    const { cwd, on } = location();
+    if (!checking() && cwd && JSON.stringify([on, cwd]) !== this.shown) cx.spawn(async (cx) => this.refresh(cx));
+    return div();
+  }
 }
