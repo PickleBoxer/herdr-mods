@@ -1,143 +1,43 @@
 # herdr-mods
 
-Mods and layouts for the [Herdr](https://herdr.dev) desktop app, one folder each.
+Mods and layouts for the [Herdr](https://herdr.dev) desktop app.
 
-| Folder | What it is |
+| Folder | What it adds |
 |---|---|
-| [`agent-tasks`](agent-tasks) | A layout with a Tasks panel: the tasks your coding agents keep in `.agents/tasks/`, from every worktree of the shown repo |
+| [`agent-tasks`](agent-tasks) | A layout with a Tasks panel that shows what your coding agents are working on |
 
 ![The Tasks panel beside an agent](agent-tasks/preview.png)
 
-## Install agent-tasks
+## Install
 
-Needs git, and macOS or Linux on the machine with the repo. Copy the files into Herdr's folder:
+Give this prompt to a coding agent, with the folder you want:
 
-```sh
-git clone https://github.com/PickleBoxer/herdr-mods.git
-cp -R herdr-mods/agent-tasks/mods herdr-mods/agent-tasks/layouts ~/.config/herdr-app/
-herdr-app do layout.switch '{"name":"tasks"}'
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/PickleBoxer/herdr-mods/tree/main/agent-tasks
 ```
 
-This replaces files of the same name: `mods/agent-tasks`, `mods/agent-tabs` and `layouts/tasks.json`. You can delete the clone afterwards.
-
-Click **Tasks** at the top right to open the panel. ⌘⇧L switches between layouts.
-
-To keep your own layout, copy only `mods/agent-tasks` and open the panel one of these ways:
-
-- **Pane:** `herdr-app do pane.split '{"direction":"right","mod":"agent-tasks"}'`
-- **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
-- **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
-
-To update, copy the files again from a new clone.
-
-## What the panel can do
-
-| Click | What happens |
-|---|---|
-| A task | Shows its goal, steps, notes and branch |
-| The play icon | Starts an agent on the task in a new tab |
-| **Needs you**, **Finished** or the spinner | Goes to the agent |
-| The issue key | Opens the issue, when `Source:` has a web address |
-| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work |
-| `#42` | Opens the branch's pull request |
-| **Fix CI** | Starts an agent on the pull request's failed checks |
-| The pencil icon | Opens `todo.md` |
-| The trash icon | Moves a done task's folder to the Trash |
-
-The panel starts Claude Code, or the installed agent you start most.
-
-Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), installed and signed in. The panel asks GitHub every 3 minutes, only while it shows, and never for `main` or `master`. It doesn't use the network for anything else.
-
-The panel never edits your files. Moving a task to the Trash is the only change it makes itself.
-
-## Set up your agents
-
-The panel doesn't write task files. Your agents do, so tell them how. If you use the [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code, its skills already do. Otherwise add the text below to one of these files:
-
-- **For you, in every project:** `~/.claude/CLAUDE.md` in your home folder (Claude Code).
-- **For everyone in one repo:** `CLAUDE.md` in the repo's root, or `AGENTS.md` for other agents.
-
-````markdown
-## Task folders
-
-Keep work that changes code in several steps in `.agents/tasks/<slug>/` at the root of the checkout you work in. Skip it for quick fixes and questions.
-
-- **Before you end a turn that changed code, update `todo.md`:** tick finished steps, add new decisions and assumptions under `## Notes`, and set `Status:`.
-- Before starting, list `.agents/tasks/` (search tools skip it) and continue the folder for this work if there is one. Never overwrite another folder.
-- Slug: the issue key plus a short title (`eng-123-order-export`), or only the title.
-- Keep the folders out of git: create `.agents/tasks/.gitignore` with one line, `*`, if it isn't there.
-- Write `todo.md` before the first edit, and tick each step as soon as it is done and tested. Set `Status:` to `open`, `in-progress` or `done`, and leave out `Source:` without an issue:
-
-```markdown
-# Export orders as CSV
-
-Status: in-progress
-Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
-
-- [x] Add the export endpoint
-- [ ] Add the download button
-
-## Notes
-
-- Decision: stream the file, because large exports ran out of memory
-- Assumption: admins only
-- Not done: XLSX
-```
-
-- `## Notes` holds what a reviewer needs to know, one line each.
-- Add `plan.md` only for a design worth recording: `## Overview`, `## Architecture Decisions`, `## Open Questions`, `## Risks`.
-````
-
-If a task's "updated" time is old while its agent works, the agent isn't ticking its steps.
-
-### Show each agent on its own task
-
-When a checkout has several tasks in progress, the panel guesses that an agent is on the one that changed last. Agents that the panel started are always matched. For other agents, set a label.
-
-**Claude Code:** install the hook. It sets the label when Claude Code changes a task's `todo.md`. It needs `jq` and `git`.
-
-Copy the hook from the clone:
-
-```sh
-mkdir -p ~/.claude/hooks
-cp herdr-mods/agent-tasks/hooks/herdr-task.sh ~/.claude/hooks/
-```
-
-Then add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, add only the object with `matcher` to it:
-
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write|Bash",
-        "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/herdr-task.sh" }]
-      }
-    ]
-  }
-}
-```
-
-The hook doesn't set the label in these cases:
-
-- The command doesn't contain the task's folder name, for example after `cd` into the task folder.
-- The `todo.md` is in another worktree than the agent's folder.
-
-**Other agents (Codex, pi):** add this line to the instructions above:
-
-```markdown
-- When you start or switch to a task and `$HC_TERMINAL_ID` is set, run `hc label $HC_TERMINAL_ID task=<slug>`, so the Tasks panel shows you on it.
-```
+Each folder's README has the manual steps and the setup.
 
 ## Develop
 
-Link the mods from your clone instead of copying them. Herdr doesn't notice changes inside a linked folder, so make the link again after an edit:
+Each folder is laid out like `~/.config/herdr-app`:
+
+```text
+agent-tasks/
+├── README.md      how to install and use it
+├── RECIPE.md      the brief an agent can rebuild it from
+├── preview.png
+├── layouts/       only if it has a layout
+└── mods/<name>/
+```
+
+Link a mod from your clone to work on it. Herdr doesn't notice changes inside a linked folder, so run the command again after each edit:
 
 ```sh
 ln -sfn "$PWD/agent-tasks/mods/agent-tasks" ~/.config/herdr-app/mods/agent-tasks
 ```
 
-Check a change with:
+Check a change:
 
 ```sh
 node --test agent-tasks/mods/agent-tasks/*.test.mjs
@@ -145,11 +45,6 @@ agent-tasks/hooks/herdr-task.test.sh
 herdr-app check agent-tasks/mods/agent-tasks
 ```
 
-## Credits
-
-- The first look of the Tasks panel was based on `cc-tasks` from [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), under the MIT license ([LICENSES/herdr-plugins.txt](LICENSES/herdr-plugins.txt)).
-- `agent-tabs` is a clone of Herdr's own `sheet-tabs` mod with a Tasks button, and the `tasks` layout is Herdr's `main` with the panel added.
-
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), also [MIT](LICENSES/herdr-plugins.txt).

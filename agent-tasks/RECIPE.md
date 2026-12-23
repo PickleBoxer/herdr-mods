@@ -73,7 +73,7 @@ The files, one folder per task in `<checkout>/.agents/tasks/<slug>/`:
 - **New files in the diff:** `git diff` leaves out untracked files. Add them with `--intent-to-add` to a copy of the index (`GIT_INDEX_FILE`), never to the repo's own.
 - **`gh` account:** a mod uses `gh`'s active account, not a `GH_TOKEN` that your shell sets per folder. Pull requests that account can't see don't show.
 - **Hook limits:** it sets no label when the command doesn't contain the task's folder name, for example after `cd` into that folder, or when the `todo.md` is in another worktree than the agent's folder.
-- **Setup:** the panel stays empty until agents write task files. The repo's README has the instructions to give them.
+- **Setup:** the panel stays empty until agents write task files. `task-folders.md` has the instructions to give them.
 
 ## Done when
 

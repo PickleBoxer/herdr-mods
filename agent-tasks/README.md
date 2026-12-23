@@ -1,0 +1,86 @@
+# Agent tasks
+
+A Herdr layout with a Tasks panel. The panel shows the tasks your coding agents keep in `.agents/tasks/`, from every worktree of the shown repo.
+
+![The Tasks panel beside an agent](preview.png)
+
+## Install
+
+You need git, and macOS or Linux on the machine with the repo. Give this prompt to a coding agent:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/PickleBoxer/herdr-mods/tree/main/agent-tasks
+Then follow "Set up your agents" in its README.md. Ask me before you change my files.
+```
+
+Or copy the files yourself. This replaces `mods/agent-tasks`, `mods/agent-tabs` and `layouts/tasks.json` if you have them:
+
+```sh
+git clone https://github.com/PickleBoxer/herdr-mods.git
+cp -R herdr-mods/agent-tasks/mods herdr-mods/agent-tasks/layouts ~/.config/herdr-app/
+herdr-app do layout.switch '{"name":"tasks"}'
+```
+
+To update, run `git -C herdr-mods pull` and copy the files again. If an agent installed the layout, tell it to replace these files with the new versions, because by default it renames files instead of overwriting them.
+
+Click **Tasks** at the top right to open the panel.
+
+### Keep your own layout
+
+Copy only `mods/agent-tasks`, then open the panel in one of these ways:
+
+- **Pane:** `herdr-app do pane.split '{"direction":"right","mod":"agent-tasks"}'`
+- **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
+- **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
+
+## Set up your agents
+
+The panel stays empty until your agents write task files. The [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code already tells them to. Without it, add [`task-folders.md`](task-folders.md) to your agent's instructions:
+
+```sh
+cat herdr-mods/agent-tasks/task-folders.md >> ~/.claude/CLAUDE.md
+```
+
+For one repo, add it to the repo's `CLAUDE.md` or `AGENTS.md` instead.
+
+### Label Claude Code's task
+
+When a checkout has several tasks in progress, the panel can only guess which one an agent is on. This hook labels the agent when it changes a `todo.md`. It needs `jq`.
+
+```sh
+mkdir -p ~/.claude/hooks
+cp herdr-mods/agent-tasks/hooks/herdr-task.sh ~/.claude/hooks/
+```
+
+Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, add only the object with `matcher`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/herdr-task.sh" }]
+      }
+    ]
+  }
+}
+```
+
+## Use the panel
+
+| Click | What happens |
+|---|---|
+| A task | Shows its goal, steps, notes and branch |
+| The play icon | Starts an agent on the task in a new tab |
+| **Needs you**, **Finished** or the spinner | Goes to the agent |
+| The issue key | Opens the issue, when `Source:` has a web address |
+| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work |
+| `#42` | Opens the branch's pull request |
+| **Fix CI** | Starts an agent on the pull request's failed checks |
+| The pencil icon | Opens `todo.md` |
+| The trash icon | Moves a done task's folder to the Trash |
+
+The panel starts Claude Code, or the installed agent you start most.
+
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. The panel asks GitHub every 3 minutes while it shows, and uses the network for nothing else. The only change it makes to your files is moving a task to the Trash.
