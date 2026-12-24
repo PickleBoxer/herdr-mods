@@ -13,6 +13,7 @@ Keep work that changes code in several steps in `.agents/tasks/<slug>/` at the r
 
 Status: in-progress
 Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
+Branch: ana/eng-123-order-export
 
 - [x] Add the export endpoint
 - [ ] Add the download button
@@ -24,6 +25,7 @@ Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
 - Not done: XLSX
 ```
 
+- `Branch:` is the branch this work goes on, also before it exists. The Tasks panel finds the pull request by it.
 - `## Notes` holds what a reviewer needs to know, one line each.
 - Add `plan.md` only for a design worth recording: `## Overview`, `## Architecture Decisions`, `## Open Questions`, `## Risks`.
 - When you start or switch to a task and `$HC_TERMINAL_ID` is set, run `hc label $HC_TERMINAL_ID "task=<checkout>/.agents/tasks/<slug>"` with the full path, so the Tasks panel shows you on it.

@@ -1,6 +1,6 @@
 // Reads agents' task folders for the Tasks panel. Agents write them (pickle's references/task-folder.md
 // defines the format); the panel reads them and can move a done task to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
-//   todo.md    title, "Status:", "Source:", the steps (checkboxes or "## Task N" blocks), and "## Notes":
+//   todo.md    title, "Status:", "Source:", "Branch:", the steps (checkboxes or "## Task N" blocks), and "## Notes":
 //              "Decision:", "Assumption:" and "Not done:" lines
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Open Questions, Risks
 //
@@ -56,7 +56,7 @@ function lines(text) {
 // Two formats: a top-level checkbox per task, or a "## Task 1: ..." block whose checkboxes are its criteria.
 export function parseTodo(text) {
   const all = lines(text);
-  const todo = { title: null, status: null, source: null, steps: [], notes: parseNotes(all) };
+  const todo = { title: null, status: null, source: null, branch: null, steps: [], notes: parseNotes(all) };
   let block = null, notes = false;
   for (const line of all) {
     const heading = line.match(/^(#{1,6})\s+(?:\[([ xX])\]\s*)?(.+?)\s*$/);
@@ -73,7 +73,7 @@ export function parseTodo(text) {
       }
       continue;
     }
-    const field = !block && line.match(/^(Status|Source):\s*(.+?)\s*$/i);
+    const field = !block && line.match(/^(Status|Source|Branch):\s*(.+?)\s*$/i);
     if (field) { todo[field[1].toLowerCase()] ??= field[2]; continue; }
     const box = !notes && line.match(/^(\s*)[-*]\s+\[([ xX])\]\s+(.+)$/);
     if (!box) continue;
@@ -89,6 +89,7 @@ export function parseTodo(text) {
     return { text, state };
   });
   const finished = todo.steps.filter((s) => s.state === "done").length;
+  todo.branch = todo.branch?.match(/[^\s`]+/)?.[0] ?? null;
   todo.status = todo.status?.toLowerCase().match(/^(open|in-progress|done)\b/)?.[1]
     ?? (!finished ? "open" : finished === todo.steps.length ? "done" : "in-progress");
   return todo;
@@ -145,24 +146,27 @@ export function parsePlan(text) {
   };
 }
 
-// A tracker key in the branch (feat/eng-123-export) that the task's slug or source also has.
-function onBranch(task) {
+// Whether a task without a "Branch:" has a tracker key of the checked-out one (feat/eng-123-export) in its slug or source.
+function hasKey(task) {
   return (task.branch?.match(/[a-z][a-z0-9]*-\d+/gi) ?? [])
     .some((key) => new RegExp(`(^|[^a-z0-9])${key}(?!\\d)`, "i").test(`${task.slug} ${task.source ?? ""}`));
 }
 
-// SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first.
+// SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first. A task's branch is
+// the one in its todo.md, else the checked-out one, and onBranch is whether that one is checked out.
 export function parseOutput(output) {
   const checkouts = parseWorktrees(output);
   let current = null, checkout = null, task = null;
-  const tasks = [];
+  const tasks = [], own = new Set();
   for (const record of output.split("\x1e").slice(1)) {
     const end = record.indexOf("\n"), kind = record[0], value = record.slice(1, end), body = record.slice(end + 1);
     if (kind === "C") current = value;
     else if (kind === "W") checkout = checkouts.find((x) => x.path === value);
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
-      task = { dir, slug, checkout: checkout.path, branch: checkout.branch, rebasing: checkout.rebasing, updated: null, overview: null, ...parseTodo(body) };
+      const todo = parseTodo(body), branch = todo.branch ?? checkout.branch, onBranch = branch === checkout.branch;
+      task = { dir, slug, checkout: checkout.path, rebasing: checkout.rebasing, updated: null, overview: null, ...todo, branch, onBranch };
+      if (todo.branch ? onBranch : hasKey(task)) own.add(task);
       tasks.push(task);
     } else if (kind === "M") {
       task.updated = Number(value) * 1000 || null;
@@ -176,7 +180,7 @@ export function parseOutput(output) {
     t.here = t.checkout === current;
     t.title ??= t.slug;
   }
-  const rank = (t) => (t.here ? 0 : 2) + (onBranch(t) ? 0 : 1);
+  const rank = (t) => (t.here ? 0 : 2) + (own.has(t) ? 0 : 1);
   return tasks.sort((a, b) => rank(a) - rank(b));
 }
 

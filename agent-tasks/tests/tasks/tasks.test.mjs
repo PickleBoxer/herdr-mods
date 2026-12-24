@@ -183,6 +183,18 @@ test("the Linear issue a task is about", () => {
   assert.deepEqual(issueKeys({ source: null, slug: "eng-1-x", branch: "eng-1-ops-7" }), [{ key: "ENG-1", by: "folder" }, { key: "OPS-7", by: "branch" }]);
 });
 
+test("a task's own branch comes before the checked-out one", () => {
+  const todo = (slug, text) => `\x1eT/repo/.agents/tasks/${slug}/\n# ${slug}\n${text}\n\x1eM100\n`;
+  const output = "\x1eC/repo\n\x1eW/repo\n\x1eBfeat/export\n" + todo("import", "Branch: feat/import") + todo("old", "Status: open")
+    + todo("export", "Branch: `feat/export`") + todo("fenced", "```\nBranch: feat/example\n```");
+  assert.deepEqual(parseOutput(output).map((x) => [x.slug, x.branch, x.onBranch]), [
+    ["export", "feat/export", true], // The checked-out branch's own task first.
+    ["import", "feat/import", false],
+    ["old", "feat/export", true],
+    ["fenced", "feat/export", true],
+  ]);
+});
+
 test("a task's issue: from its source, else its folder, else its branch, also by an old key", () => {
   const issue = (id, uuid, previous = []) => ({ id, uuid, previous });
   const other = issue("ENG-2", "u-other"), named = [issue("OPS-7", "u-moved", ["ENG-1"]), other, issue("ENG-3", "u-third")];

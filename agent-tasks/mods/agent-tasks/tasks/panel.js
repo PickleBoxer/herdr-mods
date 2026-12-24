@@ -135,11 +135,11 @@ export default class Tasks {
   startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
   isOpen(task) { return this.folds.get(`task-${task.dir}`) ?? this.startsOpen(task); }
 
-  // Only for unfolded tasks, because git compares the whole checkout.
+  // Only for unfolded tasks, because git compares the whole checkout, and only for the branch that is checked out.
   refreshBranches(cx) {
     const { on } = location();
     if (checking() || this.shown !== key()) return;
-    for (const task of this.tasks.filter((x) => this.isOpen(x))) {
+    for (const task of this.tasks.filter((x) => x.onBranch && this.isOpen(x))) {
       const cwd = task.checkout;
       this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", ["-c", CHANGES], { cwd, on }))));
     }
@@ -275,7 +275,7 @@ export default class Tasks {
     const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
     const counts = [commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ");
     const colors = { passed: t.ansi2, failed: t.ansi1, running: t.working };
-    const fixable = pr?.state === "failed" && !task.rebasing && this.canStart(agent);
+    const fixable = pr?.state === "failed" && task.onBranch && !task.rebasing && this.canStart(agent);
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .child(icon("git-compare", 11))
       .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
@@ -302,7 +302,7 @@ export default class Tasks {
     const issue = this.issueOf(task), source = parseSource(task.source), label = source.label ?? issue?.id, url = source.url ?? issue?.url;
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
     const stateColor = { started: t.working, completed: t.ansi2 }[issue?.type] ?? t.dim;
-    const changes = this.branches.get(changesKey(task))?.value, pr = shared("status.github")?.[prKey(task)];
+    const changes = task.onBranch ? this.branches.get(changesKey(task))?.value : null, pr = shared("status.github")?.[prKey(task)];
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)

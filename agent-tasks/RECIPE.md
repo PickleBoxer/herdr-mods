@@ -44,7 +44,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - A done task shows only a finished agent, and only when `todo.md` changed in the 30 minutes before it finished.
   - In nested worktrees, the inner one counts. With several agents, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent.
 - **What it asks:** read from the agent's screen with `hc read`, every 5 seconds while it waits: the text above the last numbered options with a ❯ cursor, as Claude Code draws them. Nothing shows for other prompts. It stays in memory, because shared state is saved to a file and a command can contain secrets.
-- **Order:** within each status, the current checkout first, then the task whose folder name or source has the branch's issue key.
+- **Order:** within each status, the current checkout first, then the task of the checked-out branch: by its `Branch:`, or without one by the branch's issue key in its folder name or source.
 - **Folds:** a click on a task or on Notes. The first task in progress starts unfolded, with its notes.
 - **Links:** the chip or spinner goes to the agent. The issue and the pull request open in the browser.
 - **Start an agent:** opens a tab named after the task, in its checkout, and tells a new agent to continue the task folder. The agent from the settings when installed, else Claude Code, else the installed agent you start most.
@@ -52,9 +52,10 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Fix CI:** the same, in a tab named "Fix CI: " and the task. The message names the task folder and the pull request, never the failed checks, because a stranger's pull request can set their names. This agent also shows on a done task.
 - **Open todo.md:** opens VS Code, else the default editor. Only for repos on this computer.
 - **Move to Trash:** doesn't ask first, and shows an error when it fails. Only for repos on this computer.
+- **Branch:** the task's `Branch:`, else the checked-out one. When another branch is checked out, the changes, **Review diff** and **Fix CI** hide, because they need the task's branch.
 - **Changes:** commits, uncommitted work and new files on the branch, without `.agents/`. The base is where the branch left the first of `origin/HEAD`, `origin/main`, `origin/master`, `main` and `master` that exists. Without one, only uncommitted work counts.
 - **Review diff:** opens the same changes in git's pager, in a new tab.
-- **Pull request:** the one from the branch, matched as in the PRs panel, never for `main` or `master`. An open one first, else the newest. It also shows during a rebase. One failed check makes it failed, else one unfinished check makes it running. Only a check's last run counts. Without `gh` or a pull request, nothing shows.
+- **Pull request:** the one from the task's branch, matched as in the PRs panel, never for `main` or `master`. An open one first, else the newest. It also shows during a rebase. One failed check makes it failed, else one unfinished check makes it running. Only a check's last run counts. Without `gh` or a pull request, nothing shows.
 - **Linear:** the open issues assigned to the person, at most 100, with a line in `dim` under the list when there are more. Started states first, then unstarted, triage and backlog, and the most urgent first in each. The filter finds words in the key, title and state. Triage, backlog and unknown types are in Later. The first issue is picked at the start, a click picks another, and a click on the picked one closes the details. **Open in Linear** opens the issue in the browser. **Start agent** opens a tab named after the issue in the focused folder, because Linear doesn't know the repo. The message has the key, title and address, and tells the agent to continue the issue's task folder if there is one. **Go to agent** goes to the agent whose `issue` label has the issue's UUID, or its key or an old one, as older versions set it, else to one that **Start agent** started, on any machine. Read every 3 minutes while the window shows, with the focused folder's `LINEAR_API_KEY`. Read-only.
 - **PRs:** the person's open pull requests, then the open ones that request their review directly, not through a team, in the focused folder's repo and the repos directly inside that folder. A pull request counts when its repo, or the fork it comes from, is one of their git remotes. Two searches over all repos that aren't archived with `gh api graphql`, every 3 minutes while the window shows, with the focused folder's `gh` account. Each reads at most 50, the last changed first, with a line in `dim` under the list when it found more. When one search fails, its last pull requests stay. Picking works as in Linear. The filter finds words in the repo, number, title, author and branch. Read-only.
 - **PRs tabs:** Needs you has the person's own with failed checks, requested changes or conflicts. Ready has their own that are approved with passed checks, without conflicts, and no drafts. Reviews has the review requests, and only there and in All, because their author fixes and merges them.
@@ -70,7 +71,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Issue of a pull request:** the PRs panel puts the shown pull requests' addresses and the keys in their branches and titles in `shared("status.linear.want.pulls")`. The issue is the one that Linear's GitHub attachments link to the pull request, else the one whose key is in the branch, else in the title. With several links, the one in the branch wins, else the one in the title, else the first. The tooltip says how it was found, and a click opens it. An agent that starts on the pull request also gets its `issue` label.
 - **Refresh icon:** sets `shared("status.refresh")` to now, and `status` reads everything again. The time is of the last answer, so it stays when a read fails.
 - **Tasks, Linear and PRs buttons:** open their panel, or hide it when it already shows.
-- **Updates:** files every 5 seconds, and changes every 30 seconds, only while the panel shows. `status` reads the pull request every 3 minutes while the window shows. Changes only for checkouts with an unfolded task, pull requests for every checkout with a task, except on main or master. A folded task shows **CI failed** when checks failed, one task per branch.
+- **Updates:** files every 5 seconds, and changes every 30 seconds, only while the panel shows. `status` reads the pull request every 3 minutes while the window shows. Changes only for checkouts with an unfolded task, pull requests for the branch of every task, except main or master. A folded task shows **CI failed** when checks failed, one task per branch.
 
 ## Built from
 
@@ -90,7 +91,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
-- `todo.md`: a `# Title`, `Status:` (`open`, `in-progress`, `done`), an optional `Source:`, and one top-level checkbox per step. A `## Task 1: ...` heading with checkboxes under it is also one step. Bullets under `## Notes` start with `Decision:`, `Assumption:` or `Not done:`.
+- `todo.md`: a `# Title`, `Status:` (`open`, `in-progress`, `done`), an optional `Source:` and `Branch:`, and one top-level checkbox per step. A `## Task 1: ...` heading with checkboxes under it is also one step. Bullets under `## Notes` start with `Decision:`, `Assumption:` or `Not done:`.
 - `plan.md`, optional: `## Overview` (its first paragraph is the goal), `## Architecture Decisions`, `## Open Questions` and `## Risks` (a table).
 
 ## Watch out
