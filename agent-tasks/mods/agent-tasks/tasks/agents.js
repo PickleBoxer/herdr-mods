@@ -61,6 +61,15 @@ export const PROMPTS = [
 ];
 const textOf = (id, changed) => changed[id] ?? PROMPTS.find((x) => x.id === id).text;
 
+// What a new agent must know of a task's state: that it has no steps yet, and that its branch isn't checked out. Not a
+// part of the text that the person can change, because the task needs it.
+function setup({ steps, source, branch, onBranch }) {
+  const plan = `The task has no steps yet, so write them in its todo.md before you change code.${source ? ` First read its issue, ${source}. If you can't read it, ask me what it says.` : ""} `;
+  const change = `Work on the branch ${branch}. Before your first edit, switch to it, or create it from the default branch if it doesn't exist. `
+    + "I allow you to create that branch, but my rules for commits stay the same. If uncommitted work is in the way, or another worktree has the branch, ask me first. ";
+  return (steps?.length === 0 ? plan : "") + (branch && !onBranch ? change : "");
+}
+
 // The tab.new arguments that start an agent on a task, or on the failed checks of its pull request. Null without an
 // agent. `known` is Herdr's knownAgents(), `settings` what the status mod shares: { prompts, agent, args }, and issue
 // the task's one in Linear, if known. Text, the end of task that the person can edit first, and labels, the terminal's
@@ -74,7 +83,7 @@ export function startTab(task, known, pr = null, settings = {}, issue = null) {
     name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv, text,
     labels: { task: task.dir, ...(issue && { issue: issue.uuid }), ...(pr && { pull: pullId(pr.url) }) },
     task: pr ? `Fix CI for ${folder} Read its todo.md first, and plan.md if there is one. Checks failed on ${pr.url}. ${text}`
-      : `Continue ${folder} ${text}`,
+      : `Continue ${folder} ${setup(task)}${text}`,
   };
 }
 

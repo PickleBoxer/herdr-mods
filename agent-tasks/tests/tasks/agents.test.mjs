@@ -117,6 +117,19 @@ test("starts Claude Code on a task, else the first installed agent", () => {
   assert.equal(startTab(task, [agent("claude", false)]), null);
 });
 
+test("a new agent switches to the task's branch, and plans a task without steps", () => {
+  const known = [{ key: "claude", installed: true, run: ["claude"] }], done = [{ text: "a", state: "now" }];
+  const task = { title: "A", slug: "a", checkout: "/r", source: "ENG-1 (https://linear.app/a/issue/ENG-1)", branch: "ana/eng-1-a", onBranch: false, steps: [] };
+  const message = (more) => startTab({ ...task, ...more }, known, null, { prompts: { continueTask: "Go." } }).task;
+  assert.match(message(), /^Continue the task in \.agents\/tasks\/a\/\. .*no steps yet.*read its issue, ENG-1 \(https:\/\/linear\.app\/a\/issue\/ENG-1\)\..*Work on the branch ana\/eng-1-a\..* Go\.$/);
+  assert.doesNotMatch(message({ source: null }), /issue/);
+  assert.doesNotMatch(message({ onBranch: true }), /branch/);
+  assert.doesNotMatch(message({ steps: done }), /no steps/);
+  assert.equal(message({ steps: done, onBranch: true }), "Continue the task in .agents/tasks/a/. Go.");
+  assert.equal(message({ steps: done, branch: null, onBranch: true }), "Continue the task in .agents/tasks/a/. Go.");
+  assert.equal(namedTask({ argv: ["claude", message()] }).slug, "a");
+});
+
 test("what a waiting agent asks", () => {
   const line = "─".repeat(60), dashes = "╌".repeat(60), foot = "\n\n tab to amend · esc to cancel\n";
   const history = "❯ Do these:\n  1. one\n  2. two\n\n⏺ Working on it\n";

@@ -5,16 +5,17 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
+import { startTab } from "../tasks/agents.js";
 import { CREATE, SCRIPT, byStatus, issueTask, newTask, parseOutput } from "../tasks/tasks.js";
-import { TABS, filtered, inTab, issueAgent, namedIssue, shownIssue, startTab } from "./issues.js";
+import { TABS, filtered, inTab, issueAgent, shownIssue } from "./issues.js";
 
 const POLL = 10_000;
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
 
 // On every machine, because an issue belongs to none.
-function namedAgents() {
+function labelledAgents() {
   const terms = new Map(terminals().map((x) => [x.address, x]));
-  return agents().map((a) => ({ address: a.address, status: a.status, since: a.since, ...namedIssue(terms.get(a.address)) }));
+  return agents().map((a) => ({ address: a.address, status: a.status, since: a.since, issue: terms.get(a.address)?.labels?.issue }));
 }
 
 export default class Linear {
@@ -72,7 +73,7 @@ export default class Linear {
 
   // In a new tab, in the task's checkout.
   start(issue, task, cx) {
-    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: this.data().on }, (known, settings) => startTab(issue, task.checkout, known, settings));
+    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: this.data().on }, (known, settings) => startTab(task, known, null, settings, issue));
   }
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
@@ -120,7 +121,7 @@ export default class Linear {
   }
 
   details(t, issue) {
-    const agent = issueAgent(issue, namedAgents()), tasks = this.shown === this.folder() ? this.tasks : null, task = issueTask(issue, tasks ?? []);
+    const agent = issueAgent(issue, labelledAgents()), tasks = this.shown === this.folder() ? this.tasks : null, task = issueTask(issue, tasks ?? []);
     const can = task ? this.canStart() : Boolean(tasks);
     const tip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
       : can ? "In .agents/tasks/ of the focused folder's repo" : "Focus a folder in a git repo first";

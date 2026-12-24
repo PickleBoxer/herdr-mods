@@ -5,7 +5,6 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { checking, closeOverlay, home, knownAgents, props, setShared, shared, theme } from "herdr";
-import { PROMPTS as LINEAR } from "../linear/issues.js";
 import { PROMPTS as PULLS } from "../pulls/checkouts.js";
 import { agentToStart } from "../shared/agent.js";
 import { PROMPTS as TASKS } from "../tasks/agents.js";
@@ -13,7 +12,7 @@ import { changes, flagChanges } from "./prompts.js";
 import { StartMessage } from "./start.js";
 
 // Two panels have Fix CI, so each id once.
-const PROMPTS = [...new Map([...TASKS, ...LINEAR, ...PULLS].map((x) => [x.id, x])).values()];
+const PROMPTS = [...new Map([...TASKS, ...PULLS].map((x) => [x.id, x])).values()];
 
 export default class AgentSettings {
   init(cx) {
@@ -98,7 +97,7 @@ export default class AgentSettings {
         .when(this.isChanged(x), (el) => el.child(div().id(`reset-${id}`).flex_none().text_size(12).text_color(t.muted).cursor_pointer()
           .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { field.set_value(text); cx.notify(); }).child("Reset to default"))))
       .child(Textarea.new(field).h(150).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground))
-      .when(id !== "continueTask", (el) => el.child(div().text_size(12).text_color(t.dim).child(`{url} becomes the address of the ${id === "startIssue" ? "issue" : "pull request"}.`)))
+      .when(id !== "continueTask", (el) => el.child(div().text_size(12).text_color(t.dim).child("{url} becomes the address of the pull request.")))
       .when(Boolean(note), (el) => el.child(div().text_size(12).line_height("17px").text_color(t.dim).child(note)));
   }
 
