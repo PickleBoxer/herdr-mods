@@ -53,7 +53,7 @@ The panel is optional and needs a [Linear API key](agent-tasks/README.md#set-up-
 
 ### PRs panel
 
-The panel lists your open pull requests and the ones that request your review, from all repos, with their checks, review state and conflicts. Tabs show the ones that need you, wait for your review, or are ready to merge. Click one to see its details and open it in the browser. When its branch is checked out here, go to the agent there, or start one on its failed checks. It needs the [GitHub CLI](agent-tasks/README.md#see-your-pull-requests), and never changes anything on GitHub.
+The panel lists your open pull requests and the ones that request your review, from all repos, with their checks, review state and conflicts. Tabs show the ones that need you, wait for your review, or are ready to merge. Click one to see its details and open it in the browser. When its branch is checked out here, go to the agent there, or start one on its failed checks, requested changes or conflicts. It needs the [GitHub CLI](agent-tasks/README.md#see-your-pull-requests), and never changes anything on GitHub.
 
 ## Install
 

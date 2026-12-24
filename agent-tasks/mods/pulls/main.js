@@ -4,7 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, knownAgents, notify, panes, run, setShared, shared, spaces, theme, window } from "herdr";
-import { CHECKOUTS, agentIn, canFix, checkoutOf, fixTab, parseCheckouts, spaceOf } from "./checkouts.js";
+import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inTab, listed, message, shownPull } from "./pulls.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
@@ -63,13 +63,13 @@ export default class Pulls extends View {
   }
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
-  fix(x, checkout, cx) {
+  start(job, x, checkout, cx) {
     if (this.starting) return;
     this.starting = true;
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
     cx.spawn(async () => {
       try {
-        const tab = fixTab(x, checkout, await knownAgents({ on }));
+        const tab = jobTab(job, x, checkout, await knownAgents({ on }));
         if (tab) run("tab.new", { space, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
@@ -121,10 +121,10 @@ export default class Pulls extends View {
 
   details(t, x) {
     const checkout = checkoutOf(x, this.checkouts), agent = checkout && agentIn(checkout, this.checkouts, agentsHere());
-    const fix = Boolean(checkout) && canFix(x, agent);
-    const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(14).flex_1().items_center().justify_center().rounded(8)
+    const jobs = checkout ? jobsFor(x, agent) : [];
+    const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
-      .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(label);
+      .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
     const field = (name, [value, color]) => h_flex().gap(8).items_start().text_size(12.5).line_height("18px")
       .child(div().w(64).flex_none().text_color(t.dim).child(name)).child(div().flex_1().min_w(0).text_color(t[color]).child(value));
     return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border)
@@ -138,11 +138,12 @@ export default class Pulls extends View {
         .when(x.conflicts, (el) => el.child(field("Conflicts", ["With the base branch", "ansi1"])))
         .child(field("Branch", [x.branch, "muted"]))
         .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
-      .child(h_flex().p(10).gap(8).border_t(1).border_color(t.border)
-        .child(button("pull-open", agent || fix ? "Open" : "Open on GitHub", "Open on GitHub", () => exec("sh", ["-c", OPEN_URL, "sh", x.url])))
+      .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
+        .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => exec("sh", ["-c", OPEN_URL, "sh", x.url])))
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent in this checkout: ${agent.status}`,
-          () => run("agent.focus", { terminal: agent.address }))))
-        .when(fix, (el) => el.child(button("pull-fix", "Fix CI", "Start an agent on the failed checks, in a new tab", (_e, cx) => this.fix(x, checkout, cx), true))));
+          () => run("agent.focus", { terminal: agent.address })))))
+        .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
+          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, checkout, cx), true))))));
   }
 
   render(cx) {
