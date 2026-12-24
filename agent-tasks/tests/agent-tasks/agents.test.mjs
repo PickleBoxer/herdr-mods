@@ -1,8 +1,9 @@
 // node --test agent-tasks/tests/agent-tasks/agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsOn, fixesCi, namedTask, question, startTab } from "../../mods/agent-tasks/agents.js";
+import { PROMPTS, agentsOn, fixesCi, namedTask, question, startTab } from "../../mods/agent-tasks/agents.js";
 import { parseCheckouts } from "../../mods/agent-tasks/tasks.js";
+import { PROMPTS as PULLS_PROMPTS } from "../../mods/pulls/checkouts.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
   const output = "\x1eC/r\n\x1eW/r\n\x1eW/r/trees/a\n\x1eBfeat/a\n\x1eW/r/trees/empty\n";
@@ -77,6 +78,23 @@ test("an agent that fixes a task's CI", () => {
   const shown = (fixing) => agentsOn([task], ["/r"], [{ cwd: "/r", status: "working", slug: "a", fixing }]).size;
   assert.equal(shown(true), 1);
   assert.equal(shown(false), 0);
+});
+
+test("your instructions replace the default ones, and the panel still knows the task", () => {
+  const task = { title: "A", slug: "eng-1-a", checkout: "/r" }, known = [{ key: "claude", installed: true, run: ["claude"] }];
+  const pr = { url: "https://github.com/acme/shop/pull/42" };
+  // Text that names another task doesn't count.
+  const changed = { continueTask: "Plan first. Continue the task in .agents/tasks/other/.", fixCi: "Look at {url} and ask me." };
+  const start = { argv: ["claude", startTab(task, known, null, changed).task] }, fix = { argv: ["claude", startTab(task, known, pr, changed).task] };
+  assert.equal(start.argv[1], `Continue the task in .agents/tasks/eng-1-a/. ${changed.continueTask}`);
+  assert.match(fix.argv[1], /^Fix CI for the task in \.agents\/tasks\/eng-1-a\/\. .*Look at https:\/\/github\.com\/acme\/shop\/pull\/42 and ask me\.$/);
+  assert.deepEqual([start, fix].map(namedTask), ["eng-1-a", "eng-1-a"]);
+  assert.deepEqual([start, fix].map(fixesCi), [false, true]);
+});
+
+test("Fix CI has the same default as in the PRs panel", () => {
+  const text = (prompts) => prompts.find((x) => x.id === "fixCi");
+  assert.deepEqual(text(PROMPTS), text(PULLS_PROMPTS));
 });
 
 test("starts Claude Code on a task, else the first installed agent", () => {

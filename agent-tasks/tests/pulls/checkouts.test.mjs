@@ -130,3 +130,14 @@ test("starts an agent on a job, and tells it only the address", () => {
   assert.deepEqual(jobTab(fix, x, { path: "/r" }, [agent("claude", false), agent("pi", true)]).argv, ["pi"]);
   assert.equal(jobTab(fix, x, { path: "/r" }, []), null);
 });
+
+test("your instructions replace a job's default ones, but not the opening line", () => {
+  const x = pull({ review: "CHANGES_REQUESTED", conflicts: true }), known = [{ key: "claude", installed: true, run: ["claude"] }];
+  const changed = { fixCi: "One {url}", addressReview: "Two", resolveConflicts: "Three" };
+  const tasks = jobsFor(x, null).map((job) => jobTab(job, x, { path: "/r" }, known, changed).task);
+  assert.deepEqual(tasks, [
+    `Checks failed on ${x.url}. Its branch is checked out in this folder. One ${x.url}`,
+    `A reviewer requested changes on ${x.url}. Its branch is checked out in this folder. Two`,
+    `${x.url} has conflicts with its base branch. Its branch is checked out in this folder. Three`,
+  ]);
+});

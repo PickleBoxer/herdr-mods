@@ -72,7 +72,7 @@ When the branch is checked out on this machine, the details also show the folder
 - **Address review:** the same, for requested changes. The agent checks each comment and tells you which ones it left out.
 - **Resolve conflicts:** the same, for conflicts. The agent first asks you whether to merge the base branch or rebase, with a recommendation.
 
-The last three hide while an agent works or waits in that checkout. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub.
+The last three hide while an agent works or waits in that checkout. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-prompts).
 
 The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder.
 
@@ -84,7 +84,16 @@ The panel finds checkouts through your open panes: every worktree of the repo a 
 
 ## Change the prompts
 
-Click the gear at the top right, or run **Agent settings** from the command palette. You can change what **Start agent** in the Linear panel tells the agent. The first line, with the issue, always stays. `{url}` becomes the issue's address. **Reset to default** brings back the original text after you save.
+Click the gear at the top right, or run **Agent settings** from the command palette. Each tab is what the panels tell an agent they start:
+
+| Tab | Used by |
+|---|---|
+| **Continue task** | The play icon in the Tasks panel |
+| **Fix CI** | **Fix CI** in the Tasks and PRs panels |
+| **Linear issue** | **Start agent** in the Linear panel |
+| **Address review**, **Resolve conflicts** | The same buttons in the PRs panel |
+
+The opening line, with the task, issue or pull request, always stays. `{url}` becomes the address of the issue or pull request. The defaults for reviews and conflicts also tell the agent not to push, so keep that in your text if you want it. **Reset to default** brings back the original text after you save.
 
 The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the mods keeps them. You can also edit that file yourself. The `status` mod reads and saves it.
 

@@ -5,7 +5,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, knownAgents, notify, panes, run, setShared, shared, spaces, theme, window } from "herdr";
-import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
+import { CHECKOUTS, PROMPTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
@@ -37,6 +37,8 @@ export default class Pulls extends View {
     this.repos = {}; // The repos of each folder's remotes, from parseRepos. Null when they can't be read.
     this.starting = false;
     if (checking()) return;
+    // For the settings dialog, which can't import them. Setting a shared value redraws every mod, so only when it changed.
+    if (JSON.stringify(shared("pulls.prompts")) !== JSON.stringify(PROMPTS)) setShared("pulls.prompts", PROMPTS);
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
     // Polled: a checkout can switch branches at any time.
     cx.timer.every(POLL, (cx) => this.readCheckouts(cx));
@@ -82,7 +84,7 @@ export default class Pulls extends View {
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
     cx.spawn(async () => {
       try {
-        const tab = jobTab(job, x, checkout, await knownAgents({ on }));
+        const tab = jobTab(job, x, checkout, await knownAgents({ on }), shared("status.settings")?.prompts);
         if (tab) run("tab.new", { space, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }

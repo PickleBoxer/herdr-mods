@@ -46,17 +46,27 @@ export function agentsOn(tasks, checkouts, agents) {
   return found;
 }
 
+// The messages the settings dialog can change, by id. The opening line stays, because namedTask and fixesCi find the
+// task in it. {url} in the Fix CI text becomes the pull request's address. The PRs panel has the same Fix CI prompt.
+export const PROMPTS = [
+  { id: "continueTask", name: "Continue task", opening: "Continue the task in .agents/tasks/, with its folder",
+    text: "Read its todo.md first, and plan.md if there is one." },
+  { id: "fixCi", name: "Fix CI", opening: "Checks failed on, with the pull request's address",
+    text: 'Find them with "gh pr checks {url}" and read their logs with "gh run view --log-failed". Fix only what made them fail.' },
+];
+const textOf = (id, changed) => changed[id] ?? PROMPTS.find((x) => x.id === id).text;
+
 // The tab.new arguments that start an agent on a task, or on the failed checks of its pull request: Claude Code
-// when it's installed, else the agent started most. Null without one. `known` is Herdr's knownAgents().
-// namedTask and fixesCi find the task in the message.
-export function startTab(task, known, pr = null) {
+// when it's installed, else the agent started most. Null without one. `known` is Herdr's knownAgents(), `changed` the
+// prompts the person changed, by id.
+export function startTab(task, known, pr = null, changed = {}) {
   const installed = known.filter((a) => a.installed), agent = installed.find((a) => a.key === "claude") ?? installed[0];
   if (!agent) return null;
-  const read = `the task in .agents/tasks/${task.slug}/. Read its todo.md first, and plan.md if there is one.`;
+  const folder = `the task in .agents/tasks/${task.slug}/.`;
   return {
     name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv: agent.run,
-    task: pr ? `Fix CI for ${read} Checks failed on ${pr.url}. Find them with "gh pr checks" and read their logs with `
-      + `"gh run view --log-failed". Fix only what made them fail.` : `Continue ${read}`,
+    task: pr ? `Fix CI for ${folder} Read its todo.md first, and plan.md if there is one. Checks failed on ${pr.url}. `
+      + textOf("fixCi", changed).replaceAll("{url}", () => pr.url) : `Continue ${folder} ${textOf("continueTask", changed)}`,
   };
 }
 

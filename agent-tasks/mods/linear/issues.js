@@ -35,7 +35,7 @@ export function ago(ms, now = Date.now()) {
 // The messages the settings dialog can change, by id. The opening line stays, so it always names the issue. {url} in
 // the text becomes the issue's address.
 export const PROMPTS = [{
-  id: "startIssue", name: "Start agent on a Linear issue", opening: "Work on Linear issue ENG-123: its title and address",
+  id: "startIssue", name: "Linear issue", opening: "Work on Linear issue, with its key, title and address",
   text: "If .agents/tasks/ has a folder for this issue, continue it. Else read the issue in Linear first. If you can't read it, "
     + "ask me what it says before you change code.",
 }];

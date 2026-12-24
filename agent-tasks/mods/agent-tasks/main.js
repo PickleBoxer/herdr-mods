@@ -4,7 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, hc, knownAgents, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
-import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
+import { PROMPTS, agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, ago, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
@@ -70,6 +70,8 @@ export default class Tasks extends View {
     this.readAt = 0;
     this.starting = false;
     if (checking()) return;
+    // For the settings dialog, which can't import them. Setting a shared value redraws every mod, so only when it changed.
+    if (JSON.stringify(shared("agent-tasks.prompts")) !== JSON.stringify(PROMPTS)) setShared("agent-tasks.prompts", PROMPTS);
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
     cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); } });
   }
@@ -214,7 +216,7 @@ export default class Tasks extends View {
     const space = spaces().find((s) => s.active), { on } = location();
     cx.spawn(async () => {
       try {
-        const tab = startTab(task, await knownAgents({ on }), pr);
+        const tab = startTab(task, await knownAgents({ on }), pr, shared("status.settings")?.prompts);
         if (tab) run("tab.new", { space: space.id, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
