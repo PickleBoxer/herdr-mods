@@ -1,23 +1,27 @@
-// The settings dialog: which agent the panels start, with which flags, and what they tell it. The panels share their prompts (shared
-// "linear.prompts" and others), and the status mod saves the changes (shared "status.settings.update").
+// The settings dialog: which agent the panels start, with which flags, and what they tell it. The panels share their
+// prompts (shared "linear.prompts" and others), and the status mod saves the changes (shared "status.settings.update").
+// With the prop start it is the dialog in start.js instead.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { checking, closeOverlay, home, knownAgents, props, setShared, shared, theme } from "herdr";
 import { changes, flagChanges, startedAgent } from "./prompts.js";
+import { StartMessage } from "./start.js";
 
 const PROMPTS = ["agent-tasks.prompts", "linear.prompts", "pulls.prompts"];
 
 export default class AgentSettings extends View {
   init(_props, cx) {
+    if (props()?.start) { this.message = new StartMessage(props()); return; }
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.saving = null; // The at of the update that status is writing.
     // Two panels have Fix CI, so each id once.
     this.prompts = [...new Map(PROMPTS.flatMap((key) => shared(key) ?? []).map((x) => [x.id, x])).values()];
     this.tab = this.prompts[0]?.id; // The prompt that shows. Edits in the others stay until Save or Cancel.
-    const { prompts: saved = {}, agent = null, flags = {} } = shared("status.settings") ?? {};
+    const { prompts: saved = {}, agent = null, flags = {}, editBeforeStart = false } = shared("status.settings") ?? {};
     this.agent = agent; // Null is automatic.
+    this.editFirst = editBeforeStart;
     this.known = null; // The agents on this computer. Null until they are read.
     this.flags = new Map(); // A field by agent. Made here, because Herdr refuses new fields in render.
     const addFlags = (key) => { if (!this.flags.has(key)) this.flags.set(key, InputState.new({ value: flags[key] ?? "", placeholder: "None" })); };
@@ -42,10 +46,11 @@ export default class AgentSettings extends View {
     const texts = Object.fromEntries([...this.fields].map(([id, field]) => [id, field.value()]));
     const saved = shared("status.settings"), prompts = changes(this.prompts, saved?.prompts ?? {}, texts);
     const flags = flagChanges(saved?.flags ?? {}, Object.fromEntries([...this.flags].map(([key, field]) => [key, field.value()])));
-    const agent = this.agent !== (saved?.agent ?? null);
-    if (!agent && !Object.keys({ ...prompts, ...flags }).length) return this.close();
+    const agent = this.agent !== (saved?.agent ?? null), editFirst = this.editFirst !== (saved?.editBeforeStart ?? false);
+    if (!agent && !editFirst && !Object.keys({ ...prompts, ...flags }).length) return this.close();
     this.saving = Date.now();
-    setShared("status.settings.update", { at: this.saving, prompts, flags, ...(agent && { agent: this.agent }) });
+    setShared("status.settings.update", { at: this.saving, prompts, flags, ...(agent && { agent: this.agent }),
+      ...(editFirst && { editBeforeStart: this.editFirst }) });
     cx.notify();
   }
 
@@ -54,18 +59,21 @@ export default class AgentSettings extends View {
     const known = this.known ?? [], started = startedAgent(known, this.agent), missing = Boolean(this.agent) && Boolean(this.known) && started?.key !== this.agent;
     const shown = known.filter((a) => a.installed || a.key === this.agent), key = this.agent ?? started?.key;
     const name = known.find((a) => a.key === key)?.name ?? key;
-    const row = (label, control) => h_flex().gap(12).items_start().child(div().w(48).pt(5).flex_none().text_size(12).text_color(t.dim).child(label))
+    const row = (label, control) => h_flex().gap(12).items_start().child(div().w(56).pt(5).flex_none().text_size(12).text_color(t.dim).child(label))
       .child(div().flex_1().min_w(0).child(control));
-    const chip = (id, label) => h_flex().id(`settings-agent-${id ?? "auto"}`).h(26).px(8).flex_none().items_center().rounded(7).text_size(12).cursor_pointer()
-      .text_color(this.agent === id ? t.foreground : t.muted).when(this.agent === id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { this.agent = id; cx.notify(); }).child(label);
+    const chip = (id, label, on, pick) => h_flex().id(`settings-${id}`).h(26).px(8).flex_none().items_center().rounded(7).text_size(12).cursor_pointer()
+      .text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { pick(); cx.notify(); }).child(label);
+    const agent = (id, label) => chip(`agent-${id ?? "auto"}`, label, this.agent === id, () => { this.agent = id; });
+    const first = (on, label) => chip(`first-${on}`, label, this.editFirst === on, () => { this.editFirst = on; });
     return v_flex().gap(8)
       .child(row("Agent", v_flex().gap(4)
-        .child(h_flex().gap(2).flex_wrap().child(chip(null, "Automatic")).children(shown.map((a) => chip(a.key, a.name))))
+        .child(h_flex().gap(2).flex_wrap().child(agent(null, "Automatic")).children(shown.map((a) => agent(a.key, a.name))))
         .child(div().px(8).text_size(12).text_color(t.dim).child(!this.known ? "Looking for agents…" : missing ? `${name} isn't installed on this computer, so ${started?.name ?? "nothing"} starts here`
           : this.agent ? "Where it isn't installed, the automatic one starts" : "Claude Code when it's installed, else the agent you start most"))))
       .when(Boolean(key), (el) => el.child(row("Flags", Input.new(this.flags.get(key)).h(28).px(10).rounded(7).border_1().border_color(t.input).bg(t.background)
-        .text_size(12.5).text_color(t.foreground))).child(div().pl(68).text_size(12).text_color(t.dim).child(`For ${name}, such as --model or a permission mode`)));
+        .text_size(12.5).text_color(t.foreground))).child(div().pl(76).text_size(12).text_color(t.dim).child(`For ${name}, such as --model or a permission mode`)))
+      .child(row("Start", h_flex().gap(2).child(first(false, "At once")).child(first(true, "Show the message first"))));
   }
 
   isChanged({ id, text }) { const typed = this.fields.get(id).value().trim(); return Boolean(typed) && typed !== text; }
@@ -92,6 +100,7 @@ export default class AgentSettings extends View {
   }
 
   render(cx) {
+    if (this.message) return this.message.render();
     const t = theme(), settings = shared("status.settings");
     if (this.saving && settings?.saved === this.saving) { this.saving = null; cx.spawn(async () => this.close()); }
     const failed = this.saving && settings?.failed?.at === this.saving ? settings.failed.error : null;

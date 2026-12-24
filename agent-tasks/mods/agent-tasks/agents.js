@@ -66,15 +66,17 @@ function agentArgv(known, { agent, args = {} }) {
 }
 
 // The tab.new arguments that start an agent on a task, or on the failed checks of its pull request. Null without an
-// agent. `known` is Herdr's knownAgents(), `settings` what the status mod shares: { prompts, agent, args }.
+// agent. `known` is Herdr's knownAgents(), `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit
+// first, and not an argument.
 export function startTab(task, known, pr = null, settings = {}) {
   const argv = agentArgv(known, settings), changed = settings.prompts ?? {};
   if (!argv) return null;
+  const text = pr ? textOf("fixCi", changed).replaceAll("{url}", () => pr.url) : textOf("continueTask", changed);
   const folder = `the task in .agents/tasks/${task.slug}/.`;
   return {
-    name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv,
-    task: pr ? `Fix CI for ${folder} Read its todo.md first, and plan.md if there is one. Checks failed on ${pr.url}. `
-      + textOf("fixCi", changed).replaceAll("{url}", () => pr.url) : `Continue ${folder} ${textOf("continueTask", changed)}`,
+    name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv, text,
+    task: pr ? `Fix CI for ${folder} Read its todo.md first, and plan.md if there is one. Checks failed on ${pr.url}. ${text}`
+      : `Continue ${folder} ${text}`,
   };
 }
 

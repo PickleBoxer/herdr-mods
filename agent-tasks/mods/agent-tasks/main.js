@@ -3,7 +3,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, hc, knownAgents, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
+import { spaces, panes, agents, focused, checking, exec, hc, knownAgents, notify, openOverlay, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { PROMPTS, agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, ago, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
@@ -216,9 +216,13 @@ export default class Tasks extends View {
     const space = spaces().find((s) => s.active), { on } = location();
     cx.spawn(async () => {
       try {
-        const tab = startTab(task, await knownAgents({ on }), pr, shared("status.settings") ?? {});
-        if (tab) run("tab.new", { space: space.id, ...tab });
-        else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+        const settings = shared("status.settings") ?? {}, tab = startTab(task, await knownAgents({ on }), pr, settings);
+        if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+        else {
+          const { text, ...args } = tab, start = { space: space.id, ...args };
+          if (settings.editBeforeStart) openOverlay({ mod: "agent-settings", kind: "dialog", width: 600, props: { start, text } });
+          else run("tab.new", start);
+        }
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
       this.starting = false;
     });

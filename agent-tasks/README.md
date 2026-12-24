@@ -90,6 +90,8 @@ Click the gear at the top right, or run **Agent settings** from the command pale
 
 **Flags** go to that agent when it starts, such as `--permission-mode plan` for Claude Code. Each agent has its own. Use quotes around a value with spaces. The message comes after the flags, so don't end with a flag that takes a list, such as `--allowedTools`.
 
+**Start** is **At once** by default. With **Show the message first**, a dialog shows the agent, its folder and the message each time, so you can edit it for this one agent.
+
 Each tab is what the panels tell an agent they start:
 
 | Tab | Used by |

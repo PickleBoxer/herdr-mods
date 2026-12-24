@@ -2,7 +2,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { checking, exec, knownAgents, notify, run, setShared, shared, spaces, theme } from "herdr";
+import { checking, exec, knownAgents, notify, openOverlay, run, setShared, shared, spaces, theme } from "herdr";
 import { PROMPTS, TABS, ago, filtered, inTab, shownIssue, startTab } from "./issues.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
@@ -33,9 +33,13 @@ export default class Linear extends View {
     const space = spaces().find((s) => s.active), { cwd, on } = this.data();
     cx.spawn(async () => {
       try {
-        const tab = startTab(issue, cwd, await knownAgents({ on }), shared("status.settings") ?? {});
-        if (tab) run("tab.new", { space: space.id, ...tab });
-        else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+        const settings = shared("status.settings") ?? {}, tab = startTab(issue, cwd, await knownAgents({ on }), settings);
+        if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+        else {
+          const { text, ...args } = tab, start = { space: space.id, ...args };
+          if (settings.editBeforeStart) openOverlay({ mod: "agent-settings", kind: "dialog", width: 600, props: { start, text } });
+          else run("tab.new", start);
+        }
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
       this.starting = false;
     });

@@ -139,10 +139,11 @@ function agentArgv(known, { agent, args = {} }) {
 }
 
 // The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),
-// `settings` what the status mod shares: { prompts, agent, args }.
+// `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit
+// first, and not an argument.
 export function jobTab(job, pull, checkout, known, settings = {}) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;
   const text = (settings.prompts?.[job.id] ?? job.text).replaceAll("{url}", () => pull.url);
-  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, task: `${job.start(pull.url)} ${text}` };
+  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, text, task: `${job.start(pull.url)} ${text}` };
 }

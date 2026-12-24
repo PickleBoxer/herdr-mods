@@ -1,7 +1,7 @@
 // Reads and changes the settings file, agent-tasks.json. It has only what the person changed, so new defaults still
 // reach the rest. No Herdr imports, so `node --test agent-tasks/tests/status/settings.test.mjs` can run it.
 //
-//   { "prompts": { "<id>": "..." }, "agent": "<key>", "flags": { "<key>": "--a b" } }
+//   { "prompts": { "<id>": "..." }, "agent": "<key>", "flags": { "<key>": "--a b" }, "editBeforeStart": true }
 
 const isObject = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const texts = (x) => Object.fromEntries(Object.entries(isObject(x) ? x : {}).filter(([, text]) => typeof text === "string"));
@@ -29,20 +29,22 @@ export function splitFlags(text) {
 
 // Text is null without a file. Args are the flags as a list, by agent.
 export function parseSettings(text) {
-  const { prompts, agent, flags } = read(text), all = texts(flags);
-  return { prompts: texts(prompts), agent: typeof agent === "string" ? agent : null, flags: all,
+  const { prompts, agent, flags, editBeforeStart } = read(text), all = texts(flags);
+  return { prompts: texts(prompts), agent: typeof agent === "string" ? agent : null, flags: all, editBeforeStart: editBeforeStart === true,
     args: Object.fromEntries(Object.entries(all).map(([key, x]) => [key, splitFlags(x)])) };
 }
 
-// The file's new text with this change: { prompts, agent, flags }, each optional. Null removes an agent, a prompt or
-// an agent's flags. Throws when the result can't be used.
-export function patched(text, { prompts, agent, flags }) {
+// The file's new text with this change: { prompts, agent, flags, editBeforeStart }, each optional. Null removes an
+// agent, a prompt or an agent's flags. Throws when the result can't be used.
+export function patched(text, { prompts, agent, flags, editBeforeStart }) {
   const file = read(text);
   const merged = (old, change) => Object.fromEntries(Object.entries({ ...(isObject(old) ? old : {}), ...change }).filter(([, x]) => x !== null));
   if (prompts) file.prompts = merged(file.prompts, prompts);
   if (flags) file.flags = merged(file.flags, flags);
   if (agent) file.agent = agent;
   if (agent === null) delete file.agent;
+  if (editBeforeStart) file.editBeforeStart = true;
+  if (editBeforeStart === false) delete file.editBeforeStart;
   const next = `${JSON.stringify(file, null, 2)}\n`;
   parseSettings(next);
   return next;

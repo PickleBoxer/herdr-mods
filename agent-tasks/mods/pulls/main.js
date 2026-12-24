@@ -4,7 +4,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, checking, exec, home, knownAgents, notify, panes, run, setShared, shared, spaces, theme, window } from "herdr";
+import { agents, checking, exec, home, knownAgents, notify, openOverlay, panes, run, setShared, shared, spaces, theme, window } from "herdr";
 import { CHECKOUTS, PROMPTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
@@ -84,9 +84,13 @@ export default class Pulls extends View {
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
     cx.spawn(async () => {
       try {
-        const tab = jobTab(job, x, checkout, await knownAgents({ on }), shared("status.settings") ?? {});
-        if (tab) run("tab.new", { space, ...tab });
-        else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+        const settings = shared("status.settings") ?? {}, tab = jobTab(job, x, checkout, await knownAgents({ on }), settings);
+        if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+        else {
+          const { text, ...args } = tab, start = { space, ...args };
+          if (settings.editBeforeStart) openOverlay({ mod: "agent-settings", kind: "dialog", width: 600, props: { start, text } });
+          else run("tab.new", start);
+        }
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
       this.starting = false;
     });

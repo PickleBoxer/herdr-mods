@@ -50,13 +50,14 @@ function agentArgv(known, { agent, args = {} }) {
 }
 
 // The tab.new arguments that start an agent on an issue. Null without an agent. `known` is Herdr's knownAgents(),
-// `settings` what the status mod shares: { prompts, agent, args }.
+// `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit
+// first, and not an argument.
 export function startTab(issue, folder, known, settings = {}) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;
   const text = (settings.prompts?.startIssue ?? PROMPTS[0].text).replaceAll("{url}", () => issue.url);
   return {
-    name: `${issue.id} ${issue.title}`, folder, argv,
+    name: `${issue.id} ${issue.title}`, folder, argv, text,
     task: `Work on Linear issue ${issue.id}: ${issue.title}\n${issue.url}\n\n${text}`,
   };
 }
