@@ -108,12 +108,12 @@ The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the m
 
 ## Set up your agents
 
-The panel stays empty until your agents write task files. The [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code already tells them to. Without it, add pickle's [`task-files.md`](https://github.com/PickleBoxer/pickle/blob/main/references/task-files.md), which defines the format, to your agent's instructions:
+The panel stays empty until your agents write task files. The [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code already tells them to. Without it, add pickle's [`task-files.md`](https://github.com/PickleBoxer/pickle/blob/main/skills/planning-and-task-breakdown/references/task-files.md), which defines the format, to your agent's instructions:
 
 ```sh
 {
   printf '\nKeep work that changes code in several steps in a task folder, as Task files describes.\n\n'
-  curl -fsSL https://raw.githubusercontent.com/PickleBoxer/pickle/main/references/task-files.md
+  curl -fsSL https://raw.githubusercontent.com/PickleBoxer/pickle/main/skills/planning-and-task-breakdown/references/task-files.md
 } >> ~/.claude/CLAUDE.md
 ```
 

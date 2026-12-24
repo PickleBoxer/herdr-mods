@@ -1,8 +1,9 @@
-// Reads agents' task folders for the Tasks panel. Agents write them (pickle's references/task-files.md
-// defines the format); the panels read them, can create one for a Linear issue and can move a done one to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
+// Reads agents' task folders for the Tasks panel. Agents write them (pickle's
+// skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one for a Linear issue and can move a done one to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
 //   todo.md    title, "Status:", "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
 //              "Decision:", "Deviation:", "Assumption:" and "Not done:" lines
-//   plan.md    optional: Overview (the goal), Architecture Decisions, Deviations, Assumptions, Open Questions, Risks, Not done
+//   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
+//              older plans also have Deviations, Assumptions and Not done
 //
 //   SCRIPT         shell script that prints the files of every worktree, run by main.js every 5 s while shown
 //   CREATE         shell script that makes the folder $1 with a todo.md that holds $2
