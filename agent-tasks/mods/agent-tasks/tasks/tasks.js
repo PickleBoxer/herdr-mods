@@ -16,7 +16,7 @@
 
 import { WORKTREES, parseWorktrees } from "../shared/checkouts.js";
 
-// Records start with \x1e and a letter: C current checkout, W and B a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
+// Records start with \x1e and a letter: C current checkout, W, B and G a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`${WORKTREES}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
 printf '\036C%s\n' "$top"
@@ -160,7 +160,7 @@ export function parseOutput(output) {
     else if (kind === "W") checkout = checkouts.find((x) => x.path === value);
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
-      task = { dir, slug, checkout: checkout.path, branch: checkout.branch, updated: null, overview: null, ...parseTodo(body) };
+      task = { dir, slug, checkout: checkout.path, branch: checkout.branch, rebasing: checkout.rebasing, updated: null, overview: null, ...parseTodo(body) };
       tasks.push(task);
     } else if (kind === "M") {
       task.updated = Number(value) * 1000 || null;

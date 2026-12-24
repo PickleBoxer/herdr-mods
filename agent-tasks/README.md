@@ -74,7 +74,7 @@ When the branch is checked out on this machine, the details also show the folder
 - **Address review:** the same, for requested changes. The agent checks each comment and tells you which ones it left out.
 - **Resolve conflicts:** the same, for conflicts. The agent first asks you whether to merge the base branch or rebase, with a recommendation.
 
-The last three hide while an agent works or waits in that checkout. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
+The last three hide while an agent works or waits in that checkout, and during a rebase there. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
 
 The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder. During a rebase, a checkout still counts for the branch you rebase.
 

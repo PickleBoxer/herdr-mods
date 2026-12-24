@@ -10,7 +10,7 @@ import { WORKTREES, checkoutAt, parseWorktrees } from "../shared/checkouts.js";
 // Prints the worktrees and remotes of the repos that the folders in its arguments are in, and of those directly inside
 // them, because a workspace folder can hold several. Each repo once. Not inside the home folder: macOS would ask for
 // access to Documents and others. Records start with \x1e and a letter: D a folder from the arguments, F the same with a
-// repo it led to, R the same before that repo's worktrees (W and B, as in shared/checkouts.js), C a repo with its git
+// repo it led to, R the same before that repo's worktrees (W, B and G, as in shared/checkouts.js), C a repo with its git
 // config. All but D and F only once per repo.
 export const CHECKOUTS = String.raw`${WORKTREES}
 seen='|'
@@ -56,11 +56,11 @@ export function parseCheckouts(output) {
     const from = repo.slice(0, repo.indexOf("\n"));
     const [, ...lines] = repo.split("\x1e").find((x) => x[0] === "C")?.split("\n") ?? [];
     const config = configOf(lines), remotes = remotesOf(config);
-    return parseWorktrees(repo).map(({ path, branch }) => {
+    return parseWorktrees(repo).map(({ path, branch, rebasing }) => {
       // "gh pr checkout" can set a remote's address here instead of its name.
       const remote = config.get(`branch.${branch}.remote`), ref = config.get(`branch.${branch}.merge`);
       const upstream = branch && repoIn(config.get(`remote.${remote}.url`) ?? remote);
-      return { path, branch, from, remotes, upstream: upstream && ref ? { repo: upstream, ref } : null };
+      return { path, branch, rebasing, from, remotes, upstream: upstream && ref ? { repo: upstream, ref } : null };
     });
   });
 }
@@ -110,8 +110,9 @@ const JOBS = [
 ];
 export const PROMPTS = JOBS.map(({ id, name, opening, note, text }) => ({ id, name, opening, ...(note && { note }), text }));
 
-// The jobs for your own pull request. None while an agent works in the checkout or waits there.
-export const jobsFor = (pull, agent) => pull.requested || ["working", "blocked"].includes(agent?.status) ? [] : JOBS.filter((x) => x.applies(pull));
+// The jobs for your own pull request. None while an agent works in the checkout or waits there,
+// or during a rebase there, because a new agent would land in the middle of it.
+export const jobsFor = (pull, agent, checkout) => pull.requested || checkout?.rebasing || ["working", "blocked"].includes(agent?.status) ? [] : JOBS.filter((x) => x.applies(pull));
 
 // The space for a checkout's new tab: one with a pane in it, else one in the folder that led to it, else null.
 // Folders are the panes' { cwd, space }.

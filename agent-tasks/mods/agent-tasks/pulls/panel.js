@@ -126,7 +126,7 @@ export default class Pulls {
 
   details(t, x) {
     const checkout = checkoutOf(x, this.checkouts), agent = checkout && agentIn(checkout, this.checkouts, agentsHere());
-    const jobs = checkout ? jobsFor(x, agent) : [];
+    const jobs = checkout ? jobsFor(x, agent, checkout) : [];
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));

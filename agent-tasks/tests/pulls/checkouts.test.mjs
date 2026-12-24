@@ -29,9 +29,9 @@ test("finds every worktree of the repos the folders are in, once", (t) => {
   assert.equal(r.status, 0, r.stderr);
   const remotes = ["acme/shop", "me/shop"], from = join(repo, "src");
   assert.deepEqual(parseCheckouts(r.stdout), [
-    { path: repo, branch: "main", from, remotes, upstream: null },
-    { path: join(dir, "detached"), branch: null, from, remotes, upstream: null },
-    { path: join(dir, "fix"), branch: "fix/v1.2", from, remotes, upstream: { repo: "me/shop", ref: "refs/heads/fix/v1.2" } },
+    { path: repo, branch: "main", rebasing: false, from, remotes, upstream: null },
+    { path: join(dir, "detached"), branch: null, rebasing: false, from, remotes, upstream: null },
+    { path: join(dir, "fix"), branch: "fix/v1.2", rebasing: false, from, remotes, upstream: { repo: "me/shop", ref: "refs/heads/fix/v1.2" } },
   ]);
   // By folder, also when another one already led to the repo, and in a detached worktree.
   assert.deepEqual(parseRepos(r.stdout), { [from]: remotes, [join(dir, "fix")]: remotes, [dir]: remotes, [join(dir, "missing")]: [] });
@@ -56,6 +56,7 @@ test("a rebase keeps a worktree's branch, and its agent off the repo around it",
     const own = checkoutOf(pull(), found);
     assert.equal(own?.path, tree, backend);
     assert.equal(agentIn(own, found, [agent]), agent);
+    assert.deepEqual(jobsFor(pull(), null, own), [], "no new agent in the middle of a rebase");
     assert.equal(agentIn(checkoutOf(pull({ branch: "main" }), found), found, [agent]), null);
     git("-C", tree, "rebase", "--abort");
   }

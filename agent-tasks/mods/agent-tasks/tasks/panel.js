@@ -278,7 +278,7 @@ export default class Tasks {
     const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
     const counts = [commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ");
     const colors = { passed: t.ansi2, failed: t.ansi1, running: t.working };
-    const fixable = pr?.state === "failed" && this.canStart(agent);
+    const fixable = pr?.state === "failed" && !task.rebasing && this.canStart(agent);
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .child(icon("git-compare", 11))
       .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))

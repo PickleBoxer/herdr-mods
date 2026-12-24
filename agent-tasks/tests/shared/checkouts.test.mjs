@@ -23,7 +23,8 @@ test("reads the worktrees of a bare repo, with a branch only when there is one",
   const r = spawnSync("sh", ["-c", `${WORKTREES}\nworktrees "$1"`, "sh", at("a")], { encoding: "utf8" });
   assert.equal(r.stderr, "");
   assert.deepEqual(parseWorktrees(r.stdout).sort((x, y) => x.path.localeCompare(y.path)), [
-    { path: at("a"), branch: "feat/a" }, { path: at("detached"), branch: null }, { path: at("rebasing"), branch: null },
+    { path: at("a"), branch: "feat/a", rebasing: false }, { path: at("detached"), branch: null, rebasing: false },
+    { path: at("rebasing"), branch: null, rebasing: true },
   ]);
 });
 
