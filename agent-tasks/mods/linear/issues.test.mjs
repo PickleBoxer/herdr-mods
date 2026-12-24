@@ -1,16 +1,41 @@
 // node --test agent-tasks/mods/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byState, startTab } from "./issues.js";
+import { TABS, filtered, inTab, shownIssue, sorted, startTab } from "./issues.js";
 
-test("started first, backlog and unknown types last, urgent before no priority", () => {
-  const issue = (id, state, type, priority = 0) => ({ id, state, type, priority });
-  const groups = byState([
+const issue = (id, state, type, priority = 0, title = "") => ({ id, state, type, priority, title });
+const ids = (list) => list.map((x) => x.id);
+
+test("started first, backlog and unknown types last, states together, urgent before no priority", () => {
+  assert.deepEqual(ids(sorted([
     issue("A-1", "Odd", "new"), issue("A-2", "Backlog", "backlog"), issue("A-3", "Todo", "unstarted"),
     issue("A-4", "Todo", "unstarted", 1), issue("A-5", "In Review", "started", 3), issue("A-6", "Todo", "unstarted", 4),
-  ]);
-  assert.deepEqual(groups.map((g) => [g.state, g.issues.map((i) => i.id)]),
-    [["In Review", ["A-5"]], ["Todo", ["A-4", "A-6", "A-3"]], ["Backlog", ["A-2"]], ["Odd", ["A-1"]]]);
+    issue("A-7", "In Progress", "started", 1), issue("A-8", "In Progress", "started", 4),
+  ])), ["A-7", "A-8", "A-5", "A-4", "A-6", "A-3", "A-2", "A-1"]);
+});
+
+test("every issue is in All and in one other tab", () => {
+  const tabs = (type) => TABS.map(([id]) => id).filter((id) => inTab({ type }, id));
+  assert.deepEqual(["started", "unstarted", "triage", "backlog", "new"].map(tabs),
+    [["all", "started"], ["all", "unstarted"], ["all", "later"], ["all", "later"], ["all", "later"]]);
+});
+
+test("filters by tab and by words in the key, title or state", () => {
+  const list = [issue("ENG-1", "In Progress", "started", 0, "Export orders as CSV"), issue("ENG-2", "Todo", "unstarted", 0, "Export invoices")];
+  assert.deepEqual(ids(filtered(list, "all", "")), ["ENG-1", "ENG-2"]);
+  assert.deepEqual(ids(filtered(list, "all", " csv  EXPORT ")), ["ENG-1"]);
+  assert.deepEqual(ids(filtered(list, "all", "eng-2")), ["ENG-2"]);
+  assert.deepEqual(ids(filtered(list, "all", "progress")), ["ENG-1"]);
+  assert.deepEqual(ids(filtered(list, "unstarted", "export")), ["ENG-2"]);
+});
+
+test("shows the picked issue, else the first, and none when closed", () => {
+  const list = [issue("ENG-1"), issue("ENG-2")];
+  assert.equal(shownIssue(list, "ENG-2").id, "ENG-2");
+  assert.equal(shownIssue(list, undefined).id, "ENG-1");
+  assert.equal(shownIssue(list, "ENG-9").id, "ENG-1");
+  assert.equal(shownIssue(list, null), null);
+  assert.equal(shownIssue([], undefined), null);
 });
 
 test("starts an agent on an issue", () => {

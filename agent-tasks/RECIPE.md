@@ -9,7 +9,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Window:** `main` unchanged: a 268 px sidebar, a 46 px tab bar, the panes, and a side panel of 368 px (280 to 900) that starts hidden. All colors come from `theme()`.
 - **Tab bar:** a **Tasks** button with a checklist icon after Files and Changes, on `selected` while the panel shows Tasks.
 - **Linear button:** the same, after Tasks, only when the focused folder has a Linear key or the panel is open.
-- **Panel header:** 32 px, "Tasks" or "Linear".
+- **Panel header:** 32 px, "Tasks". Linear starts with its filter field instead.
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
   - A 30 px row per task: a chevron, the title (`foreground` in progress, else `muted`), a 44 × 4 px progress bar and the finished steps, such as 2/4. The bar is `working`. When the task is done, the bar and the count are `ansi2`. The bar hides under 320 px. The tooltip is the branch.
   - The agent's status: a **Needs you** chip (`blocked` on a tint of it), a **Finished** chip (`done`, the same way), a turning `working` spinner, or nothing when idle.
@@ -21,7 +21,10 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished one, a ring for the rest.
   - **Notes** with their count, one more fold. Each starts with its kind: Decision, Assumption, Note, Question (`blocked`), Risk or Not done.
-- **Linear panel:** issues grouped by state, each group with its name and count in `dim`. A 30 px row per issue: its key in `accent`, the title, then on hover a play icon, **Start an agent**, and Urgent (`blocked`) or High (`working`). An error shows above the last issues that were read.
+- **Linear panel:** from top to bottom:
+  - A 28 px filter field on `hover`, like the command palette's, then the tabs All, Active, Todo and Later with their counts, the shown one on `selected`.
+  - A 46 px row per issue: the title, below it in `dim` the key, the state (`working` when started) and the priority (`blocked` when urgent). The picked row is on `selected`. An error shows above the last issues that were read.
+  - The picked issue's details: key in `accent`, title, state, priority and branch, then the buttons **Open in Linear** (`raised`) and **Start agent** (`solid`).
 - **Empty states:** "Loading tasks…", "Not in a git repo", "No tasks in this repo".
 
 ## How it behaves
@@ -43,7 +46,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Changes:** commits, uncommitted work and new files on the branch, without `.agents/`. The base is where the branch left the first of `origin/HEAD`, `origin/main`, `origin/master`, `main` and `master` that exists. Without one, only uncommitted work counts.
 - **Review diff:** opens the same changes in git's pager, in a new tab.
 - **Pull request:** the one `gh` finds for the branch, never for `main` or `master`. One failed check makes it failed, else one unfinished check makes it running. Only a check's last run counts. Without `gh` or a pull request, nothing shows.
-- **Linear:** the open issues assigned to the person, at most 100. Started states first, then unstarted, triage and backlog, and the most urgent first in each. A click opens the issue in the browser. **Start an agent** opens a tab named after the issue in the focused folder, because Linear doesn't know the repo. The message has the key, title and address, and tells the agent to continue the issue's task folder if there is one. Read every 3 minutes while the window shows, with the focused folder's `LINEAR_API_KEY`. Read-only.
+- **Linear:** the open issues assigned to the person, at most 100. Started states first, then unstarted, triage and backlog, and the most urgent first in each. The filter finds words in the key, title and state. Triage, backlog and unknown types are in Later. The first issue is picked at the start, a click picks another, and a click on the picked one closes the details. **Open in Linear** opens the issue in the browser. **Start agent** opens a tab named after the issue in the focused folder, because Linear doesn't know the repo. The message has the key, title and address, and tells the agent to continue the issue's task folder if there is one. Read every 3 minutes while the window shows, with the focused folder's `LINEAR_API_KEY`. Read-only.
 - **Issue state:** `agent-tasks` puts the issue keys its tasks name in `shared("status.linear.want")`, and `status` reads them with the open issues. The key comes from `Source:`, else the folder's name, else the branch. Only a key that Linear knows counts, because `utf-8` looks like one too.
 - **Tasks and Linear buttons:** open their panel, or hide it when it already shows.
 - **Updates:** files every 5 seconds, and changes every 30 seconds, only while the panel shows. `status` reads the pull request every 3 minutes while the window shows. Changes and pull requests only for checkouts with an unfolded task.

@@ -26,7 +26,7 @@ These mods come together in one layout, [`agent-tasks`](agent-tasks/README.md).
 | | Mod&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | What it does |
 |:-:|---|---|
 | <img src="assets/agent-tasks.svg" width="40" alt=""> | [`agent-tasks`](agent-tasks/README.md#use-the-panel) | Adds the **Tasks** panel, with the steps, notes, and agent of each task in the repo. |
-| <img src="assets/linear.svg" width="40" alt=""> | [`linear`](agent-tasks/README.md#set-up-linear) | Adds the **Linear** panel, with your open issues grouped by state. |
+| <img src="assets/linear.svg" width="40" alt=""> | [`linear`](agent-tasks/README.md#set-up-linear) | Adds the **Linear** panel, with your open issues and a filter. |
 | <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the two panels. It has no panel of its own. |
 | <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks** and **Linear** buttons to Herdr's tab bar. |
 
@@ -46,7 +46,7 @@ Your agents write their plan to `.agents/tasks/` in the repo. The panel reads th
 
 ### Linear panel
 
-The panel lists up to 100 open issues that are assigned to you, with the most urgent first in each state. Click an issue to open it in the browser, or start an agent on it from the panel.
+The panel lists up to 100 open issues that are assigned to you, with the most urgent first in each state. Filter them by text or state, then click one to see its details, open it in Linear, or start an agent on it.
 
 The panel is optional and needs a [Linear API key](agent-tasks/README.md#set-up-linear). The mods never change anything in Linear.
 

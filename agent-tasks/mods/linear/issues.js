@@ -1,18 +1,30 @@
-// Groups Linear issues for the Linear panel, and starts an agent on one.
+// Sorts and filters Linear issues for the Linear panel, and starts an agent on one.
 // No Herdr imports, so `node --test issues.test.mjs` can run it.
 
 const TYPES = ["started", "unstarted", "triage", "backlog"];
 const rank = (type) => TYPES.includes(type) ? TYPES.indexOf(type) : TYPES.length;
 
-// [{ state, issues }], started states first and backlog last, in each the most urgent first. Priority 0 is none.
-export function byState(issues) {
-  const groups = new Map();
-  for (const issue of issues.toSorted((a, b) => rank(a.type) - rank(b.type) || (a.priority || 5) - (b.priority || 5))) {
-    if (!groups.has(issue.state)) groups.set(issue.state, []);
-    groups.get(issue.state).push(issue);
-  }
-  return [...groups].map(([state, issues]) => ({ state, issues }));
+export const TABS = [["all", "All"], ["started", "Active"], ["unstarted", "Todo"], ["later", "Later"]];
+// Later has every other type, so an unknown one still shows in a tab.
+export const inTab = ({ type }, tab) => tab === "all" || (tab === "later" ? !["started", "unstarted"].includes(type) : type === tab);
+
+// Started states first and backlog last, each state together, in each the most urgent first. Priority 0 is none.
+export function sorted(issues) {
+  const states = new Map();
+  for (const issue of issues.toSorted((a, b) => rank(a.type) - rank(b.type) || (a.priority || 5) - (b.priority || 5)))
+    states.set(issue.state, [...(states.get(issue.state) ?? []), issue]);
+  return [...states.values()].flat();
 }
+
+// The tab's issues with every word of the text in their key, title or state.
+export function filtered(issues, tab, text) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  return sorted(issues).filter((x) => inTab(x, tab)
+    && words.every((word) => `${x.id} ${x.title} ${x.state}`.toLowerCase().includes(word)));
+}
+
+// The issue whose details show: the picked one, else the first. None when the person closed them (null).
+export const shownIssue = (list, picked) => picked === null ? null : list.find((x) => x.id === picked) ?? list[0] ?? null;
 
 // The tab.new arguments that start an agent on an issue: Claude Code when it's installed, else the agent started
 // most. Null without one. `known` is Herdr's knownAgents().
