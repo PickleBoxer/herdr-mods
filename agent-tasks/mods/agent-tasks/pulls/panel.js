@@ -7,7 +7,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
-import { branchKeys, pullIssue } from "../shared/issues.js";
+import { keysIn, pullIssue } from "../shared/issues.js";
 import { checkoutOf } from "../shared/pulls.js";
 import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
@@ -81,7 +81,9 @@ export default class Pulls {
   // Asks the status mod for the issues of these pull requests. Without a Linear key, none show.
   wantIssues(cx, pulls, data) {
     if (checking() || !data || !shared("status.linear")?.key) return;
-    const want = { at: JSON.stringify([data.on, data.cwd]), ids: [...new Set(pulls.flatMap((x) => branchKeys(x.branch)))].slice(0, 100), urls: pulls.map((x) => x.url) };
+    // Branches first, so the limit drops keys from titles before them.
+    const keys = [...pulls.map((x) => x.branch), ...pulls.map((x) => x.title)].flatMap(keysIn);
+    const want = { at: JSON.stringify([data.on, data.cwd]), ids: [...new Set(keys)].slice(0, 100), urls: pulls.map((x) => x.url) };
     if (JSON.stringify(shared("status.linear.want.pulls")) !== JSON.stringify(want)) cx.spawn(async () => setShared("status.linear.want.pulls", want));
   }
 
@@ -152,7 +154,7 @@ export default class Pulls {
         .when(x.conflicts, (el) => el.child(field("Conflicts", ["With the base branch", "ansi1"])))
         .child(field("Branch", [x.branch, "muted"]))
         .when(Boolean(linked), (el) => el.child(div().id("pull-issue").cursor_pointer().on_click(() => openUrl(linked.issue.url))
-          .tooltip(`${linked.issue.title} (${linked.by === "attachment" ? "linked in Linear" : "from the branch's name"})`)
+          .tooltip(`${linked.issue.title} (${{ attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" }[linked.by]})`)
           .child(field("Issue", [`${linked.issue.id} · ${linked.issue.state}`, "accent"]))))
         .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)

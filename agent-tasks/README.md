@@ -56,7 +56,7 @@ An unfolded task also shows the state of its issue, such as **In Review**. The i
 
 ## See your pull requests
 
-Click **PRs** at the top right. The panel lists your open pull requests, then the ones that request your review, in the focused pane's repo and in the repos directly inside its folder. So a workspace folder shows those of all its repos. Click one to see its checks, review state, conflicts and branch at the bottom. With a [Linear key](#set-up-linear), also its issue: the one that Linear links to the pull request, else the one whose key is in the branch. **Open on GitHub** opens it in the browser. The panel never changes anything on GitHub.
+Click **PRs** at the top right. The panel lists your open pull requests, then the ones that request your review, in the focused pane's repo and in the repos directly inside its folder. So a workspace folder shows those of all its repos. Click one to see its checks, review state, conflicts and branch at the bottom. With a [Linear key](#set-up-linear), also its issue: the one that Linear links to the pull request, else the one whose key is in the branch, else in the title. **Open on GitHub** opens it in the browser. The panel never changes anything on GitHub.
 
 | Tab | What it lists |
 |---|---|

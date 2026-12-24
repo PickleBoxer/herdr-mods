@@ -11,15 +11,14 @@ export const isIssue = (issue, name) => Boolean(name) && [issue.uuid, issue.id, 
 // The issue with a key, now or before, or null.
 export const issueByKey = (data, key) => [...data?.named ?? [], ...data?.issues ?? []].find((x) => isIssue(x, key)) ?? null;
 
-// What looks like an issue key in a branch's name. So does utf-8, so only one that Linear knows counts.
-export const branchKeys = (branch) => (branch?.match(/(?<![a-z0-9])[a-z][a-z0-9]*-\d+(?![a-z0-9])/gi) ?? []).map((x) => x.toUpperCase());
+// What looks like an issue key in a branch's name or a title. So does utf-8, so only one that Linear knows counts.
+export const keysIn = (text) => (text?.match(/(?<![a-z0-9])[a-z][a-z0-9]*-\d+(?![a-z0-9])/gi) ?? []).map((x) => x.toUpperCase());
 
 // A pull request's issue as { issue, by }, or null: by "attachment" when Linear links it to one, else by the key in its
-// "branch". Linked to several, it is the one in the branch, else the first.
-export function pullIssue({ url, branch }, data) {
-  const id = pullId(url), keys = branchKeys(branch);
+// "branch", else in its "title". Linked to several, it is the one in the branch, else in the title, else the first.
+export function pullIssue({ url, branch, title }, data) {
+  const id = pullId(url), keys = [["branch", branch], ["title", title]].flatMap(([by, text]) => keysIn(text).map((key) => ({ key, by })));
   const linked = (data?.attached ?? []).filter((x) => x.pull === id).map((x) => x.issue);
-  if (linked.length) return { issue: linked.find((x) => keys.some((key) => isIssue(x, key))) ?? linked[0], by: "attachment" };
-  const issue = keys.map((key) => issueByKey(data, key)).find(Boolean);
-  return issue ? { issue, by: "branch" } : null;
+  if (linked.length) return { issue: keys.map(({ key }) => linked.find((x) => isIssue(x, key))).find(Boolean) ?? linked[0], by: "attachment" };
+  return keys.map(({ key, by }) => ({ issue: issueByKey(data, key), by })).find((x) => x.issue) ?? null;
 }

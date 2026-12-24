@@ -16,7 +16,7 @@
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/tasks.test.mjs` can run it.
 
 import { WORKTREES, parseWorktrees } from "../shared/checkouts.js";
-import { branchKeys, issueByKey } from "../shared/issues.js";
+import { issueByKey, keysIn } from "../shared/issues.js";
 
 // Records start with \x1e and a letter: C current checkout, W, B and G a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`${WORKTREES}
@@ -206,7 +206,7 @@ export function issueKeys({ source, slug, branch }) {
   }
   const folder = slug?.match(/^[a-z][a-z0-9]*-\d+(?=-|$)/i)?.[0].toUpperCase();
   return [...(folder ? [{ key: folder, by: "folder" }] : []),
-    ...[...new Set(branchKeys(branch))].filter((key) => key !== folder).map((key) => ({ key, by: "branch" }))];
+    ...[...new Set(keysIn(branch))].filter((key) => key !== folder).map((key) => ({ key, by: "branch" }))];
 }
 
 // A task's Linear issue as { issue, by }, with by from issueKeys, or null. Data is shared("status.linear").
