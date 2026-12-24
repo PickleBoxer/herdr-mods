@@ -6,11 +6,11 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { location, openUrl, showPanel, startAgent } from "../shared/herdr.js";
+import { location, openIssue, openUrl, showPanel, startAgent } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { listed } from "../pulls/pulls.js";
 import { agentsOn, fixesPull, namedTask, question, startTab } from "./agents.js";
-import { changesArgs, diffTab, parseChanges, prAlert, wantsPr } from "./branch.js";
+import { changesArgs, changesText, diffTab, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
@@ -117,7 +117,8 @@ export default class Tasks {
     }
   }
 
-  // Asks the status mod for the tasks' Linear issues. Without that mod or a Linear key, no states show.
+  // Asks the status mod for the tasks' Linear issues, also those that aren't the person's: a new agent's label needs the
+  // UUID, and the link the address when "Source:" has only a key. Without that mod or a Linear key, there are none.
   wantIssues() {
     if (this.shown !== key() || !shared("status.linear")?.key) return;
     const { cwd, on } = location();
@@ -167,17 +168,18 @@ export default class Tasks {
   // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
   canOpenTab() { return spaces().some((s) => s.active && s.machine === location().on); }
 
+  canReview(changes) { return changes?.files > 0 && this.canOpenTab(); }
+
   // Not while an agent works on the task or waits there.
   canStart(agent) { return (!agent || agent.status === "done") && this.canOpenTab(); }
 
-  // How old the oldest pull request here is, and a button to read them and the Linear states again now. Only with
-  // the status mod.
+  // How old the oldest pull request here is, and a button to read them again now. Only with the status mod.
   refreshButton(t) {
     const busy = shared("status.refreshing"), read = shared("status.github.at") ?? {};
     if (typeof busy !== "boolean") return null;
     const times = this.tasks.map((x) => read[prKey(x)]).filter(Boolean);
     return h_flex().id("tasks-refresh").h(24).px(6).gap(5).flex_none().items_center().rounded(6).text_size(11.5).text_color(t.dim)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read pull requests and Linear states again")
+      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the pull requests again")
       .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
       .when(times.length > 0, (el) => el.child(ago(Math.min(...times))))
       .child(svg("mods/agent-tasks/icons/refresh.svg").size(12).when(busy, (el) => el.spin(900)));
@@ -268,23 +270,16 @@ export default class Tasks {
       .child(div().flex_1().min_w(0).text_color(t.muted).child(text));
   }
 
-  // What the branch changed since its base, and the number of its pull request, red when that needs work. The numbers are
-  // the branch's, so tasks in one checkout show the same.
+  // The number of the branch's pull request, red when that needs work, and a button for what the branch changed since its
+  // base. Both are the branch's, so tasks in one checkout show the same.
   branchLine(t, task, changes, pr) {
-    const { commits, files, add, del } = changes ?? { commits: 0, files: 0, add: 0, del: 0 };
-    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-    const counts = [commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ");
     const alert = prAlert(pr);
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
-      .child(icon("git-compare", 11))
-      .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
-      .when(add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${add}`)))
-      .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
-      .when(Boolean(pr), (el) => el.child(div().id(`pr-${task.dir}`).ml(4).flex_none().cursor_pointer().text_color(alert ? t.ansi1 : t.accent)
+      .when(Boolean(pr), (el) => el.child(icon("git-compare", 11)).child(div().id(`pr-${task.dir}`).flex_none().cursor_pointer().text_color(alert ? t.ansi1 : t.accent)
         .tooltip(alert ?? "Show the pull request").on_click(() => this.openPull(pr)).child(`#${pr.number}`)))
-      .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
+      .when(this.canReview(changes), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
-          .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
+          .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(`${changesText(changes)}, in a new tab`)
           .on_click(() => run("tab.new", { space: spaces().find((s) => s.active).id, ...diffTab(task, prFolder(task)) })).child("Review diff")));
   }
 
@@ -295,21 +290,17 @@ export default class Tasks {
     if (!open) return [row];
     const issue = this.issueOf(task), source = parseSource(task.source), label = source.label, url = source.url ?? issue?.url;
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
-    const stateColor = { started: t.working, completed: t.ansi2 }[issue?.type] ?? t.dim;
     const changes = this.branches.get(changesKey(task))?.value, pr = shared("status.github")?.[prKey(task)];
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
           .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(issue?.title ?? url)
-            .on_click(() => openUrl(url)))))
-        .when(Boolean(issue), (el) => el.child(div().id(`state-${task.dir}`).max_w(110).flex_none().truncate().text_color(stateColor)
-          .tooltip(`${issue.state} in Linear`).child(issue.state)))
-        .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
-        .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
+            .on_click(() => openIssue(sourceKey(task.source), url)))))
+        .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).when(Boolean(label), (el) => el.ml(4))).child(div().flex_none().child(ago(task.updated)))))
       .when(Boolean(asks), (el) => el.child(div().id(`asks-${task.dir}`).mx(8).my(4).px(8).py(5).flex_none().rounded(6).cursor_pointer()
         .bg(t.blocked + "1a").text_size(12.5).line_height("18px").hover((s) => s.bg(t.blocked + "2b")).tooltip("Go to the agent")
         .on_click(() => run("agent.focus", { terminal: agent.address })).child(asks)))
-      .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr)))
+      .when(Boolean(pr) || this.canReview(changes), (el) => el.child(this.branchLine(t, task, changes, pr)))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
       .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))

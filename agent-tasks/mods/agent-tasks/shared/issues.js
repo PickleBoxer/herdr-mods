@@ -11,6 +11,9 @@ export const isIssue = (issue, name) => Boolean(name) && [issue.uuid, issue.id, 
 // The issue with a key, now or before, or null.
 export const issueByKey = (data, key) => [...data?.named ?? [], ...data?.issues ?? []].find((x) => isIssue(x, key)) ?? null;
 
+// The issue with a key when the Linear panel lists it, or null: that has only the person's open ones.
+export const listedIssue = (data, key) => issueByKey({ issues: data?.issues }, key);
+
 // What looks like an issue key in a branch's name or a title. So does utf-8, so only one that Linear knows counts.
 export const keysIn = (text) => (text?.match(/(?<![a-z0-9])[a-z][a-z0-9]*-\d+(?![a-z0-9])/gi) ?? []).map((x) => x.toUpperCase());
 

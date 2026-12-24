@@ -19,9 +19,9 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - The agent's status: a **Needs you** chip (`blocked` on a tint of it), a **Finished** chip (`done`, the same way), a turning `working` spinner, or nothing when idle.
   - Icons on hover: play, **Start an agent**, on tasks that aren't done and have no working or waiting agent. Pencil, **Open todo.md**. Trash, **Move to Trash**, on done tasks.
 - **Unfolded task:** under its row, with a `border` line on the left, from top to bottom:
-  - The source issue, in `accent` when it has a web address, its state in Linear (`working` when started, `ansi2` when completed, else `dim`), then in `dim` the branch and "5m ago".
+  - The source issue, in `accent` when it has a web address, then "5m ago" in `dim`.
   - What a waiting agent asks, on a tint of `blocked`. For a permission to run a command, "Allow this?" and the command. Folded tasks have it as the **Needs you** tooltip.
-  - The branch line, hidden when there is nothing to show: "2 commits · 4 files" in `dim`, +106 in `ansi2`, −1 in `ansi1`, then the pull request, #42 in `accent`, or in `ansi1` when checks failed or it has conflicts. The tooltip says which. **Review diff** in `muted`, at the right.
+  - The branch line, hidden when there is nothing to show: the pull request, #42 in `accent`, or in `ansi1` when checks failed or it has conflicts. The tooltip says which. **Review diff** in `muted`, at the right, with the changes in its tooltip, such as "2 commits · 4 files · +106 −1".
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished one, a ring for the rest.
   - **Notes** with their count, one more fold. Each starts with its kind: Decision, Deviation, Assumption, Note, Question (`blocked`), Risk or Not done.
@@ -46,7 +46,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **What it asks:** read from the agent's screen with `hc read`, every 5 seconds while it waits: the text above the last numbered options with a ❯ cursor, as Claude Code draws them. Nothing shows for other prompts. It stays in memory, because shared state is saved to a file and a command can contain secrets.
 - **Order:** within each status, the current checkout first, then the task of the checked-out branch: by its `Branch:`.
 - **Folds:** a click on a task or on Notes. The first task in progress starts unfolded, with its notes.
-- **Links:** the chip or spinner goes to the agent. The issue opens in the browser. The pull request shows in the PRs panel, picked, with the tab All and an empty filter. One that PRs doesn't list opens in the browser, and so do all in a layout without that panel.
+- **Links:** the chip or spinner goes to the agent. The issue shows in the Linear panel and the pull request in the PRs panel, picked, with the tab All and an empty filter. One that the panel doesn't list opens in the browser, and so do all in a layout without that panel.
 - **Start an agent:** opens a tab named after the task, in its checkout, and tells a new agent to continue the task folder. Without steps, it first reads the issue in `Source:` and writes them. When the task's branch isn't checked out, it switches to it before the first edit, or creates it from the default branch. The message allows that one branch and no commits, and it asks first when uncommitted work is in the way or another worktree has the branch. The agent from the settings when installed, else Claude Code, else the installed agent you start most.
 - **Labels:** every start labels the new terminal, so the panels know what it works on: `task` (the full folder), `issue` (Linear's UUID) and `pull` (such as acme/shop#42), those that are known. The tab opens through `herdr-app do tab.new`, because `run("tab.new")` doesn't say which terminal it started. Without `herdr-app` in the `PATH`, the tab opens without labels.
 - **Open todo.md:** opens VS Code, else the default editor. Only for repos on this computer.
@@ -67,7 +67,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Agent settings:** the picked agent and the flags per agent count for every agent the panels start. Flags are split at spaces outside quotes, without a shell, and go before the message. A quote without a second one isn't saved, and the dialog says why.
 - **Show the message first:** every button that starts an agent opens the start dialog instead of the tab. An edit there counts once and isn't saved.
 - **Settings:** the person can change the instructions in the messages of **Start an agent**, **Fix CI**, **Address review** and **Resolve conflicts**, but not the opening, because the panels find the task in it. `{url}` becomes the address of the pull request. An empty field or the default text removes the change. **Save** closes the dialog once the file is written, and shows the error when that fails. A broken file is never overwritten, and the last good settings stay.
-- **Issue state:** `agent-tasks` puts the issue keys its tasks name in `shared("status.linear.want")`, and `status` reads them with the open issues. The key comes only from `Source:`. Without one, or with a key that Linear does not know, no state shows. An old key, from before the issue moved to another team, finds it too.
+- **Issue of a task:** `agent-tasks` puts the issue keys its tasks name in `shared("status.linear.want")`, and `status` reads them with the open issues. The key comes only from `Source:`. Without one, or with a key that Linear does not know, the task has no issue. An old key, from before the issue moved to another team, finds it too. The link needs its address, and an agent that starts on the task its `issue` label.
 - **Issue of a pull request:** the PRs panel puts the shown pull requests' addresses and the keys in their branches and titles in `shared("status.linear.want.pulls")`. The issue is the one that Linear's GitHub attachments link to the pull request, else the one whose key is in the branch, else in the title. With several links, the one in the branch wins, else the one in the title, else the first. The tooltip says how it was found, and a click opens it. An agent that starts on the pull request also gets its `issue` label.
 - **Refresh icon:** sets `shared("status.refresh")` to now, and `status` reads everything again. The time is of the last answer, so it stays when a read fails.
 - **Tasks, Linear and PRs buttons:** open their panel, or hide it when it already shows.
@@ -108,7 +108,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 - **New files in the diff:** add them with `--intent-to-add` to a copy of the index (`GIT_INDEX_FILE`), never to the repo's own.
 - **`gh` account:** mods don't run in a shell, so they miss a `GH_TOKEN` that direnv sets per folder. Run `gh` through `direnv exec .` when that works, else plain.
 - **Mergeable:** GitHub answers `UNKNOWN` while it works that out. Only `CONFLICTING` is a conflict.
-- **`status`:** a mod only runs in a layout that shows it. Without its block, no pull requests, Linear button or issue states show, and the PRs panel keeps loading.
+- **`status`:** a mod only runs in a layout that shows it. Without its block, no pull requests or Linear button show, and the PRs panel keeps loading.
 - **Linear key:** pass it to `curl` through stdin, because other users can see a program's arguments. Never put it in shared state, which Herdr saves to a file.
 - **Linear filters:** an issue filter with both keys and attachment addresses takes Linear more than 30 seconds. Read the attachments on their own.
 - **`agent-tabs`:** compare it with `sheet-tabs` after a Herdr update.

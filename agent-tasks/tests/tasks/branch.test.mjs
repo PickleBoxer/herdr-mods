@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, changesArgs, diffTab, parseChanges, prAlert, pullTask, wantsPr } from "../../mods/agent-tasks/tasks/branch.js";
+import { CHANGES, changesArgs, changesText, diffTab, parseChanges, prAlert, pullTask, wantsPr } from "../../mods/agent-tasks/tasks/branch.js";
 
 test("what a branch changed since its base", (t) => {
   const base = mkdtempSync(join(tmpdir(), "changes-"));
@@ -79,6 +79,12 @@ test("the changes of a branch that isn't checked out in the task's folder", (t) 
   git("", "worktree", "add", "-qb", "own", "trees/own");
   commit("trees/own", "d.txt");
   assert.deepEqual(read("own"), { commits: 1, files: 1, add: 1, del: 0 });
+});
+
+test("the changes in words", () => {
+  assert.equal(changesText({ commits: 2, files: 4, add: 106, del: 1 }), "2 commits · 4 files · +106 −1");
+  assert.equal(changesText({ commits: 0, files: 1, add: 3, del: 0 }), "1 file · +3");
+  assert.equal(changesText({ commits: 1, files: 1, add: 0, del: 0 }), "1 commit · 1 file", "such as a renamed file");
 });
 
 test("pull requests are read for every branch but the main one", () => {

@@ -35,7 +35,7 @@ Copy `mods/agent-tasks`, then open the panel in one of these ways:
 - **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
 - **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
 
-Pull requests, **Fix CI**, Linear states and the PRs panel also need the `status` view. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "agent-tasks", "props": { "panel": "status" } } }`. The Linear and PRs panels are blocks with `linear` and `pulls` as the `panel`.
+Pull requests, **Fix CI** and the Linear and PRs panels also need the `status` view. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "agent-tasks", "props": { "panel": "status" } } }`. The Linear and PRs panels are blocks with `linear` and `pulls` as the `panel`.
 
 ## Set up Linear
 
@@ -52,7 +52,7 @@ Don't commit the key: keep the file with it out of git.
 
 The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Create task** makes a [task folder](#set-up-your-agents) for it with its title, key, address and branch name, in the focused pane's repo, so focus the right one first. When the issue has a task, the button becomes **Start agent**, which starts an agent on that task in a new tab. The agent first reads the issue and writes the steps, and switches to the task's branch or creates it before it changes code. When an agent already works on the issue, **Go to agent** takes you there. The `status` view reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
 
-An unfolded task also shows the state of its issue, such as **In Review**. The issue comes from `Source:`. A key from before the issue moved to another team also works.
+A click on the issue key of an unfolded task in the Tasks panel shows that issue here. The key comes from `Source:`. One from before the issue moved to another team also works.
 
 ## See your pull requests
 
@@ -152,14 +152,14 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 
 | Click | What happens |
 |---|---|
-| A task | Shows its goal, steps, notes and branch |
+| A task | Shows its goal, steps and notes. The tooltip is its branch |
 | The play icon | Starts an agent on the task in a new tab |
 | **Needs you**, **Finished**, the spinner or an agent's question | Goes to the agent |
-| The issue key | Opens the issue, when `Source:` has a web address |
-| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work. When the branch isn't checked out, only its commits |
+| The issue key | Shows the issue in the [Linear panel](#set-up-linear), or opens it in the browser when that panel doesn't list it, such as a closed one or someone else's. Without a Linear key, it needs a web address in `Source:` |
+| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work. When the branch isn't checked out, only its commits. The tooltip has the number of commits, files and lines |
 | `#42` | Shows the task's pull request in the PRs panel, or opens it in the browser when that panel doesn't list it, such as a merged one. It is the one of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch. It is red when checks failed or it has conflicts. The buttons for that are in the [PRs panel](#see-your-pull-requests) |
 | The pencil icon | Opens `todo.md` |
-| The refresh icon at the top | Reads pull requests and Linear states again now. The time beside it is when GitHub last answered |
+| The refresh icon at the top | Reads the pull requests again now. The time beside it is when GitHub last answered |
 | The trash icon | Moves a done task's folder to the Trash |
 
 The panel starts Claude Code, or the installed agent you start most, unless you [pick another one](#change-the-agent-and-prompts).

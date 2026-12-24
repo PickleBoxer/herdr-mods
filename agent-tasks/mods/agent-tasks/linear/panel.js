@@ -4,7 +4,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
-import { openUrl, startAgent } from "../shared/herdr.js";
+import { openUrl, startAgent, takePick } from "../shared/herdr.js";
 import { startTab } from "../tasks/agents.js";
 import { FolderTasks } from "../tasks/folder.js";
 import { CREATE, issueTask, newTask } from "../tasks/tasks.js";
@@ -131,6 +131,7 @@ export default class Linear {
 
   render(cx) {
     this.tasks.follow(cx);
+    takePick(cx, "linear", (uuid) => { this.tab = "all"; this.input.set_value(""); this.picked = uuid; });
     const t = theme(), data = this.data(), issues = data?.issues ?? [];
     const list = filtered(issues, this.tab, this.input.value()), shown = shownIssue(list, this.picked);
     const message = !data ? "Loading issues…" : !data.key ? "No LINEAR_API_KEY in this folder"

@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/shared/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isIssue, keysIn, pullIssue } from "../../mods/agent-tasks/shared/issues.js";
+import { isIssue, keysIn, listedIssue, pullIssue } from "../../mods/agent-tasks/shared/issues.js";
 
 const issue = (id, uuid, previous = []) => ({ id, uuid, previous });
 const moved = issue("OPS-7", "u-moved", ["ENG-1"]), other = issue("ENG-2", "u-other"), third = issue("ENG-3", "u-third");
@@ -15,6 +15,15 @@ test("a name of an issue: its UUID, its key or an old key", () => {
 test("an issue that was saved before issues had a UUID", () => {
   assert.equal(isIssue({ id: "ENG-1" }, "ENG-1"), true);
   assert.equal(isIssue({ id: "ENG-1" }, undefined), false, "an agent without a label");
+});
+
+test("only an open issue of yours is in the Linear panel, also by an old key", () => {
+  const data = { issues: [moved], named: [moved, other] };
+  assert.equal(listedIssue(data, "OPS-7"), moved);
+  assert.equal(listedIssue(data, "ENG-1"), moved);
+  assert.equal(listedIssue(data, "ENG-2"), null, "only asked for by key, such as a closed one");
+  assert.equal(listedIssue(data, null), null);
+  assert.equal(listedIssue(null, "OPS-7"), null, "not read yet");
 });
 
 test("the keys in a branch or a title", () => {

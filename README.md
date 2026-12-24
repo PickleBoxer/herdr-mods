@@ -42,6 +42,7 @@ Your agents write their plan to `.agents/tasks/` in the repo. The panel reads th
 - Read the question of a waiting agent, then click it to go to that agent.
 - Start an agent on a task in a new tab.
 - Review the diff of the branch.
+- Go to the issue in the Linear panel.
 - Go to the pull request in the PRs panel, where you can start an agent on its failed checks.
 
 <br clear="all">
