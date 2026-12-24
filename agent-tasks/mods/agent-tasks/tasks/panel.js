@@ -6,8 +6,9 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { location, openUrl, startAgent } from "../shared/herdr.js";
+import { location, openUrl, showPanel, startAgent } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
+import { listed } from "../pulls/pulls.js";
 import { agentsOn, fixesPull, namedTask, question, startTab, taskJobs } from "./agents.js";
 import { changesArgs, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
@@ -207,6 +208,11 @@ export default class Tasks {
     startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, pr, settings, this.issueOf(task), job));
   }
 
+  // In the PRs panel when that lists it: it has only open ones, and none of others that don't request the person's review.
+  openPull({ url }) {
+    if (!listed(shared("status.pulls")).some((x) => x.url === url) || !showPanel("pulls", url)) openUrl(url);
+  }
+
   rowButton(t, id, label, glyph, click) {
     return div().id(id).p(2).flex_none().rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(label)
       .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(glyph);
@@ -284,8 +290,8 @@ export default class Tasks {
       .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
       .when(add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${add}`)))
       .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
-      .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Open the pull request")
-        .on_click(() => openUrl(pr.url))
+      .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Show the pull request")
+        .on_click(() => this.openPull(pr))
         .child(div().text_color(t.accent).child(`#${pr.number}`))
         .when(Boolean(pr.state) && !fixes("fixCi"), (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))
         .when(Boolean(pr.conflicts) && !fixes("resolveConflicts"), (el) => el.child(div().text_color(t.ansi1).child("conflicts")))))

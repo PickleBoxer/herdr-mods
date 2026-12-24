@@ -6,7 +6,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
-import { openUrl, startAgent } from "../shared/herdr.js";
+import { openUrl, startAgent, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { checkoutOf } from "../shared/pulls.js";
 import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf, workplaceOf } from "./checkouts.js";
@@ -167,6 +167,7 @@ export default class Pulls {
 
   render(cx) {
     if (this.wanted() !== this.read) this.readCheckouts(cx);
+    takePick(cx, "pulls", (url) => { this.tab = "all"; this.input.set_value(""); this.picked = url; });
     const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), pulls = inRepos(listed(data), repos);
     this.wantIssues(cx, pulls, data);
     const list = filtered(pulls, this.tab, this.input.value()), shown = shownPull(list, this.picked);

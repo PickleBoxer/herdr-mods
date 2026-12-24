@@ -1,6 +1,7 @@
 // What several views do through Herdr.
 
-import { appHome, exec, focused, hc, knownAgents, notify, openOverlay, panes, run, shared, spaces } from "herdr";
+import { appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, run, setShared, shared, spaces } from "herdr";
+import { stepsTo } from "./show.js";
 
 // The focused pane's folder and machine, as in the changes mod.
 export function location() {
@@ -11,6 +12,30 @@ export function location() {
 }
 
 export const openUrl = (url) => exec("sh", ["-c", 'open "$1" || xdg-open "$1"', "sh", url]);
+
+// What a link asks another panel to pick, as { panel, pick }. That panel clears it.
+const SHOW = "agent-tasks.show";
+
+// Shows a panel with something picked, or returns false when the layout doesn't have that panel.
+export function showPanel(panel, pick) {
+  const steps = stepsTo(layout(), panel);
+  if (!steps) return false;
+  setShared(SHOW, { panel, pick });
+  for (const [name, args] of steps) run(name, args);
+  return true;
+}
+
+// For a panel's render: calls picked with what a link asked it to pick.
+export function takePick(cx, panel, picked) {
+  if (checking() || shared(SHOW)?.panel !== panel) return;
+  cx.spawn(async (cx) => {
+    const asked = shared(SHOW);
+    if (asked?.panel !== panel) return;
+    setShared(SHOW, null);
+    picked(asked.pick);
+    cx.notify();
+  });
+}
 
 // Through herdr-app, because run() in a mod doesn't say which terminal the new tab has.
 const OPEN_TAB = 'command -v herdr-app >/dev/null || exit 127; HERDR_APP_HOME="$1" exec herdr-app do tab.new "$2"';

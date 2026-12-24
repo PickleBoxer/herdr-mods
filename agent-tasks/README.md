@@ -155,7 +155,7 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 | **Needs you**, **Finished**, the spinner or an agent's question | Goes to the agent |
 | The issue key | Opens the issue, when `Source:` has a web address |
 | **Review diff** | Opens the branch's diff in a new tab, with uncommitted work. When the branch isn't checked out, only its commits |
-| `#42` | Opens the pull request of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch |
+| `#42` | Shows the task's pull request in the PRs panel, or opens it in the browser when that panel doesn't list it, such as a merged one. It is the one of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch |
 | **Fix CI**, **Resolve conflicts** | Starts an agent on the pull request's failed checks, or on its conflicts. When its branch isn't checked out, the agent switches to it first |
 | The pencil icon | Opens `todo.md` |
 | The refresh icon at the top | Reads pull requests and Linear states again now. The time beside it is when GitHub last answered |
