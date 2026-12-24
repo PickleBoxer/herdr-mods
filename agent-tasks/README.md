@@ -69,14 +69,16 @@ A pull request without checks is never in **Ready**.
 
 When the branch is checked out on this machine, the details also show its folder. These buttons show when the panel finds the repo here:
 
-- **Go to agent:** when an agent was started on this pull request, or runs in that checkout.
+- **Go to agent:** when an agent was started on this pull request, is on its task, or runs in that checkout.
 - **Fix CI:** starts an agent on the failed checks of your own pull request, in a new tab.
 - **Address review:** the same, for requested changes. The agent checks each comment and tells you which ones it left out.
 - **Resolve conflicts:** the same, for conflicts. The agent first asks you whether to merge the base branch or rebase, with a recommendation.
 
 When the branch isn't checked out, the agent starts in the repo's main checkout. It is told to switch to the branch first, and to ask you if uncommitted work or another agent is in the way.
 
-The last three hide while an agent works or waits on the pull request or in the checkout where the new one would start, and during a rebase there. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
+When the focused pane's repo has a task for the branch, the agent is told to read its `todo.md` first, and the Tasks panel shows the agent on that task.
+
+The last three hide while an agent works or waits on the pull request, on its task or in the checkout where the new one would start, and during a rebase there. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
 
 The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder. During a rebase, a checkout still counts for the branch you rebase.
 
@@ -101,8 +103,8 @@ Each tab is what the panels tell an agent they start:
 | Tab | Used by |
 |---|---|
 | **Continue task** | The play icon in the Tasks panel, and **Start agent** in the Linear panel |
-| **Fix CI** | **Fix CI** in the Tasks and PRs panels |
-| **Resolve conflicts** | **Resolve conflicts** in the Tasks and PRs panels |
+| **Fix CI** | The same button in the PRs panel |
+| **Resolve conflicts** | The same button in the PRs panel |
 | **Address review** | The same button in the PRs panel |
 
 The opening, with the task or pull request and the task's branch, always stays. `{url}` becomes the address of the pull request. The defaults for reviews and conflicts also tell the agent not to push, so keep that in your text if you want it. **Reset to default** brings back the original text after you save.
@@ -155,12 +157,11 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 | **Needs you**, **Finished**, the spinner or an agent's question | Goes to the agent |
 | The issue key | Opens the issue, when `Source:` has a web address |
 | **Review diff** | Opens the branch's diff in a new tab, with uncommitted work. When the branch isn't checked out, only its commits |
-| `#42` | Shows the task's pull request in the PRs panel, or opens it in the browser when that panel doesn't list it, such as a merged one. It is the one of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch |
-| **Fix CI**, **Resolve conflicts** | Starts an agent on the pull request's failed checks, or on its conflicts. When its branch isn't checked out, the agent switches to it first |
+| `#42` | Shows the task's pull request in the PRs panel, or opens it in the browser when that panel doesn't list it, such as a merged one. It is the one of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch. It is red when checks failed or it has conflicts. The buttons for that are in the [PRs panel](#see-your-pull-requests) |
 | The pencil icon | Opens `todo.md` |
 | The refresh icon at the top | Reads pull requests and Linear states again now. The time beside it is when GitHub last answered |
 | The trash icon | Moves a done task's folder to the Trash |
 
 The panel starts Claude Code, or the installed agent you start most, unless you [pick another one](#change-the-agent-and-prompts).
 
-Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` view asks GitHub every 3 minutes while the window shows, for the branches of the tasks last shown. A folded task shows **CI failed** when checks failed, else **Conflicts** when its pull request has them. The only change it makes to your files is moving a task to the Trash.
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` view asks GitHub every 3 minutes while the window shows, for the branches of the tasks last shown. The only change it makes to your files is moving a task to the Trash.

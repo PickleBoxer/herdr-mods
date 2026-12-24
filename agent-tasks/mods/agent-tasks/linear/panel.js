@@ -2,11 +2,12 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
+import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
 import { startTab } from "../tasks/agents.js";
-import { CREATE, SCRIPT, byStatus, issueTask, newTask, parseOutput } from "../tasks/tasks.js";
+import { FolderTasks } from "../tasks/folder.js";
+import { CREATE, issueTask, newTask } from "../tasks/tasks.js";
 import { TABS, filtered, inTab, issueAgent, shownIssue } from "./issues.js";
 
 const POLL = 10_000;
@@ -24,38 +25,18 @@ export default class Linear {
     this.picked = undefined; // An issue's UUID. Undefined shows the first issue's details, null none.
     this.starting = false;
     this.creating = false;
-    this.tasks = null; // Of the focused folder's repo. Null until they are read, and outside a git repo.
+    this.tasks = new FolderTasks(() => this.data()); // In the focused folder, which the issues' key belongs to too.
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
     if (checking()) return;
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
-    cx.timer.every(POLL, (cx) => this.readTasks(cx));
+    cx.timer.every(POLL, (cx) => this.tasks.read(cx));
   }
 
   data() { return shared("status.linear"); }
 
   // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
   canStart() { return spaces().some((s) => s.active && s.machine === this.data()?.on); }
-
-  // The focused folder, which the issues' key and the tasks belong to.
-  folder() { const { cwd, on } = this.data() ?? {}; return cwd ? JSON.stringify([on, cwd]) : null; }
-
-  readTasks(cx) {
-    const at = this.folder();
-    if (checking() || window()?.visible === false || !at || this.reading === at) return;
-    if (at !== this.shown) { this.shown = at; this.tasks = null; }
-    this.reading = at;
-    const [on, cwd] = JSON.parse(at);
-    cx.spawn(async (cx) => {
-      const r = await exec("sh", ["-c", SCRIPT], { cwd, on }).catch(() => null);
-      if (this.reading === at) this.reading = null;
-      if (this.shown !== at) return;
-      const tasks = r?.code === 0 ? byStatus(parseOutput(r.stdout)) : null;
-      if (JSON.stringify(tasks) === JSON.stringify(this.tasks)) return;
-      this.tasks = tasks;
-      cx.notify();
-    });
-  }
 
   // In the focused folder's repo: Linear doesn't know which one an issue is about.
   create(issue, cx) {
@@ -67,13 +48,13 @@ export default class Linear {
       this.creating = false;
       if (r.code !== 0) notify({ title: "Cannot create the task", level: "error",
         body: r.code === 4 ? `.agents/tasks/${slug} exists, but doesn't name ${issue.id}` : r.stderr.trim() || `exit code ${r.code}` });
-      this.readTasks(cx);
+      this.tasks.read(cx);
     });
   }
 
   // In a new tab, in the task's checkout.
   start(issue, task, cx) {
-    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: this.data().on }, (known, settings) => startTab(task, known, null, settings, issue));
+    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: this.data().on }, (known, settings) => startTab(task, known, settings, issue));
   }
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
@@ -121,7 +102,7 @@ export default class Linear {
   }
 
   details(t, issue) {
-    const agent = issueAgent(issue, labelledAgents()), tasks = this.shown === this.folder() ? this.tasks : null, task = issueTask(issue, tasks ?? []);
+    const agent = issueAgent(issue, labelledAgents()), tasks = this.tasks.list(), task = issueTask(issue, tasks ?? []);
     const can = task ? this.canStart() : Boolean(tasks);
     const tip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
       : can ? "In .agents/tasks/ of the focused folder's repo" : "Focus a folder in a git repo first";
@@ -149,7 +130,7 @@ export default class Linear {
   }
 
   render(cx) {
-    if (this.folder() !== this.shown) this.readTasks(cx); // The focus moved.
+    this.tasks.follow(cx);
     const t = theme(), data = this.data(), issues = data?.issues ?? [];
     const list = filtered(issues, this.tab, this.input.value()), shown = shownIssue(list, this.picked);
     const message = !data ? "Loading issues…" : !data.key ? "No LINEAR_API_KEY in this folder"

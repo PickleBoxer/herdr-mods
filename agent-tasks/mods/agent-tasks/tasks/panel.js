@@ -9,8 +9,8 @@ import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openUrl, showPanel, startAgent } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { listed } from "../pulls/pulls.js";
-import { agentsOn, fixesPull, namedTask, question, startTab, taskJobs } from "./agents.js";
-import { changesArgs, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "./branch.js";
+import { agentsOn, fixesPull, namedTask, question, startTab } from "./agents.js";
+import { changesArgs, diffTab, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
@@ -204,8 +204,8 @@ export default class Tasks {
   }
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
-  start(task, cx, pr = null, job = undefined) {
-    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, pr, settings, this.issueOf(task), job));
+  start(task, cx) {
+    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, settings, this.issueOf(task)));
   }
 
   // In the PRs panel when that lists it: it has only open ones, and none of others that don't request the person's review.
@@ -228,16 +228,7 @@ export default class Tasks {
       .child(agent.status === "blocked" ? "Needs you" : "Finished");
   }
 
-  // Failed checks or conflicts on a folded row. A click unfolds the task, which has the buttons for them.
-  prMark(t, task) {
-    const alert = prAlert(shared("status.github")?.[prKey(task)]);
-    if (!alert || !leadsBranch(this.tasks, task)) return null;
-    return h_flex().id(`pr-mark-${task.dir}`).h(18).px(6).flex_none().items_center().rounded(5).bg(t.ansi1 + "26").text_color(t.ansi1)
-      .text_size(10.5).font_semibold().tooltip(alert.tip).child(alert.text);
-  }
-
   taskRow(t, task, key, open, agent) {
-    const mark = open ? null : this.prMark(t, task);
     const hovered = this.hovered === task.dir, done = task.status === "done";
     const total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
@@ -248,7 +239,6 @@ export default class Tasks {
       })
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
-      .when(Boolean(mark), (el) => el.child(mark))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
       .when(hovered && !done && this.canStart(agent), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
@@ -278,26 +268,20 @@ export default class Tasks {
       .child(div().flex_1().min_w(0).text_color(t.muted).child(text));
   }
 
-  // What the branch changed since its base, and its pull request. The numbers are the branch's, so tasks in one checkout show the same.
-  branchLine(t, task, changes, pr, agent) {
+  // What the branch changed since its base, and the number of its pull request, red when that needs work. The numbers are
+  // the branch's, so tasks in one checkout show the same.
+  branchLine(t, task, changes, pr) {
     const { commits, files, add, del } = changes ?? { commits: 0, files: 0, add: 0, del: 0 };
     const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
     const counts = [commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ");
-    const colors = { passed: t.ansi2, failed: t.ansi1, running: t.working };
-    const jobs = this.canStart(agent) ? taskJobs(task, pr) : [], fixes = (id) => jobs.some((x) => x.id === id);
+    const alert = prAlert(pr);
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .child(icon("git-compare", 11))
       .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
       .when(add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${add}`)))
       .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
-      .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Show the pull request")
-        .on_click(() => this.openPull(pr))
-        .child(div().text_color(t.accent).child(`#${pr.number}`))
-        .when(Boolean(pr.state) && !fixes("fixCi"), (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))
-        .when(Boolean(pr.conflicts) && !fixes("resolveConflicts"), (el) => el.child(div().text_color(t.ansi1).child("conflicts")))))
-      .children(jobs.map((job) => div().id(`${job.id}-${task.dir}`).px(5).py(1).flex_none().rounded(5).cursor_pointer()
-        .bg(t.ansi1 + "26").text_color(t.ansi1).hover((s) => s.bg(t.ansi1 + "38")).tooltip(job.id === "fixCi" ? "Checks failed. Start an agent to fix them" : "Start an agent on the conflicts with the base branch")
-        .on_click((_e, cx) => this.start(task, cx, pr, job)).child(job.name)))
+      .when(Boolean(pr), (el) => el.child(div().id(`pr-${task.dir}`).ml(4).flex_none().cursor_pointer().text_color(alert ? t.ansi1 : t.accent)
+        .tooltip(alert ?? "Show the pull request").on_click(() => this.openPull(pr)).child(`#${pr.number}`)))
       .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
@@ -325,7 +309,7 @@ export default class Tasks {
       .when(Boolean(asks), (el) => el.child(div().id(`asks-${task.dir}`).mx(8).my(4).px(8).py(5).flex_none().rounded(6).cursor_pointer()
         .bg(t.blocked + "1a").text_size(12.5).line_height("18px").hover((s) => s.bg(t.blocked + "2b")).tooltip("Go to the agent")
         .on_click(() => run("agent.focus", { terminal: agent.address })).child(asks)))
-      .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr, agent)))
+      .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr)))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
       .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))

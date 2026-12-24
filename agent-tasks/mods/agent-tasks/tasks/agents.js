@@ -1,7 +1,7 @@
 // Which agent the Tasks panel shows on each task, what it asks, and how the panel starts one.
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/agents.test.mjs` can run it.
 
-import { FIX_CI, RESOLVE_CONFLICTS, agentArgv, pullId } from "../shared/agent.js";
+import { agentArgv } from "../shared/agent.js";
 import { checkoutAt } from "../shared/checkouts.js";
 
 const URGENCY = ["blocked", "done", "working"];
@@ -9,21 +9,22 @@ const LAST_TURN = 30 * 60_000;
 
 // The task an agent's terminal names, as { slug, checkout, by }, or null. By is how: "label" for its "task" label, the
 // task's full folder, set by the Claude Code hook (hooks/herdr-task.sh) or by the agent, else "message" for the one
-// startTab started it with. Checkout is null for a message, and for a label with only the folder's name.
+// startTab or the PRs panel started it with. Checkout is null when that has only the folder's name.
 export function namedTask(terminal) {
   const label = terminal?.labels?.task;
   if (label) {
     const [, checkout = null, slug = label] = label.match(/^(.*)\/\.agents\/tasks\/([^/]+)\/?$/) ?? [];
     return { slug, checkout, by: "label" };
   }
-  const slug = started(terminal)?.[2];
-  return slug ? { slug, checkout: null, by: "message" } : null;
+  const [, , checkout, slug] = started(terminal) ?? [];
+  return slug ? { slug, checkout: checkout ?? null, by: "message" } : null;
 }
-const started = (terminal) => terminal?.argv?.join(" ").match(/(Continue|Fix CI for|Resolve conflicts for) the task in \.agents\/tasks\/([^/\s]+)\//);
+const started = (terminal) => terminal?.argv?.join(" ")
+  .match(/(Continue|Fix CI for|Address review for|Resolve conflicts for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
 
-// Whether startTab started the agent on the task's pull request, for one of taskJobs, and it is still on that task.
+// Whether the PRs panel started the agent on the task's pull request, and it is still on that task.
 export function fixesPull(terminal) {
-  const [, kind, slug] = started(terminal) ?? [];
+  const [, kind, , slug] = started(terminal) ?? [];
   return Boolean(kind) && kind !== "Continue" && slug === namedTask(terminal).slug;
 }
 
@@ -52,15 +53,11 @@ export function agentsOn(tasks, checkouts, agents) {
   return found;
 }
 
-// The messages the settings dialog can change, by id. The opening line stays, because namedTask and fixesPull find the
-// task in it. {url} in the texts for a pull request becomes the pull request's address.
+// The messages the settings dialog can change, by id. The opening line stays, because namedTask finds the task in it.
 export const PROMPTS = [
   { id: "continueTask", name: "Continue task", opening: "Continue the task in .agents/tasks/, with its folder",
     text: "Read its todo.md first, and plan.md if there is one." },
-  FIX_CI,
-  RESOLVE_CONFLICTS,
 ];
-const textOf = (id, changed) => changed[id] ?? PROMPTS.find((x) => x.id === id).text;
 
 // What a new agent must know of a task's state: that it has no steps yet, and that its branch isn't checked out. Not a
 // part of the text that the person can change, because the task needs it.
@@ -71,29 +68,17 @@ function setup({ steps, source, branch, onBranch }) {
   return (steps?.length === 0 ? plan : "") + (branch && !onBranch ? change : "");
 }
 
-// What an agent can do for a task's pull request, { url, state, conflicts, folder } as the status mod shares it: shared
-// jobs. None during a rebase, because a new agent would land in the middle of it.
-export const taskJobs = (task, pr) => !pr || task.rebasing ? [] : [pr.state === "failed" && FIX_CI, pr.conflicts && RESOLVE_CONFLICTS].filter(Boolean);
-
-// Where the pull request's branch is, when it isn't the one in the task's checkout. Folder is relative to that one.
-const elsewhere = ({ url, folder = "." }) => `Its branch is in the repo in ${folder === "." ? "this folder" : `"${folder}"`}. `
-  + `If it isn't checked out there, switch to it with "gh pr checkout ${url}" before your first edit. `
-  + "If uncommitted work is in the way, another agent may be working there or another worktree has the branch, ask me first. ";
-
-// The tab.new arguments that start an agent on a task, or on one of taskJobs for its pull request. Null without an
-// agent. `known` is Herdr's knownAgents(), `settings` what the status mod shares: { prompts, agent, args }, and issue
-// the task's one in Linear, if known. Text, the end of task that the person can edit first, and labels, the terminal's
-// labels, are not arguments.
-export function startTab(task, known, pr = null, settings = {}, issue = null, job = FIX_CI) {
-  const argv = agentArgv(known, settings), changed = settings.prompts ?? {};
+// The tab.new arguments that start an agent on a task. Null without an agent. `known` is Herdr's knownAgents(), `settings`
+// what the status mod shares: { prompts, agent, args }, and issue the task's one in Linear, if known. Text, the end of
+// task that the person can edit first, and labels, the terminal's labels, are not arguments.
+export function startTab(task, known, settings = {}, issue = null) {
+  const argv = agentArgv(known, settings);
   if (!argv) return null;
-  const text = pr ? textOf(job.id, changed).replaceAll("{url}", () => pr.url) : textOf("continueTask", changed);
-  const folder = `the task in .agents/tasks/${task.slug}/.`;
+  const text = settings.prompts?.continueTask ?? PROMPTS[0].text;
   return {
-    name: pr ? `${job.name}: ${task.title}` : task.title, folder: task.checkout, argv, text,
-    labels: { task: task.dir, ...(issue && { issue: issue.uuid }), ...(pr && { pull: pullId(pr.url) }) },
-    task: pr ? `${job.name} for ${folder} Read its todo.md first, and plan.md if there is one. ${job.start(pr.url)} ${task.branch && !task.onBranch ? elsewhere(pr) : ""}${text}`
-      : `Continue ${folder} ${setup(task)}${text}`,
+    name: task.title, folder: task.checkout, argv, text,
+    labels: { task: task.dir, ...(issue && { issue: issue.uuid }) },
+    task: `Continue the task in .agents/tasks/${task.slug}/. ${setup(task)}${text}`,
   };
 }
 

@@ -81,17 +81,14 @@ export function wantsPr({ branch }) {
   return Boolean(branch) && !["main", "master"].includes(branch);
 }
 
-// What a folded task says when its pull request (as the status mod shares it) needs work, as { text, tip }, or null.
-// There is room for one, and failed checks come first.
+// Why a task's pull request (as the status mod shares it) needs work, or null.
 export function prAlert(pr) {
-  if (pr?.state === "failed") return { text: "CI failed", tip: `Checks failed on #${pr.number}${pr.conflicts ? ", and it has conflicts with its base branch" : ""}` };
-  return pr?.conflicts ? { text: "Conflicts", tip: `#${pr.number} has conflicts with its base branch` } : null;
+  if (pr?.state === "failed") return `Checks failed on #${pr.number}${pr.conflicts ? ", and it has conflicts with its base branch" : ""}`;
+  return pr?.conflicts ? `#${pr.number} has conflicts with its base branch` : null;
 }
 
-// Whether a task stands for its branch: the first unfinished one there, else the done one that changed last. Tasks
-// in one checkout share a pull request, so only this one shows its failed checks and conflicts while folded.
-export function leadsBranch(tasks, task) {
-  const same = tasks.filter((x) => x.checkout === task.checkout && x.branch === task.branch);
-  const lead = same.find((x) => x.status !== "done") ?? same.toSorted((a, b) => (b.updated ?? 0) - (a.updated ?? 0))[0];
-  return lead === task;
+// A pull request's task, or null: the first unfinished one on its branch, else the done one that changed last.
+export function pullTask({ branch }, tasks) {
+  const same = (tasks ?? []).filter((x) => wantsPr(x) && x.branch === branch);
+  return same.find((x) => x.status !== "done") ?? same.toSorted((a, b) => (b.updated ?? 0) - (a.updated ?? 0))[0] ?? null;
 }

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, changesArgs, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "../../mods/agent-tasks/tasks/branch.js";
+import { CHANGES, changesArgs, diffTab, parseChanges, prAlert, pullTask, wantsPr } from "../../mods/agent-tasks/tasks/branch.js";
 
 test("what a branch changed since its base", (t) => {
   const base = mkdtempSync(join(tmpdir(), "changes-"));
@@ -87,19 +87,23 @@ test("pull requests are read for every branch but the main one", () => {
   assert.equal(wantsPr({ branch: null }), false);
 });
 
-test("what a folded task says about its pull request", () => {
+test("why a pull request needs work", () => {
   const alert = (state, conflicts) => prAlert({ number: 42, state, conflicts });
-  assert.deepEqual(alert("failed", false), { text: "CI failed", tip: "Checks failed on #42" });
-  assert.deepEqual(alert("passed", true), { text: "Conflicts", tip: "#42 has conflicts with its base branch" });
-  assert.deepEqual(alert("failed", true), { text: "CI failed", tip: "Checks failed on #42, and it has conflicts with its base branch" });
+  assert.equal(alert("failed", false), "Checks failed on #42");
+  assert.equal(alert("passed", true), "#42 has conflicts with its base branch");
+  assert.equal(alert("failed", true), "Checks failed on #42, and it has conflicts with its base branch");
   assert.equal(alert("passed", false), null);
   assert.equal(prAlert(null), null);
 });
 
-test("one task stands for its branch: the first unfinished one, else the done one that changed last", () => {
-  const task = (checkout, status, updated) => ({ checkout, branch: `feat${checkout}`, status, updated });
-  const first = task("/a", "in-progress", 1), second = task("/a", "open", 2), finished = task("/a", "done", 3);
-  const old = task("/b", "done", 1), latest = task("/b", "done", 2);
-  const tasks = [first, second, finished, old, latest];
-  assert.deepEqual(tasks.filter((x) => leadsBranch(tasks, x)), [first, latest]);
+test("a pull request's task: the first unfinished one on its branch, else the done one that changed last", () => {
+  const task = (branch, status, updated) => ({ branch, status, updated });
+  const finished = task("feat", "done", 3), first = task("feat", "in-progress", 1), second = task("feat", "open", 2);
+  const old = task("fix", "done", 1), latest = task("fix", "done", 2), main = task("main", "open", 1);
+  const tasks = [finished, first, second, old, latest, main], on = (branch) => pullTask({ branch }, tasks);
+  assert.equal(on("feat"), first);
+  assert.equal(on("fix"), latest);
+  assert.equal(on("other"), null);
+  assert.equal(on("main"), null, "a fork's main is not this one");
+  assert.equal(pullTask({ branch: "feat" }, null), null);
 });

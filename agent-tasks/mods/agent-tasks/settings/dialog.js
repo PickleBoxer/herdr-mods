@@ -12,7 +12,7 @@ import { changes, flagChanges } from "./prompts.js";
 import { StartMessage } from "./start.js";
 
 // Two panels have Fix CI, so each id once.
-const PROMPTS = [...new Map([...TASKS, ...PULLS].map((x) => [x.id, x])).values()];
+const PROMPTS = [...TASKS, ...PULLS];
 
 export default class AgentSettings {
   init(cx) {

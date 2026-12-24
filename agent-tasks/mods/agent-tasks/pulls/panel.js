@@ -9,6 +9,9 @@ import { ago } from "../shared/ago.js";
 import { openUrl, startAgent, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { checkoutOf } from "../shared/pulls.js";
+import { agentsOn, fixesPull, namedTask } from "../tasks/agents.js";
+import { pullTask } from "../tasks/branch.js";
+import { FolderTasks } from "../tasks/folder.js";
 import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf, workplaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
@@ -26,7 +29,9 @@ function agentsHere() {
   const { folders } = here(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().flatMap((a) => {
     const cwd = folders.find((f) => f.pane === a.pane)?.cwd;
-    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd, pull: terms.get(a.address)?.labels?.pull ?? null }] : [];
+    const terminal = terms.get(a.address);
+    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd, pull: terminal?.labels?.pull ?? null,
+      ...namedTask(terminal), fixing: fixesPull(terminal) }] : [];
   });
 }
 
@@ -38,11 +43,12 @@ export default class Pulls {
     this.input.on("change", (_e, cx) => cx.notify());
     this.checkouts = []; // Of the repos with an open pane, on the shown space's machine.
     this.repos = {}; // The repos of each folder's remotes, from parseRepos. Null when they can't be read.
+    this.tasks = new FolderTasks(() => shared("status.pulls"));
     this.starting = false;
     if (checking()) return;
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
     // Polled: a checkout can switch branches at any time.
-    cx.timer.every(POLL, (cx) => this.readCheckouts(cx));
+    cx.timer.every(POLL, (cx) => { this.readCheckouts(cx); this.tasks.read(cx); });
   }
 
   // What the last read was for: another machine or folder needs a new one.
@@ -88,9 +94,9 @@ export default class Pulls {
   }
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
-  start(job, x, checkout, cx) {
+  start(job, x, checkout, task, cx) {
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
-    startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings, pullIssue(x, shared("status.linear"))?.issue));
+    startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings, pullIssue(x, shared("status.linear"))?.issue, task));
   }
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
@@ -136,8 +142,10 @@ export default class Pulls {
   }
 
   details(t, x) {
-    const linked = pullIssue(x, shared("status.linear")), checkout = checkoutOf(x, this.checkouts), all = agentsHere(), agent = agentOn(x, checkout, this.checkouts, all);
-    const place = workplaceOf(x, this.checkouts), jobs = place ? jobsFor(x, [agent, agentIn(place, this.checkouts, all)], place) : [];
+    const linked = pullIssue(x, shared("status.linear")), checkout = checkoutOf(x, this.checkouts), all = agentsHere();
+    const tasks = this.tasks.list() ?? [], task = pullTask(x, tasks), onTask = task && agentsOn(tasks, this.tasks.checkouts, all).get(task.dir);
+    const agent = agentOn(x, checkout, this.checkouts, all, onTask);
+    const place = workplaceOf(x, this.checkouts), jobs = place ? jobsFor(x, [agent, onTask, agentIn(place, this.checkouts, all)], place) : [];
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
@@ -159,14 +167,15 @@ export default class Pulls {
         .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
-        .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${agent.by === "label" ? "on this pull request" : "in this checkout"}: ${agent.status}`,
+        .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}`,
           () => run("agent.focus", { terminal: agent.address })))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
-          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, place, cx), true))))));
+          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, place, task, cx), true))))));
   }
 
   render(cx) {
     if (this.wanted() !== this.read) this.readCheckouts(cx);
+    this.tasks.follow(cx);
     takePick(cx, "pulls", (url) => { this.tab = "all"; this.input.set_value(""); this.picked = url; });
     const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), pulls = inRepos(listed(data), repos);
     this.wantIssues(cx, pulls, data);
