@@ -10,7 +10,6 @@ import { CREATE, SCRIPT, TRASH, byStatus, issueTask, newTask, parseOutput, parse
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
 
-Status: in-progress
 Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
 
 - [x] Totals round \`half up\`
@@ -98,10 +97,14 @@ test("a date or name before a note's colon goes last", () => {
   ]);
 });
 
-test("a missing status follows the checkboxes", () => {
+test("the status follows the checkboxes", () => {
   assert.equal(parseTodo("- [ ] a\n- [ ] b").status, "open");
+  assert.equal(parseTodo("- [x] a\n- [ ] b").status, "in-progress");
   assert.equal(parseTodo("- [x] a\n- [x] b").status, "done");
   assert.equal(parseTodo("").status, "open");
+  assert.equal(parseTodo("## Task 1: A\n- [x] a\n- [ ] b").status, "in-progress", "before the first step is finished");
+  assert.equal(parseTodo("- [ ] a\n## Notes\n- [x] b").status, "open", "a ticked note is no progress");
+  assert.equal(parseTodo("Status: in-progress\n- [x] a").status, "done", "older files have a status line");
 });
 
 test("the plan's overview is its first paragraph", () => {
@@ -165,7 +168,7 @@ test("reads every checkout: this one first, the branch's task first", (t) => {
   git("init", "-q", "-b", "main");
   git("commit", "-q", "--allow-empty", "-m", "x");
   git("worktree", "add", "-q", "-b", "feat/eng-12-b", tree);
-  add(main, "on-main", { "todo.md": "# On main\nStatus: in-progress\n- [ ] a" });
+  add(main, "on-main", { "todo.md": "# On main\n- [ ] a" });
   add(tree, "a-other", { "todo.md": "# Other (ENG-123)\n- [ ] a" });
   add(tree, "eng-12-b", { "todo.md": "Branch: feat/eng-12-b\n- [ ] a", "plan.md": "## Overview\nWhy." });
   add(tree, "no-todo", { "plan.md": "x" });
@@ -268,7 +271,7 @@ test("the Linear key in a source", () => {
 
 test("a task's own branch comes before the checked-out one", () => {
   const todo = (slug, text) => `\x1eT/repo/.agents/tasks/${slug}/\n# ${slug}\n${text}\n\x1eM100\n`;
-  const output = "\x1eC/repo\n\x1eW/repo\n\x1eBfeat/export\n" + todo("import", "Branch: feat/import") + todo("old", "Status: open")
+  const output = "\x1eC/repo\n\x1eW/repo\n\x1eBfeat/export\n" + todo("import", "Branch: feat/import") + todo("old", "- [ ] a")
     + todo("export", "Branch: `feat/export`") + todo("fenced", "```\nBranch: feat/example\n```");
   assert.deepEqual(parseOutput(output).map((x) => [x.slug, x.branch, x.onBranch]), [
     ["export", "feat/export", true], // The checked-out branch's own task first.

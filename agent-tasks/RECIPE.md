@@ -91,7 +91,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
-- `todo.md`: a `# Title`, `Status:` (`open`, `in-progress`, `done`), an optional `Source:` and `Branch:`, and one `## Task 1: ...` or `## Slice 1: ...` heading per step, with its criteria as checkboxes under it. A top-level checkbox outside such a heading is also one step. Bullets under `## Notes` start with `Decision:`, `Deviation:`, `Assumption:` or `Not done:`, also with a date or name before the colon, as in `Decision 2026-12-24 (Ana):`.
+- `todo.md`: a `# Title`, an optional `Source:` and `Branch:`, and one `## Task 1: ...` or `## Slice 1: ...` heading per step, with its criteria as checkboxes under it. A top-level checkbox outside such a heading is also one step. A task is open without a ticked checkbox, done when every step is, else in progress. Bullets under `## Notes` start with `Decision:`, `Deviation:`, `Assumption:` or `Not done:`, also with a date or name before the colon, as in `Decision 2026-12-24 (Ana):`.
 - `plan.md`, optional: `## Overview` (its first paragraph is the goal), `## Architecture Decisions`, `## Risks and Mitigations` or `## Risks` (a table or bullets) and `## Open Questions`. Older plans can also have `## Deviations`, `## Assumptions` and `## Not done`, which the panel still shows, and `## Facts`, which it doesn't.
 
 ## Watch out

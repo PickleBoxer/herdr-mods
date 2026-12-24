@@ -1,6 +1,6 @@
 // Reads agents' task folders for the Tasks panel. Agents write them (pickle's
 // skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one for a Linear issue and can move a done one to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
-//   todo.md    title, "Status:", "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
+//   todo.md    title, "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
 //              "Decision:", "Deviation:", "Assumption:" and "Not done:" lines
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
 //              older plans also have Deviations, Assumptions and Not done
@@ -54,7 +54,7 @@ export function newTask({ id, title, url, branch }) {
   const slug = branch.split("/").at(-1).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return {
     slug: slug || id.toLowerCase(),
-    text: `# ${title.replace(/\s+/g, " ").trim()}\n\nStatus: open\nSource: ${id} (${url})\nBranch: ${branch}\n`,
+    text: `# ${title.replace(/\s+/g, " ").trim()}\n\nSource: ${id} (${url})\nBranch: ${branch}\n`,
   };
 }
 
@@ -75,9 +75,10 @@ function lines(text) {
 }
 
 // Two formats: a "## Task 1: ..." or "## Slice 1: ..." block whose checkboxes are its criteria, or a top-level checkbox per task.
+// The status is open without a ticked checkbox, done when every step is, else in-progress.
 export function parseTodo(text) {
   const all = lines(text);
-  const todo = { title: null, status: null, source: null, branch: null, steps: [], notes: parseNotes(all) };
+  const todo = { title: null, source: null, branch: null, steps: [], notes: parseNotes(all) };
   let block = null, notes = false;
   for (const line of all) {
     const heading = line.match(/^(#{1,6})\s+(?:\[([ xX])\]\s*)?(.+?)\s*$/);
@@ -94,7 +95,7 @@ export function parseTodo(text) {
       }
       continue;
     }
-    const field = !block && line.match(/^(Status|Source|Branch):\s*(.+?)\s*$/i);
+    const field = !block && line.match(/^(Source|Branch):\s*(.+?)\s*$/i);
     if (field) { todo[field[1].toLowerCase()] ??= field[2]; continue; }
     const box = !notes && line.match(/^(\s*)[-*]\s+\[([ xX])\]\s+(.+)$/);
     if (!box) continue;
@@ -102,6 +103,7 @@ export function parseTodo(text) {
     if (block) block.boxes.push(done);
     else if (!box[1]) todo.steps.push({ text: plain(box[3].replace(/^\**Task\s+[\w.]+\s*[:.-]\s*/i, "")), done });
   }
+  const started = todo.steps.some((s) => s.done || /x/i.test(s.own ?? "") || s.boxes?.some(Boolean));
   let now = false;
   todo.steps = todo.steps.map(({ text, done, own, boxes }) => {
     done ??= own ? own !== " " : boxes.length > 0 && boxes.every(Boolean);
@@ -109,10 +111,8 @@ export function parseTodo(text) {
     if (!done) now = true;
     return { text, state };
   });
-  const finished = todo.steps.filter((s) => s.state === "done").length;
   todo.branch = todo.branch?.match(/[^\s`]+/)?.[0] ?? null;
-  todo.status = todo.status?.toLowerCase().match(/^(open|in-progress|done)\b/)?.[1]
-    ?? (!finished ? "open" : finished === todo.steps.length ? "done" : "in-progress");
+  todo.status = !started ? "open" : todo.steps.every((s) => s.state === "done") ? "done" : "in-progress";
   return todo;
 }
 
