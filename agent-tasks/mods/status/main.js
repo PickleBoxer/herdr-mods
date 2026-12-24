@@ -1,7 +1,7 @@
 // Reads what several mods show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
 // It only runs while a layout shows it: layouts/tasks.json has it in the bottom row.
 //
-//   shared("status.linear")   { key, issues, named, error, at, cwd, on }: Linear issues, read with the key of the
+//   shared("status.linear")   { key, issues, named, more, error, at, cwd, on }: Linear issues, read with the key of the
 //                             focused folder, cwd on machine on. At is when Linear last
 //                             answered. Null until the first read there. See parseLinear in linear.js.
 //   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
@@ -94,7 +94,7 @@ export default class Status extends View {
       const value = parseLinear(r);
       // After an error, the last issues are still useful.
       next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [],
-        at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
+        more: value.more ?? next.value?.more ?? false, at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
       next.running = false;
       const here = location();
       if (id === JSON.stringify([here.on, here.cwd])) publish("status.linear", next.value);

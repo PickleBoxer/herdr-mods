@@ -48,7 +48,7 @@ Optional. The **Linear** button shows in folders with a Linear API key.
 
 Don't commit the key: keep the file with it out of git.
 
-The panel lists the open issues assigned to you, at most 100. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Start agent** starts an agent on it in a new tab, in the focused pane's folder, so focus the right repo first. The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
+The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Start agent** starts an agent on it in a new tab, in the focused pane's folder, so focus the right repo first. The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
 
 An unfolded task also shows the state of its issue, such as **In Review**. The issue comes from `Source:`, else from the task's folder name, else from the branch.
 

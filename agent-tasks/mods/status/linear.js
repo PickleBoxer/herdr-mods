@@ -4,7 +4,7 @@
 // Named issues come from a filter, not issue(id:), because one unknown key there fails the whole request.
 const FIELDS = "nodes { identifier title url branchName priority state { name type } }";
 const QUERY = `query ($named: IssueFilter, $any: Boolean!) {
-  viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { ${FIELDS} } }
+  viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { ${FIELDS} pageInfo { hasNextPage } } }
   issues(first: 100, includeArchived: true, filter: $named) @include(if: $any) { ${FIELDS} }
 }`;
 
@@ -33,17 +33,20 @@ export function linearArgs(ids = []) {
 const issue = ({ identifier, title, url, branchName, priority, state }) =>
   ({ id: identifier, title, url, branch: branchName, priority, state: state.name, type: state.type });
 
-// What linearArgs printed as { key, issues, named, error }. Issues are your open ones, named the ones asked for by
-// key. Key is false without a LINEAR_API_KEY; issues and named are null on an error.
+// What linearArgs printed as { key, issues, named, more, error }. Issues are your open ones, named the ones asked for by
+// key. More is whether you have open issues beyond the first 100. Key is false without a LINEAR_API_KEY; issues, named and more are null on an error.
 export function parseLinear({ code, stdout, stderr }) {
-  if (code === 3) return { key: false, issues: [], named: [], error: null };
-  const failed = (error) => ({ key: true, issues: null, named: null, error });
+  if (code === 3) return { key: false, issues: [], named: [], more: false, error: null };
+  const failed = (error) => ({ key: true, issues: null, named: null, more: null, error });
   if (code !== 0) return failed(stderr.trim().split("\n").at(-1) || `exit code ${code}`);
   let answer;
   try { answer = JSON.parse(stdout); } catch { return failed("Linear's answer isn't JSON"); }
   const error = answer.errors?.[0];
   if (error) return failed(error.extensions?.userPresentableMessage ?? error.message);
-  const nodes = answer.data?.viewer?.assignedIssues?.nodes;
+  const { nodes, pageInfo } = answer.data?.viewer?.assignedIssues ?? {};
   if (!nodes) return failed("Linear's answer has no issues");
-  return { key: true, error: null, issues: nodes.map(issue), named: (answer.data.issues?.nodes ?? []).map(issue) };
+  return {
+    key: true, error: null, issues: nodes.map(issue), named: (answer.data.issues?.nodes ?? []).map(issue),
+    more: pageInfo?.hasNextPage ?? false,
+  };
 }

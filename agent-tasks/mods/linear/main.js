@@ -111,7 +111,10 @@ export default class Linear extends View {
       .child(v_flex().id("issue-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6).gap(2)
         .when(Boolean(data?.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked).child(`Cannot read Linear: ${data.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message)))
-        .children(list.map((x) => this.issue(t, x, x === shown))))
+        .children(list.map((x) => this.issue(t, x, x === shown)))
+        // Also without a match: the issue can be among those left out.
+        .when(Boolean(data?.more), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.dim)
+          .child(`You have more open issues. Only ${issues.length} are read, and the filter only searches those.`))))
       .when(Boolean(shown), (el) => el.child(this.details(t, shown)));
   }
 }

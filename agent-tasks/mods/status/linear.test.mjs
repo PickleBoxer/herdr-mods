@@ -28,7 +28,7 @@ test("sends the key through stdin, never as an argument", (t) => {
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.file("stdin"), 'header = "Authorization: lin_secret"\n');
   assert.doesNotMatch(r.file("args"), /lin_secret/);
-  assert.match(r.file("args"), /assignedIssues/);
+  assert.match(r.file("args"), /assignedIssues.*hasNextPage/s);
 });
 
 test("takes the key from direnv", (t) => {
@@ -38,15 +38,17 @@ test("takes the key from direnv", (t) => {
 });
 
 test("no key", (t) => {
-  assert.deepEqual(parseLinear(run(t, { curl: CURL })), { key: false, issues: [], named: [], error: null });
+  assert.deepEqual(parseLinear(run(t, { curl: CURL })), { key: false, issues: [], named: [], more: false, error: null });
 });
 
 test("issues", () => {
   const node = { identifier: "ENG-1", title: "One", url: "https://linear.app/a/issue/ENG-1", branchName: "eng-1-one", priority: 2, state: { name: "Todo", type: "unstarted" } };
   const issue = { id: "ENG-1", title: "One", url: node.url, branch: "eng-1-one", priority: 2, state: "Todo", type: "unstarted" };
   const viewer = { assignedIssues: { nodes: [node] } };
-  assert.deepEqual(parseLinear(ok({ data: { viewer } })), { key: true, error: null, issues: [issue], named: [] });
+  assert.deepEqual(parseLinear(ok({ data: { viewer } })), { key: true, error: null, issues: [issue], named: [], more: false });
   assert.deepEqual(parseLinear(ok({ data: { viewer, issues: { nodes: [node] } } })).named, [issue]);
+  const cut = { assignedIssues: { nodes: [node], pageInfo: { hasNextPage: true } } };
+  assert.equal(parseLinear(ok({ data: { viewer: cut } })).more, true);
 });
 
 test("asks for named issues by team, and skips what isn't a key", () => {
