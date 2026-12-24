@@ -9,11 +9,10 @@ import { hasPanel, openPull, openUrl, showPanel, startAgent, takePick } from "..
 import { startTab } from "../tasks/agents.js";
 import { FolderTasks } from "../tasks/folder.js";
 import { CREATE, issueTask, newTask } from "../tasks/tasks.js";
-import { filtered, grouped, issueAgent, kindOf, pullMark, shownIssue } from "./issues.js";
+import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor } from "./issues.js";
 
 const POLL = 10_000;
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
-const COLOR = { active: "working", review: "accent", blocked: "muted" }; // Of the started kinds, from kindOf.
 const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 
 // On every machine, because an issue belongs to none.
@@ -86,10 +85,10 @@ export default class Linear {
 
   // Like a section of Herdr's agents list. Doesn't fold while the filter has text, because that shows every match.
   heading(t, { state, open, issues }) {
-    const color = COLOR[kindOf(issues[0])], dot = div().size(7).rounded_full(), folds = !this.input.value().trim();
+    const color = stateColor(issues[0]), dot = div().size(7).rounded_full(), folds = !this.input.value().trim();
     return h_flex().id(`linear-state-${state}`).h(28).mt(4).px(8).gap(7).flex_none().items_center().rounded(7).text_size(12)
       .when(folds, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.folds.set(state, !open); cx.notify(); }))
-      .child(h_flex().w(14).flex_none().justify_center().child(color ? dot.bg(t[color]) : dot.border(1.5).border_color(t.idle ?? t.dim)))
+      .child(h_flex().w(14).flex_none().justify_center().child(issues[0].type === "started" ? dot.bg(color) : dot.border(1.5).border_color(color)))
       .child(div().min_w(0).truncate().font_medium().child(state)).child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(issues.length)))
       .child(div().flex_1()).when(folds, (el) => el.child(icon(open ? "chevron-down" : "chevron-right").text_color(t.dim)));
   }
@@ -134,9 +133,9 @@ export default class Linear {
       .bg(can ? t.solid : t.raised).text_color(can ? t.solid_foreground : t.dim).tooltip(tip)
       .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => task ? this.start(issue, task, cx) : this.create(issue, cx)))
       .child(task ? "Start agent" : "Create task");
-    const chip = (color, text) => h_flex().h(20).px(6).flex_none().items_center().rounded(5).bg(t[color] + "26").text_color(t[color])
+    const chip = (color, text) => h_flex().h(20).px(6).flex_none().items_center().rounded(5).bg(color + "26").text_color(color)
       .text_size(10.5).font_semibold().child(text);
-    const kind = kindOf(issue), taskLink = Boolean(task) && hasPanel("tasks");
+    const taskLink = Boolean(task) && hasPanel("tasks");
     return v_flex().id("issue-details").flex_none().border_t(1).border_color(t.border)
       .child(v_flex().px(14).py(12).gap(10)
         .child(v_flex().gap(4)
@@ -144,8 +143,8 @@ export default class Linear {
             .child(div().flex_none().text_size(11.5).text_color(t.dim).child(issue.id)))
           .when(Boolean(issue.branch), (el) => el.child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
             .child(div().id("issue-branch").min_w(0).truncate().tooltip(issue.branch).child(issue.branch)))))
-        .child(h_flex().flex_wrap().gap(5).child(chip(COLOR[kind] ?? (kind === "todo" ? "foreground" : "muted"), issue.state))
-          .when(Boolean(PRIORITY[issue.priority]), (el) => el.child(chip({ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted", PRIORITY[issue.priority]))))
+        .child(h_flex().flex_wrap().gap(5).child(chip(stateColor(issue), issue.state))
+          .when(Boolean(PRIORITY[issue.priority]), (el) => el.child(chip(t[{ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted"], PRIORITY[issue.priority]))))
         .when(taskLink || Boolean(pull), (el) => el.child(h_flex().flex_wrap().gap(6)
           .when(taskLink, (el) => el.child(this.link(t, "issue-task", "tasks", task.title, () => showPanel("tasks", task.dir)).child("Task")))
           .when(Boolean(pull), (el) => el.child(this.link(t, "issue-pull", "pulls", `Show ${pull.name}`, () => openPull(pull.url)).child(pull.number)

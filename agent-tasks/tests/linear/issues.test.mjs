@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filtered, grouped, issueAgent, kindOf, pullMark, shownIssue, sorted, startsOpen } from "../../mods/agent-tasks/linear/issues.js";
+import { filtered, grouped, issueAgent, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor } from "../../mods/agent-tasks/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -23,6 +23,10 @@ test("only the state's type and, for started ones, its name decide the kind", ()
   const kinds = [["In Progress", "started"], ["Code review", "started"], ["Blocked by supplier", "started"], ["Todo", "unstarted"], ["Blocked", "backlog"], ["Triage", "triage"], ["Odd", "new"]];
   assert.deepEqual(kinds.map(([state, type]) => kindOf({ state, type })), ["active", "review", "blocked", "todo", "later", "later", "later"]);
   assert.deepEqual(kinds.map(([state, type]) => startsOpen({ state, type })), [true, true, false, true, false, false, false]);
+});
+
+test("a state has its color from Linear's app, a team's own color as it is, and gray without one", () => {
+  assert.deepEqual(["#f2c94c", "#FC7840", "#123456", undefined].map((color) => stateColor({ color })), ["#f0bf00", "#f88a3e", "#123456", "#959597"]);
 });
 
 test("filters by words in the key, title or state", () => {

@@ -11,6 +11,15 @@ export function kindOf({ state, type }) {
   return type === "unstarted" ? "todo" : "later";
 }
 
+// Linear's API still has the old standard colors. Its app shows these instead, here as in its dark theme.
+const APP_COLORS = {
+  "#bec2c8": "#959597", "#e2e2e2": "#959597", "#95a2b3": "#959597", "#f2c94c": "#f0bf00", "#4cb782": "#41ba56", "#26b5ce": "#00b8cc",
+  "#eb5757": "#f34e52", "#fc7840": "#f88a3e",
+};
+
+// A state's color as Linear's app shows it. Shared state outlives an update, so an issue can miss it until the next read.
+export const stateColor = ({ color }) => APP_COLORS[color?.toLowerCase()] ?? color ?? "#959597";
+
 // Those with something to do now start unfolded.
 export const startsOpen = (issue) => ["active", "review", "todo"].includes(kindOf(issue));
 

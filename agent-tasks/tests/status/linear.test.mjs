@@ -28,7 +28,7 @@ test("sends the key through stdin, never as an argument", (t) => {
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.file("stdin"), 'header = "Authorization: lin_secret"\n');
   assert.doesNotMatch(r.file("args"), /lin_secret/);
-  assert.match(r.file("args"), /assignedIssues.*hasNextPage/s);
+  assert.match(r.file("args"), /assignedIssues.*state { name type color }.*hasNextPage/s);
 });
 
 test("takes the key from direnv", (t) => {
@@ -42,8 +42,8 @@ test("no key", (t) => {
 });
 
 test("issues", () => {
-  const node = { id: "u-1", previousIdentifiers: ["OLD-9"], identifier: "ENG-1", title: "One", url: "https://linear.app/a/issue/ENG-1", branchName: "eng-1-one", priority: 2, state: { name: "Todo", type: "unstarted" } };
-  const issue = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"], title: "One", url: node.url, branch: "eng-1-one", priority: 2, state: "Todo", type: "unstarted" };
+  const node = { id: "u-1", previousIdentifiers: ["OLD-9"], identifier: "ENG-1", title: "One", url: "https://linear.app/a/issue/ENG-1", branchName: "eng-1-one", priority: 2, state: { name: "Todo", type: "unstarted", color: "#e2e2e2" } };
+  const issue = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"], title: "One", url: node.url, branch: "eng-1-one", priority: 2, state: "Todo", type: "unstarted", color: "#e2e2e2" };
   const viewer = { assignedIssues: { nodes: [node] } };
   assert.deepEqual(parseLinear(ok({ data: { viewer } })), { key: true, error: null, issues: [issue], named: [], attached: [], more: false });
   assert.deepEqual(parseLinear(ok({ data: { viewer, issues: { nodes: [node] } } })).named, [issue]);

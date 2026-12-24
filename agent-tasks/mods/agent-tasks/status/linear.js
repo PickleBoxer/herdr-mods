@@ -7,7 +7,7 @@ import { pullId } from "../shared/agent.js";
 // also finds an issue by a key it had before. Linked ones are read from the attachments, because an issue filter with
 // both keys and attachments takes Linear more than 30 seconds. Your open issues come with their own GitHub links, so
 // no addresses have to be sent for those.
-const ISSUE = "id identifier previousIdentifiers title url branchName priority state { name type }";
+const ISSUE = "id identifier previousIdentifiers title url branchName priority state { name type color }";
 const QUERY = `query ($ids: [ID!], $urls: [String!]) {
   viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { nodes { ${ISSUE} attachments(first: 10, filter: { sourceType: { eq: "github" } }) { nodes { url } } } pageInfo { hasNextPage } } }
   issues(first: 200, includeArchived: true, filter: { id: { in: $ids } }) { nodes { ${ISSUE} } }
@@ -34,7 +34,7 @@ export function linearArgs(ids = [], urls = []) {
 
 // Id is the key, such as ENG-123, and uuid is Linear's id. Previous has the keys from before it moved to another team.
 const issue = ({ id, identifier, previousIdentifiers, title, url, branchName, priority, state }) =>
-  ({ id: identifier, uuid: id, previous: previousIdentifiers, title, url, branch: branchName, priority, state: state.name, type: state.type });
+  ({ id: identifier, uuid: id, previous: previousIdentifiers, title, url, branch: branchName, priority, state: state.name, type: state.type, color: state.color });
 
 // What linearArgs printed as { key, issues, named, attached, more, error }. Issues are your open ones, named the ones
 // asked for by key, and attached the ones linked to a pull request, as { pull, url, issue } with pull from pullId: those
