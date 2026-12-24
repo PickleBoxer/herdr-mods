@@ -1,11 +1,11 @@
-// node --test agent-tasks/mods/pulls/checkouts.test.mjs
+// node --test agent-tasks/tests/pulls/checkouts.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
+import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "../../mods/pulls/checkouts.js";
 
 const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export", title: "Export orders",
   url: "https://github.com/acme/shop/pull/42", checks: "failed", requested: false, ...more });

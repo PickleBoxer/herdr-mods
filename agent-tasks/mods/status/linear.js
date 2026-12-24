@@ -1,5 +1,5 @@
 // Reads Linear issues for the status mod: your open ones, and the ones named by key.
-// No Herdr imports, so `node --test linear.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/status/linear.test.mjs` can run it.
 
 // Named issues come from a filter, not issue(id:), because one unknown key there fails the whole request.
 const FIELDS = "nodes { identifier title url branchName priority state { name type } }";

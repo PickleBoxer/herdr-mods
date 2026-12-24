@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Run: agent-tasks/hooks/herdr-task.test.sh
+# Run: agent-tasks/tests/hooks/herdr-task.test.sh
 # Uses a stand-in hc that prints its arguments to a file, so no real terminal is labelled.
 
-hook="$(cd "$(dirname "$0")" && pwd)/herdr-task.sh"
+hook="$(cd "$(dirname "$0")/../../hooks" && pwd)/herdr-task.sh"
 base="$(mktemp -d)"
 trap 'rm -rf "$base"' EXIT
 mkdir -p "$base/bin" "$base/repo/src"

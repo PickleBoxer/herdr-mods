@@ -1,5 +1,5 @@
 // Sorts and filters Linear issues for the Linear panel, and starts an agent on one.
-// No Herdr imports, so `node --test issues.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/linear/issues.test.mjs` can run it.
 
 const TYPES = ["started", "unstarted", "triage", "backlog"];
 const rank = (type) => TYPES.includes(type) ? TYPES.indexOf(type) : TYPES.length;

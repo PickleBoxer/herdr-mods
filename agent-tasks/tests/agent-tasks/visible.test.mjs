@@ -1,8 +1,8 @@
-// node --test agent-tasks/mods/agent-tasks/visible.test.mjs
+// node --test agent-tasks/tests/agent-tasks/visible.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { shownIn } from "./visible.js";
+import { shownIn } from "../../mods/agent-tasks/visible.js";
 
 const block = (id, mod, more) => ({ id, type: "block", content: { mod }, ...more });
 const shown = (node) => shownIn(node, "agent-tasks");

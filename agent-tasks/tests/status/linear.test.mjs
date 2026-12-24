@@ -1,11 +1,11 @@
-// node --test agent-tasks/mods/status/linear.test.mjs
+// node --test agent-tasks/tests/status/linear.test.mjs
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { linearArgs, parseLinear } from "./linear.js";
+import { linearArgs, parseLinear } from "../../mods/status/linear.js";
 
 const ok = (answer) => ({ code: 0, stdout: JSON.stringify(answer), stderr: "" });
 

@@ -1,11 +1,11 @@
-// node --test agent-tasks/mods/status/github.test.mjs
+// node --test agent-tasks/tests/status/github.test.mjs
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { PR, parsePr, parsePulls, prAfter, pullsAfter, pullsArgs } from "./github.js";
+import { PR, parsePr, parsePulls, prAfter, pullsAfter, pullsArgs } from "../../mods/status/github.js";
 
 test("gh gets the folder's account from direnv, else the active one", (t) => {
   const bin = mkdtempSync(join(tmpdir(), "gh-"));

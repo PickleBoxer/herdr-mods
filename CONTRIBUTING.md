@@ -12,7 +12,8 @@ agent-tasks/
 ├── task-folders.md  the instructions for agents that write task files
 ├── hooks/           an optional Claude Code hook
 ├── layouts/
-└── mods/<name>/
+├── mods/<name>/
+└── tests/           one folder per mod, plus hooks/
 ```
 
 The images in the main README are in `assets/`.
@@ -32,7 +33,7 @@ The images in the main README are in `assets/`.
 Run these commands from the root of the repo. The last one needs Herdr.
 
 ```sh
-node --test */mods/*/*.test.mjs
-for t in */hooks/*.test.sh; do "$t"; done
+node --test */tests/*/*.test.mjs
+for t in */tests/hooks/*.test.sh; do "$t"; done
 for m in */mods/*; do herdr-app check "$m"; done
 ```

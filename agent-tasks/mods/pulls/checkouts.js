@@ -1,5 +1,5 @@
 // Finds the local checkouts of pull requests for the PRs panel, and the agents in them.
-// No Herdr imports, so `node --test checkouts.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/pulls/checkouts.test.mjs` can run it.
 //
 // A checkout is { path, branch, from, remotes, upstream }: from is the folder it was found through, remotes are the
 // repos (owner/name, lowercase) of its git remotes, and upstream is { repo, ref } of what the branch tracks, or null.

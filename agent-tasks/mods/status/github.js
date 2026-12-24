@@ -1,5 +1,5 @@
 // Reads pull requests for the status mod: a branch's one with its checks, and your open ones from all repos.
-// No Herdr imports, so `node --test github.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/status/github.test.mjs` can run it.
 
 // Mods don't run in a shell, so direnv's hook never sets the folder's GH_TOKEN for them. Plain gh when direnv is
 // missing or the folder's .envrc isn't allowed.

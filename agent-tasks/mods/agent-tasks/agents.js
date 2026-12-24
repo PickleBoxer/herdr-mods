@@ -1,5 +1,5 @@
 // Which agent the Tasks panel shows on each task, what it asks, and how the panel starts one.
-// No Herdr imports, so `node --test agents.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/agent-tasks/agents.test.mjs` can run it.
 
 // The deepest checkout a folder is in, because a worktree can sit inside another.
 const checkoutOf = (checkouts, cwd) => checkouts.filter((c) => cwd === c || cwd?.startsWith(`${c}/`))

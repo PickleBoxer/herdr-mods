@@ -1,11 +1,11 @@
-// node --test agent-tasks/mods/agent-tasks/branch.test.mjs
+// node --test agent-tasks/tests/agent-tasks/branch.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
+import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "../../mods/agent-tasks/branch.js";
 
 test("what a branch changed since its base", (t) => {
   const base = mkdtempSync(join(tmpdir(), "changes-"));

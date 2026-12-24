@@ -1,8 +1,8 @@
-// node --test agent-tasks/mods/agent-tasks/agents.test.mjs
+// node --test agent-tasks/tests/agent-tasks/agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
-import { parseCheckouts } from "./tasks.js";
+import { agentsOn, fixesCi, namedTask, question, startTab } from "../../mods/agent-tasks/agents.js";
+import { parseCheckouts } from "../../mods/agent-tasks/tasks.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
   const output = "\x1eC/r\n\x1eW/r\n\x1eW/r/trees/a\n\x1eBfeat/a\n\x1eW/r/trees/empty\n";
