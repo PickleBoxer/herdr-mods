@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/tasks/agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsOn, fixesPull, namedTask, question, startTab } from "../../mods/agent-tasks/tasks/agents.js";
+import { agentsOn, fixesPull, idleOn, namedTask, question, startTab } from "../../mods/agent-tasks/tasks/agents.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
   const checkouts = [{ path: "/r" }, { path: "/r/trees/a" }, { path: "/r/trees/empty" }];
@@ -61,6 +61,17 @@ test("the most urgent agent shows, and an idle one doesn't", () => {
   assert.equal(shown("idle", "working", "done"), "done");
   assert.equal(shown("idle", "working"), "working");
   assert.equal(shown("idle"), undefined);
+});
+
+test("the idle agent to go back to: only one that names the task, the last one that changed", () => {
+  const tasks = [{ dir: "/r/x", slug: "x", checkout: "/r", status: "in-progress" }, { dir: "/r/y", slug: "y", checkout: "/r", status: "done" }, { dir: "/w/x", slug: "x", checkout: "/w", status: "open" }];
+  const agent = (address, slug, more) => ({ address, slug, checkout: null, status: "idle", since: 1, cwd: "/r/src", ...more });
+  const on = (...agents) => Object.fromEntries([...idleOn(tasks, [{ path: "/r" }, { path: "/w" }], agents)].map(([dir, a]) => [dir, a.address]));
+  assert.deepEqual(on(agent("t1", "x"), agent("t2", "x", { since: 2 })), { "/r/x": "t2" });
+  assert.deepEqual(on(agent("t1", "x", { checkout: "/w" })), { "/w/x": "t1" }, "by the label's checkout");
+  assert.deepEqual(on(agent("t1", "y")), { "/r/y": "t1" }, "also on a done task");
+  assert.deepEqual(on(agent("t1", undefined), agent("t2", "gone")), {}, "no guess by folder");
+  assert.deepEqual(on(agent("t1", "x", { status: "working" })), {});
 });
 
 test("a finished agent is on the done task it just changed", () => {

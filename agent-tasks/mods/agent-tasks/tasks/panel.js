@@ -8,7 +8,7 @@ import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openIssue, openPull, startAgent, takePick } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
-import { agentsOn, fixesPull, namedTask, question, startTab } from "./agents.js";
+import { agentsOn, fixesPull, idleOn, namedTask, question, startTab } from "./agents.js";
 import { changesArgs, diffTab, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
 import { childToReveal, shownIn } from "./visible.js";
@@ -224,7 +224,7 @@ export default class Tasks {
       .child(agent.status === "blocked" ? "Needs you" : "Finished");
   }
 
-  taskRow(t, task, key, open, agent) {
+  taskRow(t, task, key, open, agent, idle) {
     const hovered = this.hovered === task.dir, done = task.status === "done";
     const total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
@@ -236,6 +236,9 @@ export default class Tasks {
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
+      // Only without a mark, which goes to an agent too.
+      .when(hovered && !agent && Boolean(idle), (el) => el
+        .child(this.rowButton(t, `agent-${task.dir}`, "Go to the idle agent", icon("terminal", 13), () => run("agent.focus", { terminal: idle.address }))))
       .when(hovered && !done && this.canStart(agent), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
       // These work on this computer's files, so only for tasks on this computer.
@@ -284,10 +287,10 @@ export default class Tasks {
           .on_click(() => run("tab.new", { space: spaces().find((s) => s.active).id, ...diffTab(task, prFolder(task)) })).child("Review diff")));
   }
 
-  task(t, task, agent) {
+  task(t, task, agent, idle) {
     const key = `task-${task.dir}`, notesKey = `notes-${task.dir}`;
     const open = this.isOpen(task), notesOpen = this.folds.get(notesKey) ?? this.startsOpen(task);
-    const row = this.taskRow(t, task, key, open, agent);
+    const row = this.taskRow(t, task, key, open, agent, idle);
     if (!open) return [row];
     const issue = this.issueOf(task), source = parseSource(task.source), label = source.label, url = source.url ?? issue?.url;
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
@@ -327,7 +330,7 @@ export default class Tasks {
     this.scrollToAsked();
     this.renderedAt = Date.now();
     const t = theme(), refresh = this.refreshButton(t);
-    const marks = agentsOn(this.tasks, this.checkouts, agentsHere());
+    const all = agentsHere(), marks = agentsOn(this.tasks, this.checkouts, all), idle = idleOn(this.tasks, this.checkouts, all);
     this.waiting = [...marks.values()].filter((a) => a.status === "blocked").map((a) => a.address);
     for (const address of this.questions.keys()) if (!this.waiting.includes(address)) this.questions.delete(address);
     const unread = this.waiting.filter((a) => !this.questions.has(a));
@@ -340,7 +343,7 @@ export default class Tasks {
       .child(h_flex().h(32).flex_none().pl(14).pr(8).items_center().text_size(12.5).child(div().flex_1().font_medium().child("Tasks"))
         .when(Boolean(refresh), (el) => el.child(refresh)))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).px(6).pb(6)
-        .children(this.tasks.flatMap((x) => this.task(t, x, marks.get(x.dir))))
+        .children(this.tasks.flatMap((x) => this.task(t, x, marks.get(x.dir), idle.get(x.dir))))
         .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));
   }
 }

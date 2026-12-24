@@ -17,7 +17,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
   - A 30 px row per task: a chevron, the title (`foreground` in progress, else `muted`), a 44 × 4 px progress bar and the finished steps, such as 2/4. The bar is `working`. When the task is done, the bar and the count are `ansi2`. The bar hides under 320 px. The tooltip is the branch.
   - The agent's status: a **Needs you** chip (`blocked` on a tint of it), a **Finished** chip (`done`, the same way), a turning `working` spinner, or nothing when idle.
-  - Icons on hover: play, **Start an agent**, on tasks that aren't done and have no working or waiting agent. Pencil, **Open todo.md**. Trash, **Move to Trash**, on done tasks.
+  - Icons on hover: terminal, **Go to the idle agent**, on tasks with one and without a status. Play, **Start an agent**, on tasks that aren't done and have no working or waiting agent. Pencil, **Open todo.md**. Trash, **Move to Trash**, on done tasks.
 - **Unfolded task:** under its row, with a `border` line on the left, from top to bottom:
   - The source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago".
   - What a waiting agent asks, on a tint of `blocked`. For a permission to run a command, "Allow this?" and the command. Folded tasks have it as the **Needs you** tooltip.
@@ -42,7 +42,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - An agent is on the task its terminal names: the `task` label with the task's full folder, wherever the agent's own folder is, else the message it was started with. A name without the full folder, as in **Start an agent**'s message, counts in the checkout the agent's folder is in.
   - Without a name, or when that task was done long ago, it is on the task in progress in that checkout that changed last and that no other agent names.
   - A done task shows only a finished agent, and only when `todo.md` changed in the 30 minutes before it finished. An agent that the PRs panel started on the task's pull request always shows.
-  - In nested worktrees, the inner one counts. With several agents, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent.
+  - In nested worktrees, the inner one counts. With several agents, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent. It is idle then, and only the icon on hover goes to it: to the last one that changed, only when it names the task, also on a done one.
 - **What it asks:** read from the agent's screen with `hc read`, every 5 seconds while it waits: the text above the last numbered options with a ❯ cursor, as Claude Code draws them. Nothing shows for other prompts. It stays in memory, because shared state is saved to a file and a command can contain secrets.
 - **Order:** within each status, the current checkout first, then the task of the checked-out branch: by its `Branch:`.
 - **Folds:** a click on a task or on Notes. The first task in progress starts unfolded, with its notes.

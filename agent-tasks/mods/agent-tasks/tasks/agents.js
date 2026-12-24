@@ -28,6 +28,12 @@ export function fixesPull(terminal) {
   return Boolean(kind) && kind !== "Continue" && slug === namedTask(terminal).slug;
 }
 
+// The tasks in an agent's checkout: the one its label names, else the one its folder is in.
+function tasksAt(tasks, checkouts, agent) {
+  const checkout = agent.checkout ?? checkoutAt(checkouts, agent.cwd)?.path;
+  return tasks.filter((x) => x.checkout === checkout);
+}
+
 // The agent to show on each task, by the task's folder, with by: "label", "message", or "folder" for a guess. Agents are
 // { cwd, status, since, fixing, ... } with what namedTask gives, and fixing from fixesPull. An agent is on the task it
 // names, in the checkout its label names, else in the one its folder is in. Without one it is on the task in progress
@@ -35,7 +41,7 @@ export function fixesPull(terminal) {
 // last turn, so a done task counts when it changed shortly before the agent finished. It also counts for an agent that
 // works on its pull request.
 export function agentsOn(tasks, checkouts, agents) {
-  const here = (agent) => { const c = agent.checkout ?? checkoutAt(checkouts, agent.cwd)?.path; return tasks.filter((x) => x.checkout === c); };
+  const here = (agent) => tasksAt(tasks, checkouts, agent);
   const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
     && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
   const active = agents.filter((a) => URGENCY.includes(a.status));
@@ -49,6 +55,17 @@ export function agentsOn(tasks, checkouts, agents) {
   for (const agent of active.toSorted((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status))) {
     const own = named.get(agent), task = own || guess(agent);
     if (task && !found.has(task.dir)) found.set(task.dir, { ...agent, by: own ? agent.by : "folder" });
+  }
+  return found;
+}
+
+// The idle agent to go back to on each task, by the task's folder: the last one that changed. Takes what agentsOn takes.
+// Only agents that name the task, because an idle one in the same checkout is often on something else.
+export function idleOn(tasks, checkouts, agents) {
+  const found = new Map();
+  for (const agent of agents.filter((a) => a.status === "idle" && a.slug).toSorted((a, b) => (b.since ?? 0) - (a.since ?? 0))) {
+    const task = tasksAt(tasks, checkouts, agent).find((x) => x.slug === agent.slug);
+    if (task && !found.has(task.dir)) found.set(task.dir, agent);
   }
   return found;
 }
