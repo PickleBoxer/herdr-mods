@@ -1,8 +1,9 @@
-// Finds the local checkouts of pull requests for the PRs panel, and the agents in them.
+// Reads the checkouts for the PRs panel, finds the agents in them, and starts one on a pull request.
 // No Herdr imports, so `node --test agent-tasks/tests/pulls/checkouts.test.mjs` can run it.
 
 import { FIX_CI, agentArgv, mostUrgent, pullId } from "../shared/agent.js";
 import { WORKTREES, checkoutAt, parseWorktrees } from "../shared/checkouts.js";
+import { REMOTES, configOf, remotesOf, upstreamOf } from "../shared/pulls.js";
 
 // A checkout here also has { from, remotes, upstream }: from is the folder it was found through, remotes are the repos
 // (owner/name, lowercase) of its git remotes, and upstream is { repo, ref } of what the branch tracks, or null.
@@ -22,7 +23,7 @@ show() {
   printf '\036R%s\n' "$2"
   worktrees "$1"
   printf '\036C%s\n' "$repo"
-  git -C "$1" config --get-regexp '^(remote\..*\.url|branch\..*\.(remote|merge))$'
+  (cd "$1" && ${REMOTES})
 }
 for dir; do
   printf '\036D%s\n' "$dir"
@@ -31,12 +32,6 @@ for dir; do
   for git in "$dir"/*/.git; do [ -e "$git" ] && show "${"$"}{git%/.git}" "$dir"; done
 done
 exit 0`;
-
-// The repo in a remote's address, whatever the host: it can be an SSH alias, such as git@github-work.com:acme/shop.git.
-const repoIn = (address) => address?.match(/[:/]([^/:]+\/[^/:]+?)(?:\.git)?\/?$/)?.[1].toLowerCase() ?? null;
-
-const configOf = (lines) => new Map(lines.filter(Boolean).map((l) => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1)]; }));
-const remotesOf = (config) => [...config].filter(([key]) => key.startsWith("remote.")).map(([, url]) => repoIn(url)).filter(Boolean);
 
 // The repos of each folder's remotes, as { folder: [owner/name] }: its own repo's and those directly inside it.
 export function parseRepos(output) {
@@ -56,28 +51,8 @@ export function parseCheckouts(output) {
     const from = repo.slice(0, repo.indexOf("\n"));
     const [, ...lines] = repo.split("\x1e").find((x) => x[0] === "C")?.split("\n") ?? [];
     const config = configOf(lines), remotes = remotesOf(config);
-    return parseWorktrees(repo).map(({ path, branch, rebasing }) => {
-      // "gh pr checkout" can set a remote's address here instead of its name.
-      const remote = config.get(`branch.${branch}.remote`), ref = config.get(`branch.${branch}.merge`);
-      const upstream = branch && repoIn(config.get(`remote.${remote}.url`) ?? remote);
-      return { path, branch, rebasing, from, remotes, upstream: upstream && ref ? { repo: upstream, ref } : null };
-    });
+    return parseWorktrees(repo).map((x) => ({ ...x, from, remotes, upstream: upstreamOf(config, x.branch) }));
   });
-}
-
-// The checkout that has a pull request's branch, or null. The name alone isn't enough, because a fork's branch can
-// have the name of another one here, such as main.
-export function checkoutOf(pull, checkouts) {
-  const source = pull.source?.toLowerCase();
-  return checkouts.find(({ branch, remotes, upstream }) => {
-    if (upstream?.ref.startsWith("refs/pull/"))
-      return upstream.repo === pull.repo.toLowerCase() && upstream.ref === `refs/pull/${pull.number}/head`;
-    if (!source) return false;
-    // gh names a fork's main owner/main. Any other name is new work that started from the pull request's branch.
-    if (upstream?.ref === `refs/heads/${pull.branch}`)
-      return upstream.repo === source && (branch === pull.branch || branch.endsWith(`/${pull.branch}`));
-    return branch === pull.branch && remotes.includes(source);
-  }) ?? null;
 }
 
 // The agent in a checkout, or null, as mostUrgent picks it. Agents are { address, cwd, status, since, pull }, with pull

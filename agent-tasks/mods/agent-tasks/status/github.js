@@ -1,20 +1,49 @@
 // Reads pull requests for the status mod: a branch's one with its checks, and your open ones from all repos.
 // No Herdr imports, so `node --test agent-tasks/tests/status/github.test.mjs` can run it.
 
+import { REMOTES, configOf, hasBranch, remotesOf, upstreamOf } from "../shared/pulls.js";
+
 // Mods don't run in a shell, so direnv's hook never sets the folder's GH_TOKEN for them. Plain gh when direnv is
 // missing or the folder's .envrc isn't allowed.
 const withDirenv = (gh) => `direnv exec . true 2>/dev/null && exec direnv exec . ${gh}
 exec ${gh}`;
 
-// The pull request of the checkout's branch.
-export const PR = withDirenv("gh pr view --json number,url,state,statusCheckRollup");
+// Prints the repo's git config, then after each \x1e the pull requests that can be the one of branch $1: those from a
+// branch with its name, and with the name it tracks when gh made it as owner/name. Not "gh pr view" without a number:
+// it has its own match, which changes with git's push.default, and it fails during a rebase.
+const BRANCH = String.raw`
+fields=number,url,state,statusCheckRollup,headRefName,headRepository,headRepositoryOwner
+${REMOTES}
+merge=$(git config "branch.$1.merge")
+case "$merge" in refs/pull/*/head)
+  number=${"$"}{merge#refs/pull/}
+  printf '\036'
+  exec gh pr view "${"$"}{number%/head}" --json $fields ;;
+esac
+list() { printf '\036'; gh pr list --head "$1" --state all --limit 20 --json $fields; }
+list "$1" || exit
+case "$1" in */"${"$"}{merge#refs/heads/}") list "${"$"}{merge#refs/heads/}" ;; esac`;
+
+// The arguments of sh that read a branch's pull request in its checkout. Also works during a rebase, when git has no branch.
+export const branchArgs = (branch) => ["-c", withDirenv('sh -c "$1" sh "$2"'), "sh", BRANCH, branch];
 
 const PASSED = ["SUCCESS", "NEUTRAL", "SKIPPED"];
 
-// PR's output as { number, url, state }. State is merged or closed, else its checks: failed, running, passed,
+// What branchArgs printed as the branch's pull request, or null: an open one first, else the newest. Throws without an answer.
+export function parseBranch(branch, output) {
+  const [lines, ...answers] = output.split("\x1e"), config = configOf(lines.split("\n"));
+  if (!answers.length) throw new Error("gh didn't answer");
+  const checkout = { branch, remotes: remotesOf(config), upstream: upstreamOf(config, branch) };
+  const own = answers.flatMap((x) => JSON.parse(x)).filter((x) => hasBranch(checkout, {
+    number: x.number, branch: x.headRefName, repo: x.url.split("/").slice(3, 5).join("/"),
+    source: x.headRepository?.name && x.headRepositoryOwner?.login ? `${x.headRepositoryOwner.login}/${x.headRepository.name}` : null,
+  })).sort((a, b) => (b.state === "OPEN") - (a.state === "OPEN") || b.number - a.number);
+  return own.length ? withState(own[0]) : null;
+}
+
+// A pull request as { number, url, state }. State is merged or closed, else its checks: failed, running, passed,
 // or null without checks. A check that ran again counts once, with its last run.
-export function parsePr(output) {
-  const { number, url, state, statusCheckRollup } = JSON.parse(output);
+function withState({ number, url, state, statusCheckRollup }) {
   if (state !== "OPEN") return { number, url, state: state.toLowerCase() };
   const last = new Map();
   for (const check of statusCheckRollup ?? []) {
@@ -31,10 +60,10 @@ export function parsePr(output) {
 
 // What is known of a branch after a read, as { value, at }: its pull request, or null when it has none, and when gh
 // last answered. A failed read, such as without a network, says nothing new, so the last stays. Result is exec's for
-// PR, or null when it didn't run or timed out.
-export function prAfter(result, last, now = Date.now()) {
-  if (result?.code === 0) { try { return { value: parsePr(result.stdout), at: now }; } catch { return last; } }
-  return /no pull requests found/i.test(result?.stderr ?? "") ? { value: null, at: now } : last;
+// branchArgs, or null when it didn't run or timed out.
+export function prAfter(branch, result, last, now = Date.now()) {
+  if (result?.code !== 0) return last;
+  try { return { value: parseBranch(branch, result.stdout), at: now }; } catch { return last; }
 }
 
 // Newest changes first, so a search with more than 50 results leaves out the oldest.

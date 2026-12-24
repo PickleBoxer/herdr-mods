@@ -1,36 +1,79 @@
 // node --test agent-tasks/tests/status/github.test.mjs
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { PR, parsePr, parsePulls, prAfter, pullsAfter, pullsArgs } from "../../mods/agent-tasks/status/github.js";
+import { branchArgs, parseBranch, parsePulls, prAfter, pullsAfter, pullsArgs } from "../../mods/agent-tasks/status/github.js";
 
 test("gh gets the folder's account from direnv, else the active one", (t) => {
   const bin = mkdtempSync(join(tmpdir(), "gh-"));
   t.after(() => rmSync(bin, { recursive: true }));
   const program = (name, body) => writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-  const account = (args = ["-c", PR]) => {
+  const account = (args) => {
     const r = spawnSync("sh", args, { cwd: bin, encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin` } });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout.trim();
   };
   program("gh", 'echo "${GH_TOKEN:-active} $1 $2"');
-  assert.equal(account(), "active pr view");
+  assert.equal(account(pullsArgs("x")), "active api graphql");
   program("direnv", "exit 1"); // The .envrc isn't allowed.
-  assert.equal(account(), "active pr view");
+  assert.equal(account(pullsArgs("x")), "active api graphql");
   program("direnv", 'shift 2; GH_TOKEN=folder exec "$@"');
-  assert.equal(account(), "folder pr view");
+  assert.match(account(branchArgs("export")), /folder pr list$/);
   assert.equal(account(pullsArgs("is:pr author:@me")), "folder api graphql");
   // The search has spaces and must stay one argument.
   program("gh", 'for last; do :; done; echo "$last"');
   assert.equal(account(pullsArgs("is:pr author:@me")), "q=is:pr author:@me");
 });
 
-test("the branch's pull request and its checks", () => {
+const listed = (more = {}) => ({ number: 42, url: "https://github.com/acme/shop/pull/42", state: "OPEN", statusCheckRollup: [], headRefName: "export",
+  headRepository: { name: "shop" }, headRepositoryOwner: { login: "acme" }, ...more });
+const CONFIG = "remote.origin.url https://github.com/acme/shop.git\n";
+const answer = (pulls, config = CONFIG) => ({ code: 0, stdout: `${config}\x1e${JSON.stringify(pulls)}`, stderr: "" });
+
+test("reads a branch's git config, and the pull requests that can be its own", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "branch-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { stdio: "pipe" });
+  git("init", "-q");
+  git("remote", "add", "origin", "https://github.com/acme/shop.git");
+  writeFileSync(join(dir, "gh"), `#!/bin/sh\necho "$*" >> "$OUT"\n[ -z "$FAIL" ] || { echo offline >&2; exit 1; }\n[ "$2" = view ] && echo '${JSON.stringify(listed())}' || echo '[]'\n`, { mode: 0o755 });
+  writeFileSync(join(dir, "direnv"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const read = (branch, merge, env = {}) => {
+    if (merge) { git("config", `branch.${branch}.remote`, "origin"); git("config", `branch.${branch}.merge`, merge); }
+    writeFileSync(join(dir, "out"), "");
+    const r = spawnSync("sh", branchArgs(branch), { cwd: dir, encoding: "utf8", env: { PATH: `${dir}:${process.env.PATH}`, OUT: join(dir, "out"), ...env } });
+    return { r, asked: readFileSync(join(dir, "out"), "utf8").trim().split("\n").map((x) => x.replace(/ --(state|limit|json) \S+/g, "")) };
+  };
+  assert.deepEqual(read("export").asked, ["pr list --head export"]);
+  assert.deepEqual(read("feat/a b;c").asked, ["pr list --head feat/a b;c"]);
+  assert.deepEqual(read("export-2", "refs/heads/export").asked, ["pr list --head export-2"], "new work from another branch");
+  assert.deepEqual(read("ann/main", "refs/heads/main").asked, ["pr list --head ann/main", "pr list --head main"], "as gh names a fork's main");
+  const itself = read("any", "refs/pull/42/head");
+  assert.deepEqual(itself.asked, ["pr view 42"]);
+  assert.equal(parseBranch("any", itself.r.stdout).number, 42);
+  const failed = read("export", null, { FAIL: "1" }).r;
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /offline/);
+});
+
+test("a branch's pull request is one that the PRs panel would match with its checkout", () => {
+  const number = (pulls, branch = "export", config = CONFIG) => parseBranch(branch, answer(pulls, config).stdout)?.number ?? null;
+  assert.equal(number([listed()]), 42);
+  assert.equal(number([]), null);
+  assert.equal(number([listed({ number: 7, headRepositoryOwner: { login: "stranger" } })]), null, "a fork's branch with the same name");
+  assert.equal(number([listed({ headRepository: null, headRepositoryOwner: null })]), null, "a deleted fork");
+  assert.equal(number([listed()], "export-2", `${CONFIG}branch.export-2.remote origin\nbranch.export-2.merge refs/heads/export\n`), null);
+  // An open one first, else the newest.
+  assert.equal(number([listed({ number: 9, state: "CLOSED" }), listed({ number: 8 })]), 8);
+  assert.equal(number([listed({ number: 8, state: "MERGED" }), listed({ number: 9, state: "CLOSED" })]), 9);
+});
+
+test("the state of a branch's pull request", () => {
   const url = "https://github.com/acme/shop/pull/42";
-  const pr = (statusCheckRollup, state = "OPEN") => parsePr(JSON.stringify({ number: 42, url, state, statusCheckRollup }));
+  const pr = (statusCheckRollup, state = "OPEN") => parseBranch("export", answer([listed({ statusCheckRollup, state })]).stdout);
   const run = (name, conclusion, startedAt = "2026-01-01T10:00:00Z") =>
     ({ workflowName: "ci", name, status: conclusion ? "COMPLETED" : "IN_PROGRESS", conclusion: conclusion ?? "", startedAt });
   assert.deepEqual(pr([]), { number: 42, url, state: null });
@@ -49,12 +92,11 @@ test("the branch's pull request and its checks", () => {
 test("a failed read keeps the last pull request and its time, a branch without one clears it", () => {
   const value = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed" }, last = { value, at: 1 };
   const failed = (stderr) => ({ code: 1, stdout: "", stderr });
-  assert.deepEqual(prAfter(failed("error connecting to api.github.com"), last, 2), last);
-  assert.deepEqual(prAfter(null, last, 2), last); // It timed out, or the machine can't be reached.
-  assert.deepEqual(prAfter({ code: 0, stdout: "not JSON", stderr: "" }, last, 2), last);
-  assert.deepEqual(prAfter(failed('no pull requests found for branch "main"\n'), last, 2), { value: null, at: 2 });
-  const merged = JSON.stringify({ ...value, state: "MERGED", statusCheckRollup: [] });
-  assert.deepEqual(prAfter({ code: 0, stdout: merged, stderr: "" }, last, 2), { value: { ...value, state: "merged" }, at: 2 });
+  assert.deepEqual(prAfter("export", failed("error connecting to api.github.com"), last, 2), last);
+  assert.deepEqual(prAfter("export", null, last, 2), last); // It timed out, or the machine can't be reached.
+  assert.deepEqual(prAfter("export", { code: 0, stdout: "not JSON", stderr: "" }, last, 2), last);
+  assert.deepEqual(prAfter("export", answer([]), last, 2), { value: null, at: 2 });
+  assert.deepEqual(prAfter("export", answer([listed({ state: "MERGED" })]), last, 2), { value: { ...value, state: "merged" }, at: 2 });
 });
 
 const node = (more = {}) => ({

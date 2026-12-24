@@ -9,7 +9,7 @@
 //   shared("status.linear.want.pulls")   { at, ids, urls }: the same, set by the PRs panel, with the addresses of the
 //                             pull requests to get the linked issues of in attached.
 //   shared("status.github")   the pull requests by branch, each { number, url, state } or null. A branch is
-//                             JSON.stringify([machine, checkout, branch]). See parsePr in github.js.
+//                             JSON.stringify([machine, checkout, branch]). See parseBranch in github.js.
 //   shared("status.github.at")   when gh last answered, by branch.
 //   shared("status.github.want")   the branches to read, set by the mod that shows them.
 //   shared("status.pulls")   { mine, reviews, error, at, cwd, on }: your open pull requests and those that request your
@@ -27,7 +27,7 @@
 import { div } from "gpui-kit";
 import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window, writeTextFile } from "herdr";
 import { location } from "../shared/herdr.js";
-import { PR, SEARCHES, prAfter, pullsAfter, pullsArgs } from "./github.js";
+import { SEARCHES, branchArgs, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 import { parseSettings, patched } from "./settings.js";
 
@@ -116,10 +116,10 @@ export default class Status {
   readPr(cx, branch, now) {
     const last = this.prs.get(branch);
     if (last && (last.running || (!now && Date.now() - last.at < PR_POLL))) return;
-    const next = { at: Date.now(), running: true, read: last?.read ?? { value: null, at: null } }, [on, cwd] = JSON.parse(branch);
+    const next = { at: Date.now(), running: true, read: last?.read ?? { value: null, at: null } }, [on, cwd, name] = JSON.parse(branch);
     this.prs.set(branch, next);
     cx.spawn(async () => {
-      next.read = prAfter(await exec("sh", ["-c", PR], { cwd, on }).catch(() => null), next.read);
+      next.read = prAfter(name, await exec("sh", branchArgs(name), { cwd, on }).catch(() => null), next.read);
       next.running = false;
       publish("status.github", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.read.value])));
       publish("status.github.at", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.read.at])));

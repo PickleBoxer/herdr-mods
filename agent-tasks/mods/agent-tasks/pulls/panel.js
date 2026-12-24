@@ -8,7 +8,8 @@ import { agents, checking, exec, home, panes, run, setShared, shared, spaces, te
 import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
 import { branchKeys, pullIssue } from "../shared/issues.js";
-import { CHECKOUTS, agentIn, agentOn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
+import { checkoutOf } from "../shared/pulls.js";
+import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
 const POLL = 30_000;
