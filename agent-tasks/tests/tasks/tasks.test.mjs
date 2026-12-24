@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, ut
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CREATE, SCRIPT, TRASH, byStatus, issueTask, newTask, parseOutput, parsePlan, parseSource, parseTodo, issueKeys, taskIssue } from "../../mods/agent-tasks/tasks/tasks.js";
+import { CREATE, SCRIPT, TRASH, byStatus, issueTask, newTask, parseOutput, parsePlan, parseSource, parseTodo, sourceKey } from "../../mods/agent-tasks/tasks/tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -113,7 +113,7 @@ test("reads every checkout: this one first, the branch's task first", (t) => {
   git("worktree", "add", "-q", "-b", "feat/eng-12-b", tree);
   add(main, "on-main", { "todo.md": "# On main\nStatus: in-progress\n- [ ] a" });
   add(tree, "a-other", { "todo.md": "# Other (ENG-123)\n- [ ] a" });
-  add(tree, "eng-12-b", { "todo.md": "- [ ] a", "plan.md": "## Overview\nWhy." });
+  add(tree, "eng-12-b", { "todo.md": "Branch: feat/eng-12-b\n- [ ] a", "plan.md": "## Overview\nWhy." });
   add(tree, "no-todo", { "plan.md": "x" });
 
   const read = (cwd) => parseOutput(spawnSync("sh", ["-c", SCRIPT], { cwd, encoding: "utf8" }).stdout);
@@ -158,12 +158,11 @@ test("creates a task's folder once, out of git", (t) => {
   assert.equal(readFileSync(file, "utf8"), "# It's \"$HOME\" %s\n");
 });
 
-test("an issue's task: by its source or folder, not by the checked-out branch", () => {
+test("an issue's task: only by its source", () => {
   const task = (slug, source = null) => ({ slug, source, branch: "ana/eng-1-x" });
-  const named = task("export", `ENG-1 (${linear.url})`), old = task("old", "OLD-9"), folder = task("eng-1-x"), other = task("other");
+  const named = task("export", `ENG-1 (${linear.url})`), old = task("old", "OLD-9"), other = task("eng-1-x");
   assert.equal(issueTask(linear, [other, named]), named);
   assert.equal(issueTask(linear, [other, old]), old, "by a key from before it moved");
-  assert.equal(issueTask(linear, [other, folder]), folder);
   assert.equal(issueTask(linear, [other]), null);
 });
 
@@ -204,18 +203,13 @@ test("the source's name and web address", () => {
   assert.deepEqual(parseSource(null), { label: null, url: null });
 });
 
-test("the Linear issue a task is about", () => {
-  const keys = (source, slug = "export", branch = null) => issueKeys({ source, slug, branch }).map((x) => x.key);
-  assert.deepEqual(keys("ENG-123 (https://linear.app/acme/issue/ENG-123/export)", "ops-1-x"), ["ENG-123"]);
-  assert.deepEqual(keys("https://linear.app/acme/issue/eng-9"), ["ENG-9"]);
-  assert.deepEqual(keys("ENG-5"), ["ENG-5"]);
-  // Another tracker's issue isn't in Linear.
-  assert.deepEqual(keys("ENG-5 (https://acme.atlassian.net/browse/ENG-5)", "eng-5-x", "eng-5"), []);
-  assert.deepEqual(keys("a talk with Ana", "eng-5-x"), []);
-  assert.deepEqual(keys(null, "eng-123-export", "feat/utf-8-ops-7"), ["ENG-123", "UTF-8", "OPS-7"]);
-  assert.deepEqual(keys(null, "export", "main"), []);
-  assert.deepEqual(issueKeys({ source: "ENG-5" }), [{ key: "ENG-5", by: "source" }]);
-  assert.deepEqual(issueKeys({ source: null, slug: "eng-1-x", branch: "eng-1-ops-7" }), [{ key: "ENG-1", by: "folder" }, { key: "OPS-7", by: "branch" }]);
+test("the Linear key in a source", () => {
+  assert.equal(sourceKey("ENG-123 (https://linear.app/acme/issue/ENG-123/export)"), "ENG-123");
+  assert.equal(sourceKey("https://linear.app/acme/issue/eng-9"), "ENG-9");
+  assert.equal(sourceKey("ENG-5"), "ENG-5");
+  assert.equal(sourceKey("ENG-5 (https://acme.atlassian.net/browse/ENG-5)"), null, "another tracker's issue isn't in Linear");
+  assert.equal(sourceKey("a talk with Ana"), null);
+  assert.equal(sourceKey(null), null);
 });
 
 test("a task's own branch comes before the checked-out one", () => {
@@ -228,18 +222,4 @@ test("a task's own branch comes before the checked-out one", () => {
     ["old", "feat/export", true],
     ["fenced", "feat/export", true],
   ]);
-});
-
-test("a task's issue: from its source, else its folder, else its branch, also by an old key", () => {
-  const issue = (id, uuid, previous = []) => ({ id, uuid, previous });
-  const other = issue("ENG-2", "u-other"), named = [issue("OPS-7", "u-moved", ["ENG-1"]), other, issue("ENG-3", "u-third")];
-  const on = (task, data = { named, issues: [] }) => { const match = taskIssue(task, data); return match && [match.issue.uuid, match.by]; };
-  const url = "https://linear.app/acme/issue/ENG-1/export";
-  assert.deepEqual(on({ source: url, slug: "eng-2-x", branch: "eng-3" }), ["u-moved", "source"]);
-  assert.deepEqual(on({ source: null, slug: "eng-1-x", branch: "eng-3" }), ["u-moved", "folder"]);
-  assert.deepEqual(on({ source: null, slug: "utf-8", branch: "feat/eng-3" }), ["u-third", "branch"]);
-  assert.deepEqual(on({ source: null, slug: "eng-2-x", branch: null }, { named: [], issues: [other] }), ["u-other", "folder"]);
-  // A source that Linear doesn't know isn't replaced by a guess.
-  assert.equal(on({ source: "https://linear.app/acme/issue/ENG-99", slug: "eng-2-x", branch: "eng-3" }), null);
-  assert.equal(on({ source: null, slug: "eng-2-x", branch: null }, null), null);
 });

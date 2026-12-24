@@ -7,9 +7,10 @@ import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, sett
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openUrl, startAgent } from "../shared/herdr.js";
+import { issueByKey } from "../shared/issues.js";
 import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
-import { SCRIPT, TRASH, byStatus, issueKeys, parseOutput, parseSource, taskIssue } from "./tasks.js";
+import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;
@@ -117,7 +118,7 @@ export default class Tasks {
   wantIssues() {
     if (this.shown !== key() || !shared("status.linear")?.key) return;
     const { cwd, on } = location();
-    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.tasks.flatMap(issueKeys).map((x) => x.key))].slice(0, 100) };
+    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.tasks.map((x) => sourceKey(x.source)).filter(Boolean))].slice(0, 100) };
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
@@ -129,7 +130,7 @@ export default class Tasks {
     if (JSON.stringify(shared("status.github.want")) !== JSON.stringify(want)) setShared("status.github.want", want);
   }
 
-  issueOf(task) { return taskIssue(task, shared("status.linear"))?.issue ?? null; }
+  issueOf(task) { return issueByKey(shared("status.linear"), sourceKey(task.source)); }
 
   // The first task in progress starts unfolded, with its notes.
   startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
@@ -299,7 +300,7 @@ export default class Tasks {
     const open = this.isOpen(task), notesOpen = this.folds.get(notesKey) ?? this.startsOpen(task);
     const row = this.taskRow(t, task, key, open, agent);
     if (!open) return [row];
-    const issue = this.issueOf(task), source = parseSource(task.source), label = source.label ?? issue?.id, url = source.url ?? issue?.url;
+    const issue = this.issueOf(task), source = parseSource(task.source), label = source.label, url = source.url ?? issue?.url;
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
     const stateColor = { started: t.working, completed: t.ansi2 }[issue?.type] ?? t.dim;
     const changes = task.onBranch ? this.branches.get(changesKey(task))?.value : null, pr = shared("status.github")?.[prKey(task)];

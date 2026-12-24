@@ -11,15 +11,14 @@
 //   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others
 //   byStatus       tasks in progress first, then open, then done
 //   parseSource    a "Source:" value as its name and web address
-//   issueKeys      the Linear issue keys a task may be about
-//   taskIssue      its Linear issue
+//   sourceKey      the Linear issue key in a "Source:" value
 //   issueTask      the task of a Linear issue
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/tasks.test.mjs` can run it.
 
 import { WORKTREES, parseWorktrees } from "../shared/checkouts.js";
-import { isIssue, issueByKey, keysIn } from "../shared/issues.js";
+import { isIssue } from "../shared/issues.js";
 
 // Records start with \x1e and a letter: C current checkout, W, B and G a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`${WORKTREES}
@@ -167,12 +166,6 @@ export function parsePlan(text) {
   };
 }
 
-// Whether a task without a "Branch:" has a tracker key of the checked-out one (feat/eng-123-export) in its slug or source.
-function hasKey(task) {
-  return (task.branch?.match(/[a-z][a-z0-9]*-\d+/gi) ?? [])
-    .some((key) => new RegExp(`(^|[^a-z0-9])${key}(?!\\d)`, "i").test(`${task.slug} ${task.source ?? ""}`));
-}
-
 // SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first. A task's branch is
 // the one in its todo.md, else the checked-out one, and onBranch is whether that one is checked out.
 export function parseOutput(output) {
@@ -187,7 +180,7 @@ export function parseOutput(output) {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
       const todo = parseTodo(body), branch = todo.branch ?? checkout.branch, onBranch = branch === checkout.branch;
       task = { dir, slug, checkout: checkout.path, rebasing: checkout.rebasing, updated: null, overview: null, ...todo, branch, onBranch };
-      if (todo.branch ? onBranch : hasKey(task)) own.add(task);
+      if (todo.branch && onBranch) own.add(task);
       tasks.push(task);
     } else if (kind === "M") {
       task.updated = Number(value) * 1000 || null;
@@ -219,23 +212,13 @@ export function parseSource(source) {
   return { label: label || null, url };
 }
 
-// The Linear issue keys a task may be about as { key, by }, the likeliest first: by its "source", else its "folder"'s
-// name, else its "branch". Names like utf-8 look like keys too, so only one that Linear knows counts.
-export function issueKeys({ source, slug, branch }) {
+// The key of the Linear issue in a "Source:" value, such as ENG-123, or null. Another tracker's address has none.
+export function sourceKey(source) {
   const { label, url } = parseSource(source);
-  if (url && !/^https?:\/\/linear\.app\//i.test(url)) return [];
-  // A source is explicit, so without an issue in it the folder and the branch don't count.
-  if (source) {
-    const key = url?.match(/\/issue\/([a-z][a-z0-9]*-\d+)/i)?.[1] ?? label?.match(/^[a-z][a-z0-9]*-\d+\b/i)?.[0];
-    return key ? [{ key: key.toUpperCase(), by: "source" }] : [];
-  }
-  const folder = slug?.match(/^[a-z][a-z0-9]*-\d+(?=-|$)/i)?.[0].toUpperCase();
-  return [...(folder ? [{ key: folder, by: "folder" }] : []),
-    ...[...new Set(keysIn(branch))].filter((key) => key !== folder).map((key) => ({ key, by: "branch" }))];
+  if (url && !/^https?:\/\/linear\.app\//i.test(url)) return null;
+  const key = url?.match(/\/issue\/([a-z][a-z0-9]*-\d+)/i)?.[1] ?? label?.match(/^[a-z][a-z0-9]*-\d+\b/i)?.[0];
+  return key?.toUpperCase() ?? null;
 }
 
-// A task's Linear issue as { issue, by }, with by from issueKeys, or null. Data is shared("status.linear").
-export const taskIssue = (task, data) => issueKeys(task).map(({ key, by }) => ({ issue: issueByKey(data, key), by })).find((x) => x.issue) ?? null;
-
-// The task of an issue, or null. Not by the branch: without a "Branch:", that is only the checked-out one.
-export const issueTask = (issue, tasks) => tasks.find((task) => issueKeys(task).some(({ key, by }) => by !== "branch" && isIssue(issue, key))) ?? null;
+// The task of an issue, or null.
+export const issueTask = (issue, tasks) => tasks.find((task) => isIssue(issue, sourceKey(task.source))) ?? null;
