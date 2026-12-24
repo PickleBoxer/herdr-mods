@@ -21,9 +21,3 @@ export function flagChanges(saved, texts) {
   }
   return found;
 }
-
-// The agent that starts, from knownAgents(): the picked one when it's installed, else the usual one. The panels pick the same way.
-export function startedAgent(known, picked) {
-  const installed = known.filter((a) => a.installed);
-  return installed.find((a) => a.key === picked) ?? installed.find((a) => a.key === "claude") ?? installed[0] ?? null;
-}

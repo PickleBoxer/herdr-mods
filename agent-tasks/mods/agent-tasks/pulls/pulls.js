@@ -55,9 +55,3 @@ export function message(data, repos) {
   if (repos === null) return "Cannot read this folder's repos";
   return repos?.length === 0 ? "No repo with a remote in this folder" : "No open pull requests or review requests in this repo";
 }
-
-// How long ago a time in ms was: "just now", "5m ago", "3h ago".
-export function ago(ms, now = Date.now()) {
-  const m = Math.floor((now - ms) / 60_000);
-  return m < 1 ? "just now" : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ago`;
-}

@@ -4,11 +4,12 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, checking, exec, home, knownAgents, notify, openOverlay, panes, run, setShared, shared, spaces, theme, window } from "herdr";
-import { CHECKOUTS, PROMPTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
-import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
+import { agents, checking, exec, home, panes, run, setShared, shared, spaces, theme, window } from "herdr";
+import { ago } from "../shared/ago.js";
+import { openUrl, startAgent } from "../shared/herdr.js";
+import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
+import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
-const OPEN_URL = 'open "$1" || xdg-open "$1"';
 const POLL = 30_000;
 
 // The shown space's machine, and the panes there with their folder and space.
@@ -37,8 +38,6 @@ export default class Pulls {
     this.repos = {}; // The repos of each folder's remotes, from parseRepos. Null when they can't be read.
     this.starting = false;
     if (checking()) return;
-    // For the settings dialog, which can't import them. Setting a shared value redraws every mod, so only when it changed.
-    if (JSON.stringify(shared("pulls.prompts")) !== JSON.stringify(PROMPTS)) setShared("pulls.prompts", PROMPTS);
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
     // Polled: a checkout can switch branches at any time.
     cx.timer.every(POLL, (cx) => this.readCheckouts(cx));
@@ -79,21 +78,8 @@ export default class Pulls {
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
   start(job, x, checkout, cx) {
-    if (this.starting) return;
-    this.starting = true;
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
-    cx.spawn(async () => {
-      try {
-        const settings = shared("status.settings") ?? {}, tab = jobTab(job, x, checkout, await knownAgents({ on }), settings);
-        if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
-        else {
-          const { text, ...args } = tab, start = { space, ...args };
-          if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings", start, text } });
-          else run("tab.new", start);
-        }
-      } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
-      this.starting = false;
-    });
+    startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings));
   }
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
@@ -158,7 +144,7 @@ export default class Pulls {
         .child(field("Branch", [x.branch, "muted"]))
         .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
-        .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => exec("sh", ["-c", OPEN_URL, "sh", x.url])))
+        .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent in this checkout: ${agent.status}`,
           () => run("agent.focus", { terminal: agent.address })))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>

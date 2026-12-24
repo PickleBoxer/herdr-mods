@@ -1,9 +1,8 @@
 // node --test agent-tasks/tests/tasks/agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PROMPTS, agentsOn, fixesCi, namedTask, question, startTab } from "../../mods/agent-tasks/tasks/agents.js";
+import { agentsOn, fixesCi, namedTask, question, startTab } from "../../mods/agent-tasks/tasks/agents.js";
 import { parseCheckouts } from "../../mods/agent-tasks/tasks/tasks.js";
-import { PROMPTS as PULLS_PROMPTS } from "../../mods/agent-tasks/pulls/checkouts.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
   const output = "\x1eC/r\n\x1eW/r\n\x1eW/r/trees/a\n\x1eBfeat/a\n\x1eW/r/trees/empty\n";
@@ -90,11 +89,6 @@ test("your instructions replace the default ones, and the panel still knows the 
   assert.match(fix.argv[1], /^Fix CI for the task in \.agents\/tasks\/eng-1-a\/\. .*Look at https:\/\/github\.com\/acme\/shop\/pull\/42 and ask me\.$/);
   assert.deepEqual([start, fix].map(namedTask), ["eng-1-a", "eng-1-a"]);
   assert.deepEqual([start, fix].map(fixesCi), [false, true]);
-});
-
-test("Fix CI has the same default as in the PRs panel", () => {
-  const text = (prompts) => prompts.find((x) => x.id === "fixCi");
-  assert.deepEqual(text(PROMPTS), text(PULLS_PROMPTS));
 });
 
 test("starts Claude Code on a task, else the first installed agent", () => {

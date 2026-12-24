@@ -3,16 +3,17 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, agents, focused, checking, exec, hc, knownAgents, notify, openOverlay, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
-import { PROMPTS, agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
+import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
+import { ago } from "../shared/ago.js";
+import { location, openUrl, startAgent } from "../shared/herdr.js";
+import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
-import { SCRIPT, TRASH, ago, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
+import { SCRIPT, TRASH, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
-const OPEN_URL = 'open "$1" || xdg-open "$1"';
 // Below this width (at zoom 1) the row has no progress bar, so the title keeps its room.
 const BAR_MIN_WIDTH = 320;
 const NOTE = {
@@ -24,13 +25,6 @@ const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.st
 const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const chevron = (open) => icon(open ? "chevron-down" : "chevron-right", 12);
 
-// The focused pane's folder and machine, as in the changes mod.
-function location() {
-  const space = spaces().find((s) => s.active), f = focused();
-  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
-  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
-}
 const key = () => JSON.stringify(location());
 // Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
 const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch]);
@@ -70,8 +64,6 @@ export default class Tasks {
     this.readAt = 0;
     this.starting = false;
     if (checking()) return;
-    // For the settings dialog, which can't import them. Setting a shared value redraws every mod, so only when it changed.
-    if (JSON.stringify(shared("agent-tasks.prompts")) !== JSON.stringify(PROMPTS)) setShared("agent-tasks.prompts", PROMPTS);
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
     cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); } });
   }
@@ -211,21 +203,7 @@ export default class Tasks {
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
   start(task, cx, pr = null) {
-    if (this.starting) return;
-    this.starting = true;
-    const space = spaces().find((s) => s.active), { on } = location();
-    cx.spawn(async () => {
-      try {
-        const settings = shared("status.settings") ?? {}, tab = startTab(task, await knownAgents({ on }), pr, settings);
-        if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
-        else {
-          const { text, ...args } = tab, start = { space: space.id, ...args };
-          if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings", start, text } });
-          else run("tab.new", start);
-        }
-      } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
-      this.starting = false;
-    });
+    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, pr, settings));
   }
 
   rowButton(t, id, label, glyph, click) {
@@ -306,7 +284,7 @@ export default class Tasks {
       .when(add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${add}`)))
       .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
       .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Open the pull request")
-        .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", pr.url]))
+        .on_click(() => openUrl(pr.url))
         .child(div().text_color(t.accent).child(`#${pr.number}`))
         .when(Boolean(pr.state) && !fixable, (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))))
       .when(fixable, (el) => el.child(div().id(`fix-${task.dir}`).px(5).py(1).flex_none().rounded(5).cursor_pointer()
@@ -331,7 +309,7 @@ export default class Tasks {
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
           .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(issue?.title ?? url)
-            .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", url])))))
+            .on_click(() => openUrl(url)))))
         .when(Boolean(issue), (el) => el.child(div().id(`state-${task.dir}`).max_w(110).flex_none().truncate().text_color(stateColor)
           .tooltip(`${issue.state} in Linear`).child(issue.state)))
         .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))

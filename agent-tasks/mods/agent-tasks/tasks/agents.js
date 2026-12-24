@@ -1,6 +1,8 @@
 // Which agent the Tasks panel shows on each task, what it asks, and how the panel starts one.
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/agents.test.mjs` can run it.
 
+import { FIX_CI, agentArgv } from "../shared/agent.js";
+
 // The deepest checkout a folder is in, because a worktree can sit inside another.
 const checkoutOf = (checkouts, cwd) => checkouts.filter((c) => cwd === c || cwd?.startsWith(`${c}/`))
   .sort((a, b) => b.length - a.length)[0];
@@ -47,23 +49,13 @@ export function agentsOn(tasks, checkouts, agents) {
 }
 
 // The messages the settings dialog can change, by id. The opening line stays, because namedTask and fixesCi find the
-// task in it. {url} in the Fix CI text becomes the pull request's address. The PRs panel has the same Fix CI prompt.
+// task in it. {url} in the Fix CI text becomes the pull request's address.
 export const PROMPTS = [
   { id: "continueTask", name: "Continue task", opening: "Continue the task in .agents/tasks/, with its folder",
     text: "Read its todo.md first, and plan.md if there is one." },
-  { id: "fixCi", name: "Fix CI", opening: "Checks failed on, with the pull request's address",
-    text: 'Find them with "gh pr checks {url}" and read their logs with "gh run view --log-failed". Fix only what made them fail.' },
+  FIX_CI,
 ];
 const textOf = (id, changed) => changed[id] ?? PROMPTS.find((x) => x.id === id).text;
-
-// The agent to start and its argv: the person's choice when it's installed, else Claude Code, else the agent started
-// most. Undefined without one. Args has the flags by agent. The same in all three panels, because a mod can't import
-// files of another one.
-function agentArgv(known, { agent, args = {} }) {
-  const installed = known.filter((a) => a.installed);
-  const pick = installed.find((a) => a.key === agent) ?? installed.find((a) => a.key === "claude") ?? installed[0];
-  return pick && [...pick.run, ...(args[pick.key] ?? [])];
-}
 
 // The tab.new arguments that start an agent on a task, or on the failed checks of its pull request. Null without an
 // agent. `known` is Herdr's knownAgents(), `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit

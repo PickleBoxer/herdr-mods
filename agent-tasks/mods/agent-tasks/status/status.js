@@ -23,7 +23,8 @@
 //   shared("status.refreshing")   whether that still runs.
 
 import { div } from "gpui-kit";
-import { appHome, checking, closeOverlay, exec, focused, nextCommand, openOverlay, panes, readTextFile, setShared, shared, spaces, window, writeTextFile } from "herdr";
+import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window, writeTextFile } from "herdr";
+import { location } from "../shared/herdr.js";
 import { PR, SEARCHES, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 import { parseSettings, patched } from "./settings.js";
@@ -32,14 +33,6 @@ const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000, PULLS_POLL = 180_00
 
 // What the last refresh was for: the focused folder and what mods want.
 const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want"), shared("status.refresh"), shared("status.settings.update")?.at]); };
-
-// The focused pane's folder and machine, as in agent-tasks.
-function location() {
-  const space = spaces().find((s) => s.active), f = focused();
-  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
-  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
-}
 
 // Setting a shared value redraws every mod, so only when it changed.
 function publish(key, value) {

@@ -151,12 +151,6 @@ function onBranch(task) {
     .some((key) => new RegExp(`(^|[^a-z0-9])${key}(?!\\d)`, "i").test(`${task.slug} ${task.source ?? ""}`));
 }
 
-// How long ago a time in ms was: "just now", "5m ago", "3h ago", "2d ago".
-export function ago(ms, now = Date.now()) {
-  const m = Math.floor((now - ms) / 60_000);
-  return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
-}
-
 // SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first.
 export function parseOutput(output) {
   let current = null, checkout = null, task = null;

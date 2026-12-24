@@ -1,14 +1,19 @@
-// The settings dialog: which agent the panels start, with which flags, and what they tell it. The panels share their
-// prompts (shared "linear.prompts" and others), and the status mod saves the changes (shared "status.settings.update").
+// The settings dialog: which agent the panels start, with which flags, and what they tell it.
+// The status view saves the changes (shared "status.settings.update").
 // With the prop start it is the dialog in start.js instead.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { checking, closeOverlay, home, knownAgents, props, setShared, shared, theme } from "herdr";
-import { changes, flagChanges, startedAgent } from "./prompts.js";
+import { PROMPTS as LINEAR } from "../linear/issues.js";
+import { PROMPTS as PULLS } from "../pulls/checkouts.js";
+import { agentToStart } from "../shared/agent.js";
+import { PROMPTS as TASKS } from "../tasks/agents.js";
+import { changes, flagChanges } from "./prompts.js";
 import { StartMessage } from "./start.js";
 
-const PROMPTS = ["agent-tasks.prompts", "linear.prompts", "pulls.prompts"];
+// Two panels have Fix CI, so each id once.
+const PROMPTS = [...new Map([...TASKS, ...LINEAR, ...PULLS].map((x) => [x.id, x])).values()];
 
 export default class AgentSettings {
   init(cx) {
@@ -16,9 +21,7 @@ export default class AgentSettings {
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.saving = null; // The at of the update that status is writing.
-    // Two panels have Fix CI, so each id once.
-    this.prompts = [...new Map(PROMPTS.flatMap((key) => shared(key) ?? []).map((x) => [x.id, x])).values()];
-    this.tab = this.prompts[0]?.id; // The prompt that shows. Edits in the others stay until Save or Cancel.
+    this.tab = PROMPTS[0].id; // The prompt that shows. Edits in the others stay until Save or Cancel.
     const { prompts: saved = {}, agent = null, flags = {}, editBeforeStart = false } = shared("status.settings") ?? {};
     this.agent = agent; // Null is automatic.
     this.editFirst = editBeforeStart;
@@ -32,7 +35,7 @@ export default class AgentSettings {
       this.known = known;
       cx.notify();
     });
-    this.fields = new Map(this.prompts.map(({ id, text }) => {
+    this.fields = new Map(PROMPTS.map(({ id, text }) => {
       const field = TextareaState.new({ rows: 5 });
       field.set_value(saved[id] ?? text);
       field.on("change", (_e, cx) => cx.notify());
@@ -44,7 +47,7 @@ export default class AgentSettings {
 
   save(cx) {
     const texts = Object.fromEntries([...this.fields].map(([id, field]) => [id, field.value()]));
-    const saved = shared("status.settings"), prompts = changes(this.prompts, saved?.prompts ?? {}, texts);
+    const saved = shared("status.settings"), prompts = changes(PROMPTS, saved?.prompts ?? {}, texts);
     const flags = flagChanges(saved?.flags ?? {}, Object.fromEntries([...this.flags].map(([key, field]) => [key, field.value()])));
     const agent = this.agent !== (saved?.agent ?? null), editFirst = this.editFirst !== (saved?.editBeforeStart ?? false);
     if (!agent && !editFirst && !Object.keys({ ...prompts, ...flags }).length) return this.close();
@@ -56,7 +59,7 @@ export default class AgentSettings {
 
   // The installed agents, and the saved one when it isn't, because it can be on another machine.
   agents(t) {
-    const known = this.known ?? [], started = startedAgent(known, this.agent), missing = Boolean(this.agent) && Boolean(this.known) && started?.key !== this.agent;
+    const known = this.known ?? [], started = agentToStart(known, this.agent), missing = Boolean(this.agent) && Boolean(this.known) && started?.key !== this.agent;
     const shown = known.filter((a) => a.installed || a.key === this.agent), key = this.agent ?? started?.key;
     const name = known.find((a) => a.key === key)?.name ?? key;
     const row = (label, control) => h_flex().gap(12).items_start().child(div().w(56).pt(5).flex_none().text_size(12).text_color(t.dim).child(label))
@@ -80,7 +83,7 @@ export default class AgentSettings {
 
   // A dot marks the prompts that differ from their default.
   tabs(t) {
-    return h_flex().gap(2).children(this.prompts.map((x) => h_flex().id(`settings-tab-${x.id}`).h(26).px(8).gap(5).flex_none().items_center()
+    return h_flex().gap(2).children(PROMPTS.map((x) => h_flex().id(`settings-tab-${x.id}`).h(26).px(8).gap(5).flex_none().items_center()
       .rounded(7).text_size(12).cursor_pointer().text_color(this.tab === x.id ? t.foreground : t.muted)
       .when(this.tab === x.id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => { this.tab = x.id; cx.notify(); }).child(x.name)
@@ -104,10 +107,8 @@ export default class AgentSettings {
     const t = theme(), settings = shared("status.settings");
     if (this.saving && settings?.saved === this.saving) { this.saving = null; cx.spawn(async () => this.close()); }
     const failed = this.saving && settings?.failed?.at === this.saving ? settings.failed.error : null;
-    const problem = failed ? `Not saved. ${failed}` : !settings ? "Settings aren't loaded. They need the status mod in this layout."
-      : settings.error ? `Cannot use ${settings.file.replace(`${home()}/`, "~/")}: ${settings.error}`
-      : !this.prompts.length ? "No prompts found. Open the Tasks panel once, then try again." : null;
-    const canSave = Boolean(settings) && this.prompts.length > 0;
+    const problem = failed ? `Not saved. ${failed}` : !settings ? "Settings aren't loaded. They need the status view in this layout."
+      : settings.error ? `Cannot use ${settings.file.replace(`${home()}/`, "~/")}: ${settings.error}` : null;
     const button = (id, label, solid, click) => h_flex().id(id).h(32).px(14).items_center().rounded(8).text_size(12)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).cursor_pointer().on_click(click).child(label);
     return v_flex().id("agent-settings").track_focus(this.handle).w_full().bg(t.popover).text_color(t.foreground).text_size(13)
@@ -119,9 +120,9 @@ export default class AgentSettings {
         .when(Boolean(problem), (el) => el.child(div().text_size(12).text_color(failed || settings?.error ? t.blocked : t.dim).child(problem)))
         .child(this.agents(t))
         .child(div().h(1).my(4).bg(t.border))
-        .when(this.prompts.length > 0, (el) => el.child(this.tabs(t)).child(this.prompt(t, this.prompts.find((x) => x.id === this.tab)))))
+        .child(this.tabs(t)).child(this.prompt(t, PROMPTS.find((x) => x.id === this.tab))))
       .child(h_flex().px(20).py(12).gap(8).justify_end().border_t(1).border_color(t.border)
         .child(button("settings-cancel", "Cancel", false, () => this.close()))
-        .when(canSave, (el) => el.child(button("settings-save", "Save", true, (_e, cx) => this.save(cx)))));
+        .when(Boolean(settings), (el) => el.child(button("settings-save", "Save", true, (_e, cx) => this.save(cx)))));
   }
 }

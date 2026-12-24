@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PROMPTS, TABS, ago, filtered, inTab, shownIssue, sorted, startTab } from "../../mods/agent-tasks/linear/issues.js";
+import { PROMPTS, TABS, filtered, inTab, shownIssue, sorted, startTab } from "../../mods/agent-tasks/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -54,11 +54,6 @@ test("your instructions replace the default ones, but not the opening line", () 
   const opening = "Work on Linear issue ENG-1: Export orders\nhttps://linear.app/a/issue/ENG-1\n\n";
   assert.equal(startTab(issue, "/repo", known).task, opening + PROMPTS[0].text);
   assert.equal(startTab(issue, "/repo", known, { prompts: { startIssue: "Read {url} and plan. $&" } }).task, `${opening}Read ${issue.url} and plan. $&`);
-});
-
-test("how long ago the issues were read", () => {
-  const now = 100 * 3600_000, minutes = (n) => ago(now - n * 60_000, now);
-  assert.deepEqual([minutes(0), minutes(5), minutes(125)], ["just now", "5m ago", "2h ago"]);
 });
 
 test("starts the agent you chose with its flags, else the usual one", () => {

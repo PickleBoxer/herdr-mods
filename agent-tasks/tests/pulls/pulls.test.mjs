@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/pulls/pulls.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, ago, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "../../mods/agent-tasks/pulls/pulls.js";
+import { TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "../../mods/agent-tasks/pulls/pulls.js";
 
 const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });
 const data = (mine, reviews, error = null) => ({ mine, reviews, error, at: 1 });
@@ -38,11 +38,6 @@ test("only the pull requests of these repos, also when a repo is only the fork t
   assert.deepEqual(numbers(["acme/shop", "acme/other"]), [42, 7]);
   assert.deepEqual(numbers([]), []);
   assert.deepEqual(numbers(undefined), []);
-});
-
-test("how long ago the pull requests were read", () => {
-  const now = 100 * 3600_000, minutes = (n) => ago(now - n * 60_000, now);
-  assert.deepEqual([minutes(0), minutes(5), minutes(125)], ["just now", "5m ago", "2h ago"]);
 });
 
 const pull = (more = {}) => ({ repo: "acme/shop", number: 42, title: "Export orders", url: "u42", author: "ann", branch: "export",

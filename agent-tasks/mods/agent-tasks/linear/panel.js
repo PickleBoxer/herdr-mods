@@ -2,10 +2,11 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { checking, exec, knownAgents, notify, openOverlay, run, setShared, shared, spaces, theme } from "herdr";
-import { PROMPTS, TABS, ago, filtered, inTab, shownIssue, startTab } from "./issues.js";
+import { checking, setShared, shared, spaces, theme } from "herdr";
+import { ago } from "../shared/ago.js";
+import { openUrl, startAgent } from "../shared/herdr.js";
+import { TABS, filtered, inTab, shownIssue, startTab } from "./issues.js";
 
-const OPEN_URL = 'open "$1" || xdg-open "$1"';
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
 
 export default class Linear {
@@ -16,8 +17,6 @@ export default class Linear {
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
     if (checking()) return;
-    // For the settings dialog, which can't import them. Setting a shared value redraws every mod, so only when it changed.
-    if (JSON.stringify(shared("linear.prompts")) !== JSON.stringify(PROMPTS)) setShared("linear.prompts", PROMPTS);
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
   }
 
@@ -28,21 +27,8 @@ export default class Linear {
 
   // In a new tab, in the focused folder: Linear doesn't know which repo an issue is about.
   start(issue, cx) {
-    if (this.starting) return;
-    this.starting = true;
-    const space = spaces().find((s) => s.active), { cwd, on } = this.data();
-    cx.spawn(async () => {
-      try {
-        const settings = shared("status.settings") ?? {}, tab = startTab(issue, cwd, await knownAgents({ on }), settings);
-        if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
-        else {
-          const { text, ...args } = tab, start = { space: space.id, ...args };
-          if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings", start, text } });
-          else run("tab.new", start);
-        }
-      } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
-      this.starting = false;
-    });
+    const { cwd, on } = this.data();
+    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on }, (known, settings) => startTab(issue, cwd, known, settings));
   }
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
@@ -101,7 +87,7 @@ export default class Linear {
         .when(Boolean(issue.branch), (el) => el.child(field("Branch", issue.branch))))
       .child(h_flex().p(10).gap(8).border_t(1).border_color(t.border)
         .child(h_flex().id("issue-open").h(32).px(14).flex_none().items_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
-          .hover((s) => s.bg(t.hover)).on_click(() => exec("sh", ["-c", OPEN_URL, "sh", issue.url])).child("Open in Linear"))
+          .hover((s) => s.bg(t.hover)).on_click(() => openUrl(issue.url)).child("Open in Linear"))
         .child(h_flex().id("issue-start").h(32).flex_1().items_center().justify_center().rounded(8).text_size(12)
           .bg(canStart ? t.solid : t.raised).text_color(canStart ? t.solid_foreground : t.dim)
           .tooltip(canStart ? "In a new tab, in the focused folder" : "The focused terminal is on another machine than its space")

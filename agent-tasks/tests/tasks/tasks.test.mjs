@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, TRASH, ago, byStatus, parseOutput, parsePlan, parseSource, parseTodo, issueKeys } from "../../mods/agent-tasks/tasks/tasks.js";
+import { SCRIPT, TRASH, byStatus, parseOutput, parsePlan, parseSource, parseTodo, issueKeys } from "../../mods/agent-tasks/tasks/tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -126,12 +126,6 @@ test("reads every checkout: this one first, the branch's task first", (t) => {
   assert.equal(read(tree)[0].updated, 1_700_000_000_000);
   assert.deepEqual(read(main).map((x) => x.here), [true, false, false]);
   assert.equal(spawnSync("sh", ["-c", SCRIPT], { cwd: base }).status, 3);
-});
-
-test("how long ago", () => {
-  const now = 1_700_000_000_000, m = 60_000;
-  assert.deepEqual([-5 * m, 0, m, 59 * m, 60 * m, 1439 * m, 1440 * m, 4000 * m].map((x) => ago(now - x, now)),
-    ["just now", "just now", "1m ago", "59m ago", "1h ago", "23h ago", "1d ago", "2d ago"]);
 });
 
 test("in progress first, then open, then done", () => {

@@ -1,6 +1,8 @@
 // Finds the local checkouts of pull requests for the PRs panel, and the agents in them.
 // No Herdr imports, so `node --test agent-tasks/tests/pulls/checkouts.test.mjs` can run it.
-//
+
+import { FIX_CI, agentArgv } from "../shared/agent.js";
+
 // A checkout is { path, branch, from, remotes, upstream }: from is the folder it was found through, remotes are the
 // repos (owner/name, lowercase) of its git remotes, and upstream is { repo, ref } of what the branch tracks, or null.
 
@@ -98,12 +100,11 @@ export const agentIn = (checkout, checkouts, agents) => agents.filter((a) => pat
 
 // What an agent can do for a pull request: when it applies, and the message: the opening and the text, which the
 // settings dialog can change. {url} in the text becomes the address. The message has only the address, because others
-// can set a pull request's texts. The Tasks panel has the same Fix CI prompt.
+// can set a pull request's texts.
 const HERE = "Its branch is checked out in this folder.";
 const JOBS = [
-  { id: "fixCi", name: "Fix CI", tip: "Start an agent on the failed checks, in a new tab", applies: (x) => x.checks === "failed",
-    start: (url) => `Checks failed on ${url}. ${HERE}`, opening: "Checks failed on, with the pull request's address",
-    text: 'Find them with "gh pr checks {url}" and read their logs with "gh run view --log-failed". Fix only what made them fail.' },
+  { ...FIX_CI, tip: "Start an agent on the failed checks, in a new tab", applies: (x) => x.checks === "failed",
+    start: (url) => `Checks failed on ${url}. ${HERE}` },
   { id: "addressReview", name: "Address review", tip: "Start an agent on the requested changes, in a new tab", applies: (x) => x.review === "CHANGES_REQUESTED",
     start: (url) => `A reviewer requested changes on ${url}. ${HERE}`, opening: "A reviewer requested changes on, with the pull request's address",
     note: "The default tells the agent to check each comment instead of obeying it, and not to push or reply on GitHub. Your text replaces that too.",
@@ -128,15 +129,6 @@ export const jobsFor = (pull, agent) => pull.requested || ["working", "blocked"]
 // Folders are the panes' { cwd, space }.
 export const spaceOf = (checkout, checkouts, folders) => (folders.find((f) => pathOf(checkouts, f.cwd) === checkout.path)
   ?? folders.find((f) => f.cwd === checkout.from))?.space ?? null;
-
-// The agent to start and its argv: the person's choice when it's installed, else Claude Code, else the agent started
-// most. Undefined without one. Args has the flags by agent. The same in all three panels, because a mod can't import
-// files of another one.
-function agentArgv(known, { agent, args = {} }) {
-  const installed = known.filter((a) => a.installed);
-  const pick = installed.find((a) => a.key === agent) ?? installed.find((a) => a.key === "claude") ?? installed[0];
-  return pick && [...pick.run, ...(args[pick.key] ?? [])];
-}
 
 // The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),
 // `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit
