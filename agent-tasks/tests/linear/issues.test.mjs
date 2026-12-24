@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filtered, grouped, issueAgent, kindOf, shownIssue, sorted, startsOpen } from "../../mods/agent-tasks/linear/issues.js";
+import { filtered, grouped, issueAgent, kindOf, pullMark, shownIssue, sorted, startsOpen } from "../../mods/agent-tasks/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -50,6 +50,15 @@ test("shows the picked issue, also in a folded state, else the first unfolded on
   assert.equal(shownIssue(groups, "u-ENG-9").id, "ENG-2");
   assert.equal(shownIssue(groups, null), null);
   assert.equal(shownIssue([], undefined), null);
+});
+
+test("an issue's pull request has the PRs panel's status, and none when that doesn't list it", () => {
+  const url = (n) => `https://github.com/acme/shop/pull/${n}`, eng = { ...issue("ENG-1"), previous: [] };
+  const open = { repo: "acme/shop", number: 7, url: url(7), branch: "eng-1-x", title: "", checks: "failed", conflicts: true };
+  assert.deepEqual(pullMark(eng, [open], { issues: [eng] }), { url: url(7), name: "acme/shop#7", number: "#7", text: "Checks failed +1", color: "ansi1" });
+  assert.deepEqual(pullMark(eng, [], { issues: [eng], attached: [{ pull: "acme/shop#5", url: url(5), issue: eng }] }),
+    { url: url(5), name: "acme/shop#5", number: "#5", text: null, color: "dim" });
+  assert.equal(pullMark(eng, [], { issues: [eng] }), null);
 });
 
 test("the agent on an issue: by its label, the most urgent first", () => {

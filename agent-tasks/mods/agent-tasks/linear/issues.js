@@ -2,7 +2,8 @@
 // No Herdr imports, so `node --test agent-tasks/tests/linear/issues.test.mjs` can run it.
 
 import { mostUrgent } from "../shared/agent.js";
-import { isIssue } from "../shared/issues.js";
+import { status } from "../pulls/pulls.js";
+import { isIssue, issuePull } from "../shared/issues.js";
 
 // What a state means here. Linear has no type for in review or blocked, so those go by the state's name.
 export function kindOf({ state, type }) {
@@ -42,6 +43,13 @@ export function grouped(list, folds, text) {
 // (null).
 export const shownIssue = (groups, picked) => picked === null ? null
   : groups.flatMap((g) => g.issues).find((x) => x.uuid === picked) ?? groups.find((g) => g.open)?.issues[0] ?? null;
+
+// An issue's pull request as { url, name, number, text, color }, or null, with the status that the PRs panel shows. Text is
+// null when that doesn't list it, such as a merged one. Pulls are the open ones, from listed in pulls/pulls.js.
+export function pullMark(issue, pulls, data) {
+  const pull = issuePull(issue, pulls, data), open = pulls.find((x) => x.url === pull?.url), [text, color] = open ? status(open) : [null, "dim"];
+  return pull && { ...pull, number: `#${pull.name.split("#")[1]}`, text, color };
+}
 
 // The agent on an issue, or null. Agents are { address, status, since, issue }, with issue the terminal's "issue" label:
 // a UUID, or a key when it started before the UUID.
