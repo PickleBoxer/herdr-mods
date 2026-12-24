@@ -26,8 +26,20 @@ export function pullId(url) {
   return repo ? `${repo.toLowerCase()}#${number}` : null;
 }
 
-// The Fix CI prompt of the Tasks and PRs panels. {url} becomes the pull request's address.
+// What an agent can do for a pull request from both the Tasks and the PRs panel. Start is the opening of its message, and
+// {url} in the text becomes the pull request's address.
 export const FIX_CI = {
   id: "fixCi", name: "Fix CI", opening: "Checks failed on, with the pull request's address",
+  start: (url) => `Checks failed on ${url}.`,
   text: 'Find them with "gh pr checks {url}" and read their logs with "gh run view --log-failed". Fix only what made them fail.',
+};
+export const RESOLVE_CONFLICTS = {
+  id: "resolveConflicts", name: "Resolve conflicts", opening: "The pull request's address, and that it has conflicts with its base branch",
+  start: (url) => `${url} has conflicts with its base branch.`,
+  note: "The default tells the agent to ask you before it merges or rebases, and not to push. Your text replaces that too.",
+  text: 'Find the base with "gh pr view {url} --json baseRefName", and fetch it from the pull request\'s repo, which may not be origin. '
+    + "Stop if there is uncommitted work. Before you change this branch, see which files conflict, how this repo usually updates "
+    + "branches, and whether others pushed to this one. Then ask me whether to merge or rebase, with your recommendation, and wait "
+    + "for my answer. When you resolve the conflicts, keep what both sides meant, ask me when they contradict each other, and run "
+    + "the tests of what you changed. Don't push. After a rebase, tell me to push with --force-with-lease.",
 };

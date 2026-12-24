@@ -11,7 +11,7 @@ exec ${gh}`;
 // Prints a part for each repo that can have the pull request of branch $1, each after a \x1d: the folder's own repo, and
 // those directly inside it that know the branch, because a workspace folder can hold several. Not the ones inside when the
 // folder's own repo knows the branch, and not inside the home folder, as in pulls/checkouts.js.
-// A part is the repo's git config, then after each \x1e the pull requests that can be the branch's: those from a
+// A part is "folder" and where the repo is, from here, its git config, then after each \x1e the pull requests that can be the branch's: those from a
 // branch with its name, and with the name it tracks when gh made it as owner/name. Not "gh pr view" without a number:
 // it has its own match, which changes with git's push.default, and it fails during a rebase.
 const BRANCH = String.raw`
@@ -20,7 +20,7 @@ list() { printf '\036'; gh pr list --head "$1" --state all --limit 20 --json $fi
 knows() { [ -n "$(git -C "$1" for-each-ref --count=1 "refs/heads/$2" "refs/remotes/*/$2" 2>/dev/null)" ]; }
 ask() (
   cd "$1" || exit
-  printf '\035'
+  printf '\035folder %s\n' "$1"
   ${REMOTES}
   merge=$(git config "branch.$2.merge")
   case "$merge" in refs/pull/*/head)
@@ -61,7 +61,8 @@ function ownPulls(branch, part) {
   const [lines, ...answers] = part.split("\x1e"), config = configOf(lines.split("\n"));
   if (!answers.length) throw new Error("gh didn't answer");
   const checkout = { branch, remotes: remotesOf(config), upstream: upstreamOf(config, branch) };
-  return answers.flatMap((x) => JSON.parse(x)).filter((x) => hasBranch(checkout, {
+  const folder = config.get("folder") ?? ".";
+  return answers.flatMap((x) => JSON.parse(x)).map((x) => ({ ...x, folder })).filter((x) => hasBranch(checkout, {
     number: x.number, branch: x.headRefName, repo: x.url.split("/").slice(3, 5).join("/"),
     source: x.headRepository?.name && x.headRepositoryOwner?.login ? `${x.headRepositoryOwner.login}/${x.headRepository.name}` : null,
   })).sort((a, b) => b.number - a.number);
@@ -75,11 +76,12 @@ const runOf = (check) => Number(check.detailsUrl?.match(/\/actions\/runs\/(\d+)/
 const replaced = (check, checks) => check.conclusion === "CANCELLED" && Boolean(runOf(check))
   && checks.some((x) => x.workflowName === check.workflowName && runOf(x) > runOf(check));
 
-// A pull request as { number, url, state, conflicts }. State is merged or closed, else its checks: failed, running, passed,
+// A pull request as { number, url, state, conflicts, folder }. State is merged or closed, else its checks: failed, running, passed,
 // or null without checks. A check that ran again counts once, with its last run, and a replaced one doesn't count.
 // Mergeable is UNKNOWN while GitHub works it out, so only CONFLICTING counts, and only for an open one.
-function withState({ number, url, state, mergeable, statusCheckRollup }) {
-  if (state !== "OPEN") return { number, url, state: state.toLowerCase(), conflicts: false };
+// Folder is the one of its repo, from the folder that was read: "." or a repo directly inside it.
+function withState({ number, url, state, mergeable, statusCheckRollup, folder }) {
+  if (state !== "OPEN") return { number, url, state: state.toLowerCase(), conflicts: false, folder };
   const last = new Map(), checks = statusCheckRollup ?? [];
   for (const check of checks.filter((x) => !replaced(x, checks))) {
     const id = JSON.stringify([check.workflowName, check.name ?? check.context]), old = last.get(id);
@@ -90,7 +92,7 @@ function withState({ number, url, state, mergeable, statusCheckRollup }) {
     if (c.status ? c.status !== "COMPLETED" : ["PENDING", "EXPECTED"].includes(c.state)) return "running";
     return PASSED.includes(c.status ? c.conclusion : c.state) ? "passed" : "failed";
   });
-  return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null, conflicts: mergeable === "CONFLICTING" };
+  return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null, conflicts: mergeable === "CONFLICTING", folder };
 }
 
 // What is known of a branch after a read, as { value, at }: its pull request, or null when it has none, and when gh

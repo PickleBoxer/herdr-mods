@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/tasks/agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsOn, fixesCi, namedTask, question, startTab } from "../../mods/agent-tasks/tasks/agents.js";
+import { agentsOn, fixesPull, namedTask, question, startTab, taskJobs } from "../../mods/agent-tasks/tasks/agents.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
   const checkouts = [{ path: "/r" }, { path: "/r/trees/a" }, { path: "/r/trees/empty" }];
@@ -83,16 +83,38 @@ test("an agent that fixes a task's CI", () => {
   assert.match(tab.task, /https:\/\/github\.com\/acme\/shop\/pull\/42\. /);
   const terminal = { argv: ["claude", tab.task] };
   assert.equal(namedTask(terminal).slug, "a");
-  assert.equal(fixesCi(terminal), true);
-  assert.equal(fixesCi({ ...terminal, labels: { task: "a" } }), true);
-  assert.equal(fixesCi({ ...terminal, labels: { task: "/r/.agents/tasks/a" } }), true);
-  assert.equal(fixesCi({ ...terminal, labels: { task: "b" } }), false);
-  assert.equal(fixesCi({ argv: ["claude", startTab(task, known).task] }), false);
-  assert.equal(fixesCi(undefined), false);
+  assert.equal(fixesPull(terminal), true);
+  assert.equal(fixesPull({ ...terminal, labels: { task: "a" } }), true);
+  assert.equal(fixesPull({ ...terminal, labels: { task: "/r/.agents/tasks/a" } }), true);
+  assert.equal(fixesPull({ ...terminal, labels: { task: "b" } }), false);
+  assert.equal(fixesPull({ argv: ["claude", startTab(task, known).task] }), false);
+  assert.equal(fixesPull(undefined), false);
   // It shows on a done task. Another agent that still names that task doesn't.
   const shown = (fixing) => agentsOn([task], [{ path: "/r" }], [{ cwd: "/r", status: "working", slug: "a", fixing }]).size;
   assert.equal(shown(true), 1);
   assert.equal(shown(false), 0);
+});
+
+test("what an agent can do for a task's pull request", () => {
+  const task = { title: "A", slug: "a", dir: "/r/.agents/tasks/a", checkout: "/r", branch: "export", onBranch: true };
+  const known = [{ key: "claude", installed: true, run: ["claude"] }], url = "https://github.com/acme/shop/pull/42";
+  const names = (more, on = task) => taskJobs(on, { url, state: "passed", conflicts: false, ...more }).map((x) => x.name);
+  assert.deepEqual(names(), []);
+  assert.deepEqual(names({ state: "failed", conflicts: true }), ["Fix CI", "Resolve conflicts"]);
+  assert.deepEqual(names({ conflicts: true }, { ...task, rebasing: true }), []);
+  assert.deepEqual(taskJobs(task, null), []);
+  const tab = (pr, on = task) => { const x = { url, conflicts: true, ...pr }; return startTab(on, known, x, { prompts: { resolveConflicts: "Go." } }, null, taskJobs(on, x)[0]); };
+  assert.equal(tab().name, "Resolve conflicts: A");
+  const start = "Resolve conflicts for the task in .agents/tasks/a/. Read its todo.md first, and plan.md if there is one. " + `${url} has conflicts with its base branch.`;
+  assert.equal(tab().task, `${start} Go.`);
+  const terminal = { argv: ["claude", tab().task] };
+  assert.equal(namedTask(terminal).slug, "a");
+  assert.equal(fixesPull(terminal), true);
+  // Another branch is checked out here, or the branch is in a repo inside this folder. The agent stays with the task.
+  const away = tab({ folder: "back end" }, { ...task, onBranch: false });
+  assert.equal(away.folder, "/r");
+  assert.ok(away.task.startsWith(`${start} Its branch is in the repo in "back end". If it isn't checked out there, switch to it with "gh pr checkout ${url}" before your first edit. If uncommitted work is in the way`), away.task);
+  assert.match(tab({ folder: "." }, { ...task, onBranch: false }).task, /in the repo in this folder\./);
 });
 
 test("your instructions replace the default ones, and the panel still knows the task", () => {
@@ -104,7 +126,7 @@ test("your instructions replace the default ones, and the panel still knows the 
   assert.equal(start.argv[1], `Continue the task in .agents/tasks/eng-1-a/. ${changed.continueTask}`);
   assert.match(fix.argv[1], /^Fix CI for the task in \.agents\/tasks\/eng-1-a\/\. .*Look at https:\/\/github\.com\/acme\/shop\/pull\/42 and ask me\.$/);
   assert.deepEqual([start, fix].map((x) => namedTask(x).slug), ["eng-1-a", "eng-1-a"]);
-  assert.deepEqual([start, fix].map(fixesCi), [false, true]);
+  assert.deepEqual([start, fix].map(fixesPull), [false, true]);
 });
 
 test("starts Claude Code on a task, else the first installed agent", () => {

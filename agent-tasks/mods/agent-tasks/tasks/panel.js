@@ -8,7 +8,7 @@ import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openUrl, startAgent } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
-import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
+import { agentsOn, fixesPull, namedTask, question, startTab, taskJobs } from "./agents.js";
 import { CHANGES, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
 import { shownIn } from "./visible.js";
@@ -38,7 +38,7 @@ function agentsHere() {
   const { on } = location(), all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
     .map((a) => ({ address: a.address, status: a.status, since: a.since, ...namedTask(terms.get(a.address)),
-      fixing: fixesCi(terms.get(a.address)),
+      fixing: fixesPull(terms.get(a.address)),
       cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
 }
 
@@ -201,8 +201,8 @@ export default class Tasks {
   }
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
-  start(task, cx, pr = null) {
-    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, pr, settings, this.issueOf(task)));
+  start(task, cx, pr = null, job = undefined) {
+    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, pr, settings, this.issueOf(task), job));
   }
 
   rowButton(t, id, label, glyph, click) {
@@ -220,7 +220,7 @@ export default class Tasks {
       .child(agent.status === "blocked" ? "Needs you" : "Finished");
   }
 
-  // Failed checks or conflicts on a folded row. A click unfolds the task, which has Fix CI.
+  // Failed checks or conflicts on a folded row. A click unfolds the task, which has the buttons for them.
   prMark(t, task) {
     const alert = prAlert(shared("status.github")?.[prKey(task)]);
     if (!alert || !leadsBranch(this.tasks, task)) return null;
@@ -276,7 +276,7 @@ export default class Tasks {
     const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
     const counts = [commits && count(commits, "commit"), files && count(files, "file")].filter(Boolean).join(" · ");
     const colors = { passed: t.ansi2, failed: t.ansi1, running: t.working };
-    const fixable = pr?.state === "failed" && task.onBranch && !task.rebasing && this.canStart(agent);
+    const jobs = this.canStart(agent) ? taskJobs(task, pr) : [], fixes = (id) => jobs.some((x) => x.id === id);
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .child(icon("git-compare", 11))
       .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
@@ -285,11 +285,11 @@ export default class Tasks {
       .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Open the pull request")
         .on_click(() => openUrl(pr.url))
         .child(div().text_color(t.accent).child(`#${pr.number}`))
-        .when(Boolean(pr.state) && !fixable, (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))
-        .when(Boolean(pr.conflicts), (el) => el.child(div().text_color(t.ansi1).child("conflicts")))))
-      .when(fixable, (el) => el.child(div().id(`fix-${task.dir}`).px(5).py(1).flex_none().rounded(5).cursor_pointer()
-        .bg(t.ansi1 + "26").text_color(t.ansi1).hover((s) => s.bg(t.ansi1 + "38")).tooltip("Checks failed. Start an agent to fix them")
-        .on_click((_e, cx) => this.start(task, cx, pr)).child("Fix CI")))
+        .when(Boolean(pr.state) && !fixes("fixCi"), (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))
+        .when(Boolean(pr.conflicts) && !fixes("resolveConflicts"), (el) => el.child(div().text_color(t.ansi1).child("conflicts")))))
+      .children(jobs.map((job) => div().id(`${job.id}-${task.dir}`).px(5).py(1).flex_none().rounded(5).cursor_pointer()
+        .bg(t.ansi1 + "26").text_color(t.ansi1).hover((s) => s.bg(t.ansi1 + "38")).tooltip(job.id === "fixCi" ? "Checks failed. Start an agent to fix them" : "Start an agent on the conflicts with the base branch")
+        .on_click((_e, cx) => this.start(task, cx, pr, job)).child(job.name)))
       .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")

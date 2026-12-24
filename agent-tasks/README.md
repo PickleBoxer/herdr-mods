@@ -102,7 +102,8 @@ Each tab is what the panels tell an agent they start:
 |---|---|
 | **Continue task** | The play icon in the Tasks panel, and **Start agent** in the Linear panel |
 | **Fix CI** | **Fix CI** in the Tasks and PRs panels |
-| **Address review**, **Resolve conflicts** | The same buttons in the PRs panel |
+| **Resolve conflicts** | **Resolve conflicts** in the Tasks and PRs panels |
+| **Address review** | The same button in the PRs panel |
 
 The opening, with the task or pull request and the task's branch, always stays. `{url}` becomes the address of the pull request. The defaults for reviews and conflicts also tell the agent not to push, so keep that in your text if you want it. **Reset to default** brings back the original text after you save.
 
@@ -155,7 +156,7 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 | The issue key | Opens the issue, when `Source:` has a web address |
 | **Review diff** | Opens the branch's diff in a new tab, with uncommitted work |
 | `#42` | Opens the pull request of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch |
-| **Fix CI** | Starts an agent on the pull request's failed checks |
+| **Fix CI**, **Resolve conflicts** | Starts an agent on the pull request's failed checks, or on its conflicts. When its branch isn't checked out, the agent switches to it first |
 | The pencil icon | Opens `todo.md` |
 | The refresh icon at the top | Reads pull requests and Linear states again now. The time beside it is when GitHub last answered |
 | The trash icon | Moves a done task's folder to the Trash |

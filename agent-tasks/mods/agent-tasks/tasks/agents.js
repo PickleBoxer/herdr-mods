@@ -1,7 +1,7 @@
 // Which agent the Tasks panel shows on each task, what it asks, and how the panel starts one.
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/agents.test.mjs` can run it.
 
-import { FIX_CI, agentArgv, pullId } from "../shared/agent.js";
+import { FIX_CI, RESOLVE_CONFLICTS, agentArgv, pullId } from "../shared/agent.js";
 import { checkoutAt } from "../shared/checkouts.js";
 
 const URGENCY = ["blocked", "done", "working"];
@@ -19,20 +19,20 @@ export function namedTask(terminal) {
   const slug = started(terminal)?.[2];
   return slug ? { slug, checkout: null, by: "message" } : null;
 }
-const started = (terminal) => terminal?.argv?.join(" ").match(/(Continue|Fix CI for) the task in \.agents\/tasks\/([^/\s]+)\//);
+const started = (terminal) => terminal?.argv?.join(" ").match(/(Continue|Fix CI for|Resolve conflicts for) the task in \.agents\/tasks\/([^/\s]+)\//);
 
-// Whether startTab started the agent to fix CI, and it is still on that task.
-export function fixesCi(terminal) {
+// Whether startTab started the agent on the task's pull request, for one of taskJobs, and it is still on that task.
+export function fixesPull(terminal) {
   const [, kind, slug] = started(terminal) ?? [];
-  return kind === "Fix CI for" && slug === namedTask(terminal).slug;
+  return Boolean(kind) && kind !== "Continue" && slug === namedTask(terminal).slug;
 }
 
 // The agent to show on each task, by the task's folder, with by: "label", "message", or "folder" for a guess. Agents are
-// { cwd, status, since, fixing, ... } with what namedTask gives, and fixing from fixesCi. An agent is on the task it
+// { cwd, status, since, fixing, ... } with what namedTask gives, and fixing from fixesPull. An agent is on the task it
 // names, in the checkout its label names, else in the one its folder is in. Without one it is on the task in progress
 // there that changed last, but not on one that another agent names. A finished agent often set its task to done in its
 // last turn, so a done task counts when it changed shortly before the agent finished. It also counts for an agent that
-// fixes its CI.
+// works on its pull request.
 export function agentsOn(tasks, checkouts, agents) {
   const here = (agent) => { const c = agent.checkout ?? checkoutAt(checkouts, agent.cwd)?.path; return tasks.filter((x) => x.checkout === c); };
   const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
@@ -52,12 +52,13 @@ export function agentsOn(tasks, checkouts, agents) {
   return found;
 }
 
-// The messages the settings dialog can change, by id. The opening line stays, because namedTask and fixesCi find the
-// task in it. {url} in the Fix CI text becomes the pull request's address.
+// The messages the settings dialog can change, by id. The opening line stays, because namedTask and fixesPull find the
+// task in it. {url} in the texts for a pull request becomes the pull request's address.
 export const PROMPTS = [
   { id: "continueTask", name: "Continue task", opening: "Continue the task in .agents/tasks/, with its folder",
     text: "Read its todo.md first, and plan.md if there is one." },
   FIX_CI,
+  RESOLVE_CONFLICTS,
 ];
 const textOf = (id, changed) => changed[id] ?? PROMPTS.find((x) => x.id === id).text;
 
@@ -70,19 +71,28 @@ function setup({ steps, source, branch, onBranch }) {
   return (steps?.length === 0 ? plan : "") + (branch && !onBranch ? change : "");
 }
 
-// The tab.new arguments that start an agent on a task, or on the failed checks of its pull request. Null without an
+// What an agent can do for a task's pull request, { url, state, conflicts, folder } as the status mod shares it: shared
+// jobs. None during a rebase, because a new agent would land in the middle of it.
+export const taskJobs = (task, pr) => !pr || task.rebasing ? [] : [pr.state === "failed" && FIX_CI, pr.conflicts && RESOLVE_CONFLICTS].filter(Boolean);
+
+// Where the pull request's branch is, when it isn't the one in the task's checkout. Folder is relative to that one.
+const elsewhere = ({ url, folder = "." }) => `Its branch is in the repo in ${folder === "." ? "this folder" : `"${folder}"`}. `
+  + `If it isn't checked out there, switch to it with "gh pr checkout ${url}" before your first edit. `
+  + "If uncommitted work is in the way, another agent may be working there or another worktree has the branch, ask me first. ";
+
+// The tab.new arguments that start an agent on a task, or on one of taskJobs for its pull request. Null without an
 // agent. `known` is Herdr's knownAgents(), `settings` what the status mod shares: { prompts, agent, args }, and issue
 // the task's one in Linear, if known. Text, the end of task that the person can edit first, and labels, the terminal's
 // labels, are not arguments.
-export function startTab(task, known, pr = null, settings = {}, issue = null) {
+export function startTab(task, known, pr = null, settings = {}, issue = null, job = FIX_CI) {
   const argv = agentArgv(known, settings), changed = settings.prompts ?? {};
   if (!argv) return null;
-  const text = pr ? textOf("fixCi", changed).replaceAll("{url}", () => pr.url) : textOf("continueTask", changed);
+  const text = pr ? textOf(job.id, changed).replaceAll("{url}", () => pr.url) : textOf("continueTask", changed);
   const folder = `the task in .agents/tasks/${task.slug}/.`;
   return {
-    name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv, text,
+    name: pr ? `${job.name}: ${task.title}` : task.title, folder: task.checkout, argv, text,
     labels: { task: task.dir, ...(issue && { issue: issue.uuid }), ...(pr && { pull: pullId(pr.url) }) },
-    task: pr ? `Fix CI for ${folder} Read its todo.md first, and plan.md if there is one. Checks failed on ${pr.url}. ${text}`
+    task: pr ? `${job.name} for ${folder} Read its todo.md first, and plan.md if there is one. ${job.start(pr.url)} ${task.branch && !task.onBranch ? elsewhere(pr) : ""}${text}`
       : `Continue ${folder} ${setup(task)}${text}`,
   };
 }

@@ -84,15 +84,18 @@ number=2; state=OPEN; [ "$repo" = shop ] && number=1 && state=\${MERGED:-OPEN}
 printf '[{"number":%s,"url":"https://github.com/acme/%s/pull/1","state":"%s","headRefName":"%s","headRepository":{"name":"%s"},"headRepositoryOwner":{"login":"acme"}}]' $number "$repo" $state "$4" "$repo"
 `, { mode: 0o755 });
   writeFileSync(join(dir, "direnv"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  let output = "";
   const read = (branch, env = {}) => {
     writeFileSync(out, "");
     const r = spawnSync("sh", branchArgs(branch), { cwd: dir, encoding: "utf8", env: { PATH: `${dir}:${process.env.PATH}`, HOME: "/nowhere", OUT: out, ...env } });
+    output = r.stdout;
     return { code: r.status, asked: readFileSync(out, "utf8").trim().split("\n").filter(Boolean), number: r.status === 0 ? parseBranch(branch, r.stdout)?.number ?? null : null };
   };
   assert.deepEqual(read("export"), { code: 0, asked: ["shop: export"], number: 1 }, "only the repo that has the branch");
   assert.deepEqual(read("pushed"), { code: 0, asked: ["web one: pushed"], number: 2 }, "a branch that is only on the remote");
   assert.deepEqual(read("not-yet"), { code: 0, asked: [], number: null }, "no repo has it: no pull request, not a failed read");
   assert.deepEqual(read("both"), { code: 0, asked: ["shop: both", "web one: both"], number: 1 });
+  assert.equal((read("pushed"), parseBranch("pushed", output).folder), "web one");
   assert.equal(read("both", { MERGED: "MERGED" }).number, 2, "an open one first");
   assert.equal(read("both", { FAIL: "web one" }).code, 1);
   assert.deepEqual(read("export", { HOME: dir }).asked, [], "not inside the home folder");
@@ -121,7 +124,7 @@ test("the state of a branch's pull request", () => {
   const pr = (statusCheckRollup, state = "OPEN") => parseBranch("export", answer([listed({ statusCheckRollup, state })]).stdout);
   const run = (name, conclusion, startedAt = "2026-01-01T10:00:00Z") =>
     ({ workflowName: "ci", name, status: conclusion ? "COMPLETED" : "IN_PROGRESS", conclusion: conclusion ?? "", startedAt });
-  assert.deepEqual(pr([]), { number: 42, url, state: null, conflicts: false });
+  assert.deepEqual(pr([]), { number: 42, url, state: null, conflicts: false, folder: "." });
   assert.equal(pr([run("test", "SUCCESS"), run("deploy", "SKIPPED")]).state, "passed");
   assert.equal(pr([run("test", "SUCCESS"), run("lint")]).state, "running");
   assert.equal(pr([run("test", "TIMED_OUT"), run("lint")]).state, "failed");
@@ -149,7 +152,7 @@ test("the state of a branch's pull request", () => {
 });
 
 test("a failed read keeps the last pull request and its time, a branch without one clears it", () => {
-  const value = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed", conflicts: false }, last = { value, at: 1 };
+  const value = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed", conflicts: false, folder: "." }, last = { value, at: 1 };
   const failed = (stderr) => ({ code: 1, stdout: "", stderr });
   assert.deepEqual(prAfter("export", failed("error connecting to api.github.com"), last, 2), last);
   assert.deepEqual(prAfter("export", null, last, 2), last); // It timed out, or the machine can't be reached.
