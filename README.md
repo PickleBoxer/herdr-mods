@@ -27,8 +27,9 @@ These mods come together in one layout, [`agent-tasks`](agent-tasks/README.md).
 |:-:|---|---|
 | <img src="assets/agent-tasks.svg" width="40" alt=""> | [`agent-tasks`](agent-tasks/README.md#use-the-panel) | Adds the **Tasks** panel, with the steps, notes, and agent of each task in the repo. |
 | <img src="assets/linear.svg" width="40" alt=""> | [`linear`](agent-tasks/README.md#set-up-linear) | Adds the **Linear** panel, with your open issues and a filter. |
-| <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the two panels. It has no panel of its own. |
-| <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks** and **Linear** buttons to Herdr's tab bar. |
+| <img src="assets/pulls.svg" width="40" alt=""> | [`pulls`](agent-tasks/README.md#see-your-pull-requests) | Adds the **PRs** panel, with your open pull requests and review requests from all repos. |
+| <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the three panels. It has no panel of its own. |
+| <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks**, **Linear** and **PRs** buttons to Herdr's tab bar. |
 
 ### Tasks panel
 
@@ -50,6 +51,10 @@ The panel lists up to 100 open issues that are assigned to you, with the most ur
 
 The panel is optional and needs a [Linear API key](agent-tasks/README.md#set-up-linear). The mods never change anything in Linear.
 
+### PRs panel
+
+The panel lists your open pull requests and the ones that request your review, from all repos, with the state of their checks. Click one to open it in the browser. It needs the [GitHub CLI](agent-tasks/README.md#see-your-pull-requests), and never changes anything on GitHub.
+
 ## Install
 
 You need Herdr, git, and macOS or Linux. Give this prompt to a coding agent:
@@ -69,4 +74,4 @@ To copy the files yourself or to keep your own layout, follow the [manual steps]
 
 ## License
 
-[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), which is also [MIT](LICENSES/herdr-plugins.txt). The Tasks and refresh icons are from [Lucide](https://lucide.dev), under [its license](LICENSES/lucide.txt). The Linear logo is a trademark of Linear. These mods are not made by Linear.
+[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), which is also [MIT](LICENSES/herdr-plugins.txt). The Tasks, PRs and refresh icons are from [Lucide](https://lucide.dev), under [its license](LICENSES/lucide.txt). The Linear logo is a trademark of Linear. These mods are not made by Linear.

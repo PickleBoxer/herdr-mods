@@ -1,6 +1,6 @@
 # Agent tasks
 
-A Herdr layout with a Tasks panel. The panel shows the tasks your coding agents keep in `.agents/tasks/`, from every worktree of the shown repo. A second panel lists your open Linear issues.
+A Herdr layout with a Tasks panel. The panel shows the tasks your coding agents keep in `.agents/tasks/`, from every worktree of the shown repo. A second panel lists your open Linear issues, and a third your open pull requests and review requests.
 
 ![The Tasks panel beside an agent](preview.png)
 
@@ -13,7 +13,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/Pic
 Then follow "Set up your agents" in its README.md. Ask me before you change my files.
 ```
 
-Or copy the files yourself. This replaces `layouts/tasks.json` and the mods `agent-tasks`, `agent-tabs`, `linear` and `status` if you have them:
+Or copy the files yourself. This replaces `layouts/tasks.json` and the mods `agent-tasks`, `agent-tabs`, `linear`, `pulls` and `status` if you have them:
 
 ```sh
 git clone https://github.com/PickleBoxer/herdr-mods.git
@@ -33,7 +33,7 @@ Copy `mods/agent-tasks`, then open the panel in one of these ways:
 - **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
 - **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
 
-Pull requests, **Fix CI** and Linear states also need `mods/status`. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "status" } }`.
+Pull requests, **Fix CI**, Linear states and the PRs panel also need `mods/status`. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "status" } }`.
 
 ## Set up Linear
 
@@ -51,6 +51,15 @@ Don't commit the key: keep the file with it out of git.
 The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Start agent** starts an agent on it in a new tab, in the focused pane's folder, so focus the right repo first. The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
 
 An unfolded task also shows the state of its issue, such as **In Review**. The issue comes from `Source:`, else from the task's folder name, else from the branch.
+
+## See your pull requests
+
+Click **PRs** at the top right. The panel lists your open pull requests, then the ones that request your review, from all repos. Each shows its repo, whether it is a draft, and whether its checks passed, failed or still run. Click one to open it in the browser. The panel never changes anything on GitHub.
+
+- It needs the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the focused pane's folder, it uses that account, so the list can change with the folder.
+- Requests to a team you are in don't show, only those to you.
+- It shows at most 50 of your own and 50 review requests, the last changed ones, and says so when there are more.
+- The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon.
 
 ## Set up your agents
 

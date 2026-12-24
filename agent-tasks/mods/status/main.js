@@ -10,15 +10,18 @@
 //                             JSON.stringify([machine, checkout, branch]). See parsePr in github.js.
 //   shared("status.github.at")   when gh last answered, by branch.
 //   shared("status.github.want")   the branches to read, set by the mod that shows them.
+//   shared("status.pulls")   { mine, reviews, error, at, cwd, on }: your open pull requests and those that request your
+//                             review, from all repos, read with the gh account of the focused folder. Null until
+//                             the first read there. See pullsAfter in github.js.
 //   shared("status.refresh")   set to Date.now() by a mod to read everything again now.
 //   shared("status.refreshing")   whether that still runs.
 
 import { View, div } from "gpui-kit";
 import { checking, exec, focused, panes, setShared, shared, spaces, window } from "herdr";
-import { PR, prAfter } from "./github.js";
+import { PR, SEARCHES, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 
-const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000;
+const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000, PULLS_POLL = 180_000;
 
 // What the last refresh was for: the focused folder and what mods want.
 const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want"), shared("status.refresh")]); };
@@ -40,6 +43,7 @@ export default class Status extends View {
   init(_props, cx) {
     this.linear = new Map(); // { at, running, ids, value } by folder: folders can have different keys.
     this.prs = new Map(); // { at, running, read } by branch, with read from prAfter.
+    this.pulls = new Map(); // { at, running, value } by folder: folders can have different gh accounts.
     this.asked = shared("status.refresh") ?? 0; // The last refresh by hand that ran. Shared state outlives a restart.
     this.byHand = false;
     if (checking()) return;
@@ -55,12 +59,13 @@ export default class Status extends View {
     if (now) this.byHand = true;
     for (const branch of shared("status.github.want") ?? []) this.readPr(cx, branch, now);
     this.readLinear(cx, now);
+    this.readPulls(cx, now);
     this.showProgress();
   }
 
   // Only for a refresh by hand, so the panels' icons don't spin every 3 minutes.
   showProgress() {
-    if (![...this.prs.values(), ...this.linear.values()].some((x) => x.running)) this.byHand = false;
+    if (![...this.prs.values(), ...this.linear.values(), ...this.pulls.values()].some((x) => x.running)) this.byHand = false;
     publish("status.refreshing", this.byHand);
   }
 
@@ -98,6 +103,25 @@ export default class Status extends View {
       next.running = false;
       const here = location();
       if (id === JSON.stringify([here.on, here.cwd])) publish("status.linear", next.value);
+      this.showProgress();
+    });
+  }
+
+  readPulls(cx, now) {
+    const { cwd, on } = location();
+    if (!cwd) return;
+    const id = JSON.stringify([on, cwd]), last = this.pulls.get(id);
+    publish("status.pulls", last?.value ?? null);
+    if (last && (last.running || (!now && Date.now() - last.at < PULLS_POLL))) return;
+    const next = { at: Date.now(), running: true, value: last?.value ?? null };
+    this.pulls.set(id, next);
+    const search = (text) => exec("sh", pullsArgs(text), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+    cx.spawn(async () => {
+      const [mine, reviews] = await Promise.all([search(SEARCHES.mine), search(SEARCHES.reviews)]);
+      next.value = { ...pullsAfter({ mine, reviews }, next.value), cwd, on };
+      next.running = false;
+      const here = location();
+      if (id === JSON.stringify([here.on, here.cwd])) publish("status.pulls", next.value);
       this.showProgress();
     });
   }

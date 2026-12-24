@@ -416,6 +416,13 @@
                           "content": {
                             "mod": "linear"
                           }
+                        },
+                        {
+                          "id": "pulls",
+                          "type": "block",
+                          "content": {
+                            "mod": "pulls"
+                          }
                         }
                       ]
                     }
