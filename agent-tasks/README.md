@@ -152,11 +152,11 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 
 | Click | What happens |
 |---|---|
-| A task | Shows its goal, steps and notes. The tooltip is its branch |
+| A task | Shows its goal, steps, notes and branch |
 | The play icon | Starts an agent on the task in a new tab |
 | **Needs you**, **Finished**, the spinner or an agent's question | Goes to the agent |
 | The issue key | Shows the issue in the [Linear panel](#set-up-linear), or opens it in the browser when that panel doesn't list it, such as a closed one or someone else's. Without a Linear key, it needs a web address in `Source:` |
-| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work. When the branch isn't checked out, only its commits. The tooltip has the number of commits, files and lines |
+| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work. When the branch isn't checked out, only its commits. |
 | `#42` | Shows the task's pull request in the PRs panel, or opens it in the browser when that panel doesn't list it, such as a merged one. It is the one of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch. It is red when checks failed or it has conflicts. The buttons for that are in the [PRs panel](#see-your-pull-requests) |
 | The pencil icon | Opens `todo.md` |
 | The refresh icon at the top | Reads the pull requests again now. The time beside it is when GitHub last answered |

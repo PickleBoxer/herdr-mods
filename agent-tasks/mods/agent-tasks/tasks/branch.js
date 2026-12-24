@@ -71,12 +71,6 @@ export function parseChanges(output) {
   return commits || files ? { commits, files, add, del } : null;
 }
 
-// Changes in words, such as "2 commits · 4 files · +106 −1".
-export function changesText({ commits, files, add, del }) {
-  const count = (n, word) => n > 0 && `${n} ${word}${n === 1 ? "" : "s"}`;
-  return [count(commits, "commit"), count(files, "file"), [add > 0 && `+${add}`, del > 0 && `−${del}`].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
-}
-
 // The tab.new arguments that show what a task's branch changed, in a terminal in its checkout. Folder as in changesArgs.
 export function diffTab(task, folder = null) {
   return { name: `Diff: ${task.branch ?? "detached"}`, folder: task.checkout, argv: ["sh", ...argsOf(DIFF, task, folder)] };

@@ -19,9 +19,9 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - The agent's status: a **Needs you** chip (`blocked` on a tint of it), a **Finished** chip (`done`, the same way), a turning `working` spinner, or nothing when idle.
   - Icons on hover: play, **Start an agent**, on tasks that aren't done and have no working or waiting agent. Pencil, **Open todo.md**. Trash, **Move to Trash**, on done tasks.
 - **Unfolded task:** under its row, with a `border` line on the left, from top to bottom:
-  - The source issue, in `accent` when it has a web address, then "5m ago" in `dim`.
+  - The source issue, in `accent` when it has a web address, then in `dim` the branch and "5m ago".
   - What a waiting agent asks, on a tint of `blocked`. For a permission to run a command, "Allow this?" and the command. Folded tasks have it as the **Needs you** tooltip.
-  - The branch line, hidden when there is nothing to show: the pull request, #42 in `accent`, or in `ansi1` when checks failed or it has conflicts. The tooltip says which. **Review diff** in `muted`, at the right, with the changes in its tooltip, such as "2 commits · 4 files · +106 −1".
+  - The branch line, hidden when there is nothing to show: "2 commits · 4 files" in `dim`, +106 in `ansi2`, −1 in `ansi1`, then the pull request, #42 in `accent`, or in `ansi1` when checks failed or it has conflicts. The tooltip says which. **Review diff** in `muted`, at the right.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished one, a ring for the rest.
   - **Notes** with their count, one more fold. Each starts with its kind: Decision, Deviation, Assumption, Note, Question (`blocked`), Risk or Not done.
