@@ -1,13 +1,17 @@
 // Reads what several mods show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
 // It only runs while a layout shows it: layouts/tasks.json has it in the bottom row.
 //
-//   shared("status.linear")   { key, issues, named, error, cwd, on }: Linear issues, read with the key of the
-//                             focused folder, cwd on machine on. Null until the first answer there. See parseLinear in linear.js.
+//   shared("status.linear")   { key, issues, named, error, at, cwd, on }: Linear issues, read with the key of the
+//                             focused folder, cwd on machine on. At is when Linear last
+//                             answered. Null until the first read there. See parseLinear in linear.js.
 //   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
 //                             the folder they are for, as JSON.stringify([machine, folder]).
 //   shared("status.github")   the pull requests by branch, each { number, url, state } or null. A branch is
 //                             JSON.stringify([machine, checkout, branch]). See parsePr in github.js.
+//   shared("status.github.at")   when gh last answered, by branch.
 //   shared("status.github.want")   the branches to read, set by the mod that shows them.
+//   shared("status.refresh")   set to Date.now() by a mod to read everything again now.
+//   shared("status.refreshing")   whether that still runs.
 
 import { View, div } from "gpui-kit";
 import { checking, exec, focused, panes, setShared, shared, spaces, window } from "herdr";
@@ -17,7 +21,7 @@ import { linearArgs, parseLinear } from "./linear.js";
 const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000;
 
 // What the last refresh was for: the focused folder and what mods want.
-const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want")]); };
+const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want"), shared("status.refresh")]); };
 
 // The focused pane's folder and machine, as in agent-tasks.
 function location() {
@@ -35,7 +39,9 @@ function publish(key, value) {
 export default class Status extends View {
   init(_props, cx) {
     this.linear = new Map(); // { at, running, ids, value } by folder: folders can have different keys.
-    this.prs = new Map(); // { at, running, value } by branch.
+    this.prs = new Map(); // { at, running, read } by branch, with read from prAfter.
+    this.asked = shared("status.refresh") ?? 0; // The last refresh by hand that ran. Shared state outlives a restart.
+    this.byHand = false;
     if (checking()) return;
     cx.timer.every(POLL, (cx) => this.refresh(cx));
     this.refresh(cx);
@@ -44,24 +50,35 @@ export default class Status extends View {
   refresh(cx) {
     if (window()?.visible === false) return;
     this.shown = wanted();
-    for (const branch of shared("status.github.want") ?? []) this.readPr(cx, branch);
-    this.readLinear(cx);
+    const asked = shared("status.refresh") ?? 0, now = asked > this.asked;
+    this.asked = asked;
+    if (now) this.byHand = true;
+    for (const branch of shared("status.github.want") ?? []) this.readPr(cx, branch, now);
+    this.readLinear(cx, now);
+    this.showProgress();
   }
 
-  // Null when the branch has no pull request, or before gh has answered once.
-  readPr(cx, branch) {
+  // Only for a refresh by hand, so the panels' icons don't spin every 3 minutes.
+  showProgress() {
+    if (![...this.prs.values(), ...this.linear.values()].some((x) => x.running)) this.byHand = false;
+    publish("status.refreshing", this.byHand);
+  }
+
+  readPr(cx, branch, now) {
     const last = this.prs.get(branch);
-    if (last && (last.running || Date.now() - last.at < PR_POLL)) return;
-    const next = { at: Date.now(), running: true, value: last?.value ?? null }, [on, cwd] = JSON.parse(branch);
+    if (last && (last.running || (!now && Date.now() - last.at < PR_POLL))) return;
+    const next = { at: Date.now(), running: true, read: last?.read ?? { value: null, at: null } }, [on, cwd] = JSON.parse(branch);
     this.prs.set(branch, next);
     cx.spawn(async () => {
-      next.value = prAfter(await exec("sh", ["-c", PR], { cwd, on }).catch(() => null), next.value);
+      next.read = prAfter(await exec("sh", ["-c", PR], { cwd, on }).catch(() => null), next.read);
       next.running = false;
-      publish("status.github", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.value])));
+      publish("status.github", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.read.value])));
+      publish("status.github.at", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.read.at])));
+      this.showProgress();
     });
   }
 
-  readLinear(cx) {
+  readLinear(cx, now) {
     const { cwd, on } = location();
     if (!cwd) return;
     const id = JSON.stringify([on, cwd]), last = this.linear.get(id);
@@ -69,17 +86,19 @@ export default class Status extends View {
     // Another folder's keys can belong to another Linear workspace, so they aren't sent.
     const want = shared("status.linear.want"), ids = want?.at === id ? want.ids : last?.ids ?? [];
     if (last?.running) return;
-    if (last && Date.now() - last.at < LINEAR_POLL && ids.every((x) => last.ids.includes(x))) return;
+    if (last && !now && Date.now() - last.at < LINEAR_POLL && ids.every((x) => last.ids.includes(x))) return;
     const next = { at: Date.now(), running: true, ids, value: last?.value ?? null };
     this.linear.set(id, next);
     cx.spawn(async () => {
       const r = await exec("sh", linearArgs(ids), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
       const value = parseLinear(r);
       // After an error, the last issues are still useful.
-      next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [], cwd, on };
+      next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [],
+        at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
       next.running = false;
-      const now = location();
-      if (id === JSON.stringify([now.on, now.cwd])) publish("status.linear", next.value);
+      const here = location();
+      if (id === JSON.stringify([here.on, here.cwd])) publish("status.linear", next.value);
+      this.showProgress();
     });
   }
 

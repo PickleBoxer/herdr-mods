@@ -1,7 +1,7 @@
 // node --test agent-tasks/mods/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, filtered, inTab, shownIssue, sorted, startTab } from "./issues.js";
+import { TABS, ago, filtered, inTab, shownIssue, sorted, startTab } from "./issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -46,4 +46,9 @@ test("starts an agent on an issue", () => {
   assert.match(tab.task, /^Work on Linear issue ENG-1: Export orders\nhttps:\/\/linear\.app\/a\/issue\/ENG-1\n/);
   assert.deepEqual(startTab(issue, "/repo", [agent("claude", false), agent("pi", true)]).argv, ["pi"]);
   assert.equal(startTab(issue, "/repo", [agent("claude", false)]), null);
+});
+
+test("how long ago the issues were read", () => {
+  const now = 100 * 3600_000, minutes = (n) => ago(now - n * 60_000, now);
+  assert.deepEqual([minutes(0), minutes(5), minutes(125)], ["just now", "5m ago", "2h ago"]);
 });

@@ -69,4 +69,4 @@ To copy the files yourself or to keep your own layout, follow the [manual steps]
 
 ## License
 
-[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), which is also [MIT](LICENSES/herdr-plugins.txt). The Tasks icon is from [Lucide](https://lucide.dev), under [its license](LICENSES/lucide.txt). The Linear logo is a trademark of Linear. These mods are not made by Linear.
+[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), which is also [MIT](LICENSES/herdr-plugins.txt). The Tasks and refresh icons are from [Lucide](https://lucide.dev), under [its license](LICENSES/lucide.txt). The Linear logo is a trademark of Linear. These mods are not made by Linear.

@@ -2,19 +2,20 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, knownAgents, notify, run, shared, spaces, theme } from "herdr";
-import { TABS, filtered, inTab, shownIssue, startTab } from "./issues.js";
+import { exec, knownAgents, notify, run, setShared, shared, spaces, theme } from "herdr";
+import { TABS, ago, filtered, inTab, shownIssue, startTab } from "./issues.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
 
 export default class Linear extends View {
-  init() {
+  init(_props, cx) {
     this.tab = "all";
     this.picked = undefined; // An issue's key. Undefined shows the first issue's details, null none.
     this.starting = false;
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
+    cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
   }
 
   data() { return shared("status.linear"); }
@@ -39,7 +40,7 @@ export default class Linear extends View {
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
   filter(t) {
-    return h_flex().id("linear-filter").h(28).mx(8).mt(8).px(9).gap(8).flex_none().items_center().rounded(7).bg(t.hover).text_color(t.dim)
+    return h_flex().id("linear-filter").h(28).px(9).gap(8).flex_1().min_w(0).items_center().rounded(7).bg(t.hover).text_color(t.dim)
       .on_key_down((e, cx) => {
         if (e.key !== "escape") return;
         this.input.set_value("");
@@ -49,6 +50,16 @@ export default class Linear extends View {
       })
       .child(svg("mods/workspace-chrome/search.svg").size(13).flex_none())
       .child(Input.new(this.input).flex_1().h_full().text_size(12.5).text_color(t.foreground));
+  }
+
+  // When Linear last answered, and a button to read it again now.
+  refresh(t) {
+    const at = this.data()?.at, busy = shared("status.refreshing");
+    return h_flex().id("linear-refresh").h(28).px(7).gap(5).flex_none().items_center().rounded(7).text_size(11.5).text_color(t.dim)
+      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the issues again")
+      .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
+      .when(Boolean(at), (el) => el.child(ago(at)))
+      .child(svg("mods/status/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
   }
 
   tabs(t, issues) {
@@ -96,7 +107,7 @@ export default class Linear extends View {
     const message = !data ? "Loading issues…" : !data.key ? "No LINEAR_API_KEY in this folder"
       : data.error ? null : !issues.length ? "No open issues assigned to you" : !list.length ? "No matching issues" : null;
     return v_flex().id("linear").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .child(this.filter(t)).child(this.tabs(t, issues))
+      .child(h_flex().flex_none().mx(8).mt(8).gap(4).items_center().child(this.filter(t)).child(this.refresh(t))).child(this.tabs(t, issues))
       .child(v_flex().id("issue-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6).gap(2)
         .when(Boolean(data?.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked).child(`Cannot read Linear: ${data.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message)))

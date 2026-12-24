@@ -26,6 +26,12 @@ export function filtered(issues, tab, text) {
 // The issue whose details show: the picked one, else the first. None when the person closed them (null).
 export const shownIssue = (list, picked) => picked === null ? null : list.find((x) => x.id === picked) ?? list[0] ?? null;
 
+// How long ago a time in ms was: "just now", "5m ago", "3h ago".
+export function ago(ms, now = Date.now()) {
+  const m = Math.floor((now - ms) / 60_000);
+  return m < 1 ? "just now" : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ago`;
+}
+
 // The tab.new arguments that start an agent on an issue: Claude Code when it's installed, else the agent started
 // most. Null without one. `known` is Herdr's knownAgents().
 export function startTab(issue, folder, known) {

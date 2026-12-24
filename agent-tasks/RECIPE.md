@@ -9,7 +9,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Window:** `main` unchanged: a 268 px sidebar, a 46 px tab bar, the panes, and a side panel of 368 px (280 to 900) that starts hidden. All colors come from `theme()`.
 - **Tab bar:** a **Tasks** button with a checklist icon after Files and Changes, on `selected` while the panel shows Tasks.
 - **Linear button:** the same, after Tasks, only when the focused folder has a Linear key or the panel is open.
-- **Panel header:** 32 px, "Tasks". Linear starts with its filter field instead.
+- **Panel header:** 32 px, "Tasks", and at the right in `dim` how old the oldest pull request is, such as "2m ago", with a refresh icon. Linear starts with its filter field instead, with the same icon and time beside it. The icon spins while a refresh by hand runs.
 - **Task list:** one outline, 13 px text in `sheet-side`'s style. Tasks in progress first, then open, then done.
   - A 30 px row per task: a chevron, the title (`foreground` in progress, else `muted`), a 44 × 4 px progress bar and the finished steps, such as 2/4. The bar is `working`. When the task is done, the bar and the count are `ansi2`. The bar hides under 320 px. The tooltip is the branch.
   - The agent's status: a **Needs you** chip (`blocked` on a tint of it), a **Finished** chip (`done`, the same way), a turning `working` spinner, or nothing when idle.
@@ -48,6 +48,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Pull request:** the one `gh` finds for the branch, never for `main` or `master`. One failed check makes it failed, else one unfinished check makes it running. Only a check's last run counts. Without `gh` or a pull request, nothing shows.
 - **Linear:** the open issues assigned to the person, at most 100. Started states first, then unstarted, triage and backlog, and the most urgent first in each. The filter finds words in the key, title and state. Triage, backlog and unknown types are in Later. The first issue is picked at the start, a click picks another, and a click on the picked one closes the details. **Open in Linear** opens the issue in the browser. **Start agent** opens a tab named after the issue in the focused folder, because Linear doesn't know the repo. The message has the key, title and address, and tells the agent to continue the issue's task folder if there is one. Read every 3 minutes while the window shows, with the focused folder's `LINEAR_API_KEY`. Read-only.
 - **Issue state:** `agent-tasks` puts the issue keys its tasks name in `shared("status.linear.want")`, and `status` reads them with the open issues. The key comes from `Source:`, else the folder's name, else the branch. Only a key that Linear knows counts, because `utf-8` looks like one too.
+- **Refresh icon:** sets `shared("status.refresh")` to now, and `status` reads everything again. The time is of the last answer, so it stays when a read fails.
 - **Tasks and Linear buttons:** open their panel, or hide it when it already shows.
 - **Updates:** files every 5 seconds, and changes every 30 seconds, only while the panel shows. `status` reads the pull request every 3 minutes while the window shows. Changes only for checkouts with an unfolded task, pull requests for every checkout with a task, except on main or master. A folded task shows **CI failed** when checks failed, one task per branch.
 
@@ -56,7 +57,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - `layouts/tasks.json`: `main`, but the `tabs` block uses `agent-tabs`, the `panel-body` stack also has the blocks `tasks`, with `agent-tasks`, and `linear`, with `linear`, and the 8 px `work-bottom` row is a block with `status`.
 - `mods/agent-tasks`: no props, works as a layout block, a pane or an overlay. `main.js` is the view, `tasks.js` reads the task files, `branch.js` reads the changes, `agents.js` matches and starts agents, and `visible.js` tells whether the layout shows the mod.
 - `mods/status`: reads what several mods show and shares it, as `shared("status.linear")` and `shared("status.github")`. Mods ask for issues and branches in `status.linear.want` and `status.github.want`. Draws nothing. `linear.js` and `github.js` have the requests and their parsers.
-- `mods/linear`: the Linear panel. It only reads `shared("status.linear")`.
+- `mods/linear`: the Linear panel. It reads `shared("status.linear")` and asks for a refresh.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks and Linear buttons.
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.

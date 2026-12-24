@@ -174,6 +174,19 @@ export default class Tasks extends View {
   // Not while an agent works on the task or waits there.
   canStart(agent) { return (!agent || agent.status === "done") && this.canOpenTab(); }
 
+  // How old the oldest pull request here is, and a button to read them and the Linear states again now. Only with
+  // the status mod.
+  refreshButton(t) {
+    const busy = shared("status.refreshing"), read = shared("status.github.at") ?? {};
+    if (typeof busy !== "boolean") return null;
+    const times = this.tasks.map((x) => read[prKey(x)]).filter(Boolean);
+    return h_flex().id("tasks-refresh").h(24).px(6).gap(5).flex_none().items_center().rounded(6).text_size(11.5).text_color(t.dim)
+      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read pull requests and Linear states again")
+      .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
+      .when(times.length > 0, (el) => el.child(ago(Math.min(...times))))
+      .child(svg("mods/status/refresh.svg").size(12).when(busy, (el) => el.spin(900)));
+  }
+
   // A 28 px row that folds what is below it.
   foldRow(t, key, open) {
     return h_flex().id(key).h(28).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer().hover((s) => s.bg(t.hover))
@@ -334,7 +347,7 @@ export default class Tasks extends View {
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
     if (visible()) this.refreshBranches(cx);
     this.renderedAt = Date.now();
-    const t = theme();
+    const t = theme(), refresh = this.refreshButton(t);
     const marks = agentsOn(this.tasks, this.checkouts, agentsHere());
     this.waiting = [...marks.values()].filter((a) => a.status === "blocked").map((a) => a.address);
     for (const address of this.questions.keys()) if (!this.waiting.includes(address)) this.questions.delete(address);
@@ -345,7 +358,8 @@ export default class Tasks extends View {
     }
 
     return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); }).size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .child(h_flex().h(32).flex_none().px(14).items_center().text_size(12.5).child(div().font_medium().child("Tasks")))
+      .child(h_flex().h(32).flex_none().pl(14).pr(8).items_center().text_size(12.5).child(div().flex_1().font_medium().child("Tasks"))
+        .when(Boolean(refresh), (el) => el.child(refresh)))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
         .children(this.tasks.flatMap((x) => this.task(t, x, marks.get(x.dir))))
         .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));

@@ -42,13 +42,13 @@ test("the branch's pull request and its checks", () => {
   assert.equal(pr([run("test", "FAILURE")], "MERGED").state, "merged");
 });
 
-test("a failed read keeps the last pull request, a branch without one clears it", () => {
-  const last = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed" };
+test("a failed read keeps the last pull request and its time, a branch without one clears it", () => {
+  const value = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed" }, last = { value, at: 1 };
   const failed = (stderr) => ({ code: 1, stdout: "", stderr });
-  assert.deepEqual(prAfter(failed("error connecting to api.github.com"), last), last);
-  assert.deepEqual(prAfter(null, last), last); // It timed out, or the machine can't be reached.
-  assert.deepEqual(prAfter({ code: 0, stdout: "not JSON", stderr: "" }, last), last);
-  assert.equal(prAfter(failed('no pull requests found for branch "main"\n'), last), null);
-  const merged = { ...last, state: "MERGED", statusCheckRollup: [] };
-  assert.equal(prAfter({ code: 0, stdout: JSON.stringify(merged), stderr: "" }, last).state, "merged");
+  assert.deepEqual(prAfter(failed("error connecting to api.github.com"), last, 2), last);
+  assert.deepEqual(prAfter(null, last, 2), last); // It timed out, or the machine can't be reached.
+  assert.deepEqual(prAfter({ code: 0, stdout: "not JSON", stderr: "" }, last, 2), last);
+  assert.deepEqual(prAfter(failed('no pull requests found for branch "main"\n'), last, 2), { value: null, at: 2 });
+  const merged = JSON.stringify({ ...value, state: "MERGED", statusCheckRollup: [] });
+  assert.deepEqual(prAfter({ code: 0, stdout: merged, stderr: "" }, last, 2), { value: { ...value, state: "merged" }, at: 2 });
 });

@@ -27,9 +27,10 @@ export function parsePr(output) {
   return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null };
 }
 
-// The pull request to show after a read: a failed one, such as without a network, says nothing new, so the last
-// stays. Null when the branch has none. Result is exec's for PR, or null when it didn't run or timed out.
-export function prAfter(result, last) {
-  if (result?.code === 0) { try { return parsePr(result.stdout); } catch { return last; } }
-  return /no pull requests found/i.test(result?.stderr ?? "") ? null : last;
+// What is known of a branch after a read, as { value, at }: its pull request, or null when it has none, and when gh
+// last answered. A failed read, such as without a network, says nothing new, so the last stays. Result is exec's for
+// PR, or null when it didn't run or timed out.
+export function prAfter(result, last, now = Date.now()) {
+  if (result?.code === 0) { try { return { value: parsePr(result.stdout), at: now }; } catch { return last; } }
+  return /no pull requests found/i.test(result?.stderr ?? "") ? { value: null, at: now } : last;
 }
