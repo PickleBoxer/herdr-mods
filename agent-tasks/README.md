@@ -54,7 +54,16 @@ An unfolded task also shows the state of its issue, such as **In Review**. The i
 
 ## See your pull requests
 
-Click **PRs** at the top right. The panel lists your open pull requests, then the ones that request your review, from all repos. Each shows its repo, whether it is a draft, and whether its checks passed, failed or still run. Click one to open it in the browser. The panel never changes anything on GitHub.
+Click **PRs** at the top right. The panel lists your open pull requests, then the ones that request your review, from all repos. Click one to see its checks, review state, conflicts and branch at the bottom. **Open on GitHub** opens it in the browser. The panel never changes anything on GitHub.
+
+| Tab | What it lists |
+|---|---|
+| **All** | Everything |
+| **Needs you** | Your own with failed checks, requested changes or conflicts |
+| **Reviews** | The ones that request your review |
+| **Ready** | Your own that are approved, with passed checks and no conflicts. Drafts don't count |
+
+A pull request without checks is never in **Ready**.
 
 - It needs the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the focused pane's folder, it uses that account, so the list can change with the folder.
 - Requests to a team you are in don't show, only those to you.

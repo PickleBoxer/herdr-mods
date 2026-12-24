@@ -1,50 +1,96 @@
-// The PRs panel: your open pull requests and the ones that request your review, from all repos. The status mod reads
-// them (shared "status.pulls").
+// The PRs panel: your open pull requests and the ones that request your review, from all repos, and the
+// details of the picked one. The status mod reads them (shared "status.pulls").
 
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, setShared, shared, theme } from "herdr";
-import { ago, cut, listed, message } from "./pulls.js";
+import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inTab, listed, message, shownPull } from "./pulls.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
 
 export default class Pulls extends View {
   init(_props, cx) {
+    this.tab = "all";
+    this.picked = undefined; // A pull request's address. Undefined shows the first one's details, null none.
+    this.input = InputState.new({ placeholder: "Filter pull requests" });
+    this.input.on("change", (_e, cx) => cx.notify());
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
+  }
+
+  // Looks like the command palette's field. Escape clears it and gives the keyboard back.
+  filter(t) {
+    return h_flex().id("pulls-filter").h(28).px(9).gap(8).flex_1().min_w(0).items_center().rounded(7).bg(t.hover).text_color(t.dim)
+      .on_key_down((e, cx) => {
+        if (e.key !== "escape") return;
+        this.input.set_value("");
+        this.input.blur();
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(svg("mods/workspace-chrome/search.svg").size(13).flex_none())
+      .child(Input.new(this.input).flex_1().h_full().text_size(12.5).text_color(t.foreground));
   }
 
   // When GitHub last answered, and a button to read it again now.
   refresh(t, at) {
     const busy = shared("status.refreshing");
-    return h_flex().id("pulls-refresh").h(24).px(6).gap(5).flex_none().items_center().rounded(6).text_size(11.5).text_color(t.dim)
+    return h_flex().id("pulls-refresh").h(28).px(7).gap(5).flex_none().items_center().rounded(7).text_size(11.5).text_color(t.dim)
       .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the pull requests again")
       .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
       .when(Boolean(at), (el) => el.child(ago(at)))
       .child(svg("mods/status/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
   }
 
-  pull(t, x) {
-    const checks = { failed: t.ansi1, running: t.working, passed: t.ansi2 };
-    const facts = [x.requested && [`Review for ${x.author}`, t.accent], x.draft && ["Draft", t.dim], x.checks && [x.checks, checks[x.checks]]].filter(Boolean);
+  tabs(t, pulls) {
+    return h_flex().flex_none().px(8).py(6).gap(2).children(TABS.map(([id, label]) => h_flex().id(`pulls-tab-${id}`).h(26).px(8).gap(5)
+      .items_center().rounded(7).text_size(12).cursor_pointer().text_color(this.tab === id ? t.foreground : t.muted)
+      .when(this.tab === id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { this.tab = id; cx.notify(); })
+      .child(label).child(div().text_size(11).text_color(t.dim).child(String(pulls.filter((x) => inTab(x, id)).length)))));
+  }
+
+  pull(t, x, shown) {
     return v_flex().id(`pull-${x.url}`).h(46).px(8).gap(2).flex_none().justify_center().rounded(7).cursor_pointer()
-      .hover((s) => s.bg(t.hover)).tooltip(`Open ${x.repo}#${x.number} in the browser`)
-      .on_click(() => exec("sh", ["-c", OPEN_URL, "sh", x.url]))
+      .when(shown, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).tooltip(x.title)
+      .on_click((_e, cx) => { this.picked = shown ? null : x.url; cx.notify(); })
       .child(div().truncate().child(x.title))
       .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim)
         .child(div().min_w(0).truncate().child(`${x.repo}#${x.number}`))
-        .children(facts.map(([text, color]) => h_flex().gap(5).flex_none().child("·").child(div().text_color(color).child(text)))));
+        .children(facts(x).map(([text, color]) => h_flex().gap(5).flex_none().child("·").child(div().text_color(t[color]).child(text)))));
+  }
+
+  details(t, x) {
+    const field = (name, [value, color]) => h_flex().gap(8).items_start().text_size(12.5).line_height("18px")
+      .child(div().w(64).flex_none().text_color(t.dim).child(name)).child(div().flex_1().min_w(0).text_color(t[color]).child(value));
+    return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border)
+      .child(v_flex().px(14).py(12).gap(6)
+        .child(div().text_size(11.5).text_color(t.accent).child(`${x.repo}#${x.number}`))
+        .child(div().mb(4).font_medium().line_height("18px").child(x.title))
+        .when(x.requested, (el) => el.child(field("Author", [x.author, "muted"])))
+        .child(field("Checks", CHECKS[x.checks] ?? ["None", "muted"]))
+        .child(field("Review", REVIEW[x.review] ?? ["None", "muted"]))
+        // Only when there are some: status can't tell none from not known yet.
+        .when(x.conflicts, (el) => el.child(field("Conflicts", ["With the base branch", "ansi1"])))
+        .child(field("Branch", [x.branch, "muted"])))
+      .child(h_flex().p(10).border_t(1).border_color(t.border)
+        .child(h_flex().id("pull-open").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
+          .hover((s) => s.bg(t.hover)).on_click(() => exec("sh", ["-c", OPEN_URL, "sh", x.url])).child("Open on GitHub")));
   }
 
   render() {
-    const t = theme(), data = shared("status.pulls"), empty = message(data);
+    const t = theme(), data = shared("status.pulls"), pulls = listed(data);
+    const list = filtered(pulls, this.tab, this.input.value()), shown = shownPull(list, this.picked);
+    const empty = message(data) ?? (pulls.length && !list.length ? "No matching pull requests" : null);
     const note = (text) => div().p(8).flex_none().text_size(12).text_color(t.dim).child(text);
     return v_flex().id("pulls").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .child(h_flex().h(32).flex_none().pl(14).pr(8).items_center().text_size(12.5)
-        .child(div().flex_1().font_medium().child("Pull requests")).child(this.refresh(t, data?.at)))
+      .child(h_flex().flex_none().mx(8).mt(8).gap(4).items_center().child(this.filter(t)).child(this.refresh(t, data?.at)))
+      .child(this.tabs(t, pulls))
       .child(v_flex().id("pull-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6).gap(2)
         .when(Boolean(data?.error), (el) => el.child(note(`Cannot read GitHub: ${data.error}`).text_color(t.blocked)))
         .when(Boolean(empty), (el) => el.child(note(empty)))
-        .children(listed(data).map((x) => this.pull(t, x)))
-        .children(cut(data).map(note)));
+        .children(list.map((x) => this.pull(t, x, x === shown)))
+        // Also without a match: the pull request can be among those left out.
+        .children(cut(data).map(note)))
+      .when(Boolean(shown), (el) => el.child(this.details(t, shown)));
   }
 }
