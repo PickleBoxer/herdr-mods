@@ -154,7 +154,7 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 | The play icon | Starts an agent on the task in a new tab |
 | **Needs you**, **Finished**, the spinner or an agent's question | Goes to the agent |
 | The issue key | Opens the issue, when `Source:` has a web address |
-| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work |
+| **Review diff** | Opens the branch's diff in a new tab, with uncommitted work. When the branch isn't checked out, only its commits |
 | `#42` | Opens the pull request of the task's branch: its `Branch:`, else the checked-out one. In a workspace folder, also from the repos directly inside it that have the branch |
 | **Fix CI**, **Resolve conflicts** | Starts an agent on the pull request's failed checks, or on its conflicts. When its branch isn't checked out, the agent switches to it first |
 | The pencil icon | Opens `todo.md` |

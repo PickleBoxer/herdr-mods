@@ -9,7 +9,7 @@ import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openUrl, startAgent } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { agentsOn, fixesPull, namedTask, question, startTab, taskJobs } from "./agents.js";
-import { CHANGES, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "./branch.js";
+import { changesArgs, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
@@ -29,9 +29,11 @@ const chevron = (open) => icon(open ? "chevron-down" : "chevron-right", 12);
 
 const key = () => JSON.stringify(location());
 // Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
-const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch]);
+// So is the repo with its pull request, because several can have the branch.
+const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch, prFolder(task)]);
 // As the status mod names pull requests.
 const prKey = (task) => JSON.stringify([location().on, task.checkout, task.branch]);
+const prFolder = (task) => shared("status.github")?.[prKey(task)]?.folder ?? null;
 
 // Agents on the shown machine, in any tab, with their folder and the task they name.
 function agentsHere() {
@@ -136,13 +138,13 @@ export default class Tasks {
   startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
   isOpen(task) { return this.folds.get(`task-${task.dir}`) ?? this.startsOpen(task); }
 
-  // Only for unfolded tasks, because git compares the whole checkout, and only for the branch that is checked out.
+  // Only for unfolded tasks, because git compares the whole checkout.
   refreshBranches(cx) {
     const { on } = location();
     if (checking() || this.shown !== key()) return;
-    for (const task of this.tasks.filter((x) => x.onBranch && this.isOpen(x))) {
-      const cwd = task.checkout;
-      this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", ["-c", CHANGES], { cwd, on }))));
+    for (const task of this.tasks.filter((x) => (x.onBranch || wantsPr(x)) && this.isOpen(x))) {
+      const cwd = task.checkout, args = changesArgs(task, prFolder(task));
+      this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", args, { cwd, on }))));
     }
   }
 
@@ -293,7 +295,7 @@ export default class Tasks {
       .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
-          .on_click(() => run("tab.new", { space: spaces().find((s) => s.active).id, ...diffTab(task) })).child("Review diff")));
+          .on_click(() => run("tab.new", { space: spaces().find((s) => s.active).id, ...diffTab(task, prFolder(task)) })).child("Review diff")));
   }
 
   task(t, task, agent) {
@@ -304,7 +306,7 @@ export default class Tasks {
     const issue = this.issueOf(task), source = parseSource(task.source), label = source.label, url = source.url ?? issue?.url;
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
     const stateColor = { started: t.working, completed: t.ansi2 }[issue?.type] ?? t.dim;
-    const changes = task.onBranch ? this.branches.get(changesKey(task))?.value : null, pr = shared("status.github")?.[prKey(task)];
+    const changes = this.branches.get(changesKey(task))?.value, pr = shared("status.github")?.[prKey(task)];
     return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
         .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
