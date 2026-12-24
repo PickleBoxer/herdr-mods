@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { PR, parsePr } from "./github.js";
+import { PR, parsePr, prAfter } from "./github.js";
 
 test("gh gets the folder's account from direnv, else the active one", (t) => {
   const bin = mkdtempSync(join(tmpdir(), "gh-"));
@@ -40,4 +40,15 @@ test("the branch's pull request and its checks", () => {
   assert.equal(pr([{ context: "ci/circle", state: "ERROR" }]).state, "failed");
   assert.equal(pr([{ context: "ci/circle", state: "SUCCESS" }]).state, "passed");
   assert.equal(pr([run("test", "FAILURE")], "MERGED").state, "merged");
+});
+
+test("a failed read keeps the last pull request, a branch without one clears it", () => {
+  const last = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed" };
+  const failed = (stderr) => ({ code: 1, stdout: "", stderr });
+  assert.deepEqual(prAfter(failed("error connecting to api.github.com"), last), last);
+  assert.deepEqual(prAfter(null, last), last); // It timed out, or the machine can't be reached.
+  assert.deepEqual(prAfter({ code: 0, stdout: "not JSON", stderr: "" }, last), last);
+  assert.equal(prAfter(failed('no pull requests found for branch "main"\n'), last), null);
+  const merged = { ...last, state: "MERGED", statusCheckRollup: [] };
+  assert.equal(prAfter({ code: 0, stdout: JSON.stringify(merged), stderr: "" }, last).state, "merged");
 });

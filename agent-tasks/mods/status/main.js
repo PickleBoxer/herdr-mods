@@ -11,7 +11,7 @@
 
 import { View, div } from "gpui-kit";
 import { checking, exec, focused, panes, setShared, shared, spaces, window } from "herdr";
-import { PR, parsePr } from "./github.js";
+import { PR, prAfter } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 
 const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000;
@@ -48,15 +48,14 @@ export default class Status extends View {
     this.readLinear(cx);
   }
 
-  // Null when gh is missing or signed out, or the branch has no pull request.
+  // Null when the branch has no pull request, or before gh has answered once.
   readPr(cx, branch) {
     const last = this.prs.get(branch);
     if (last && (last.running || Date.now() - last.at < PR_POLL)) return;
     const next = { at: Date.now(), running: true, value: last?.value ?? null }, [on, cwd] = JSON.parse(branch);
     this.prs.set(branch, next);
     cx.spawn(async () => {
-      const r = await exec("sh", ["-c", PR], { cwd, on }).catch(() => null);
-      try { next.value = r?.code === 0 ? parsePr(r.stdout) : null; } catch { next.value = null; }
+      next.value = prAfter(await exec("sh", ["-c", PR], { cwd, on }).catch(() => null), next.value);
       next.running = false;
       publish("status.github", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.value])));
     });
