@@ -3,8 +3,8 @@
 // "status.pulls").
 
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, checking, exec, home, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
+import { v_flex, h_flex, Button, InputState, Input } from "gpui-base";
+import { agents, checking, exec, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
 import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
@@ -13,9 +13,10 @@ import { agentsOn, fixesPull, namedTask } from "../tasks/agents.js";
 import { pullTask } from "../tasks/branch.js";
 import { FolderTasks } from "../tasks/folder.js";
 import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf, workplaceOf } from "./checkouts.js";
-import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
+import { TABS, cut, filtered, inRepos, inTab, listed, message, nameOf, shownPull, states, status } from "./pulls.js";
 
 const POLL = 30_000;
+const icon = (name, size = 11) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 
 // The shown space's machine, and the panes there with their folder and space.
 function here() {
@@ -132,43 +133,48 @@ export default class Pulls {
       .child(label).child(div().text_size(11).text_color(t.dim).child(String(pulls.filter((x) => inTab(x, id)).length)))));
   }
 
-  pull(t, x, shown) {
+  pull(t, x, name, shown) {
+    const [text, color] = status(x);
     return v_flex().id(`pull-${x.url}`).h(46).px(8).gap(2).flex_none().justify_center().rounded(7).cursor_pointer()
       .when(shown, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).tooltip(x.title)
       .on_click((_e, cx) => { this.picked = shown ? null : x.url; cx.notify(); })
-      .child(div().truncate().child(x.title))
-      .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim)
-        .child(div().min_w(0).truncate().child(`${x.repo}#${x.number}`))
-        .children(facts(x).map(([text, color]) => h_flex().gap(5).flex_none().child("·").child(div().text_color(t[color]).child(text)))));
+      .child(h_flex().gap(8).items_center().child(div().flex_1().min_w(0).truncate().child(x.title))
+        .child(div().flex_none().text_size(11.5).text_color(t.dim).child(name)))
+      .child(h_flex().gap(8).items_center().text_size(11.5).child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(x.branch))
+        .child(div().flex_none().text_color(t[color]).child(text)));
   }
 
-  details(t, x) {
+  // To the same work in another panel, with that panel's icon in the tab bar.
+  link(t, id, glyph, label, tooltip, click) {
+    return Button.new(id).flex().h(26).px(9).gap(6).flex_none().items_center().rounded(7).border_1().border_color(t.border).text_size(12).cursor_pointer()
+      .hover((s) => s.bg(t.hover)).tooltip(tooltip).on_click(click)
+      .child(svg(`mods/agent-tasks/icons/${glyph}.svg`).size(12).flex_none().text_color(t.dim)).child(label);
+  }
+
+  details(t, x, name) {
     const linked = pullIssue(x, shared("status.linear")), checkout = checkoutOf(x, this.checkouts), all = agentsHere();
     const tasks = this.tasks.list() ?? [], task = pullTask(x, tasks), onTask = task && agentsOn(tasks, this.tasks.checkouts, all).get(task.dir);
-    const agent = agentOn(x, checkout, this.checkouts, all, onTask);
+    const agent = agentOn(x, checkout, this.checkouts, all, onTask), taskLink = Boolean(task) && hasPanel("tasks");
     const place = workplaceOf(x, this.checkouts), jobs = place ? jobsFor(x, [agent, onTask, agentIn(place, this.checkouts, all)], place) : [];
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
-    const field = (name, [value, color]) => h_flex().gap(8).items_start().text_size(12.5).line_height("18px")
-      .child(div().w(64).flex_none().text_color(t.dim).child(name)).child(div().flex_1().min_w(0).text_color(t[color]).child(value));
+    // Like "Needs you" in Herdr's agents list.
+    const chip = ({ icon: glyph, color, text }) => h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(t[color] + "26").text_color(t[color])
+      .text_size(10.5).font_semibold().child(icon(glyph).when(glyph === "spinner", (el) => el.spin(900))).child(text);
     return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border)
-      .child(v_flex().px(14).py(12).gap(6)
-        .child(div().text_size(11.5).text_color(t.accent).child(`${x.repo}#${x.number}`))
-        .child(div().mb(4).font_medium().line_height("18px").child(x.title))
-        .when(x.requested, (el) => el.child(field("Author", [x.author, "muted"])))
-        .child(field("Checks", CHECKS[x.checks] ?? ["None", "muted"]))
-        .child(field("Review", REVIEW[x.review] ?? ["None", "muted"]))
-        // Only when there are some: status can't tell none from not known yet.
-        .when(x.conflicts, (el) => el.child(field("Conflicts", ["With the base branch", "ansi1"])))
-        .child(field("Branch", [x.branch, "muted"]))
-        .when(Boolean(linked), (el) => el.child(div().id("pull-issue").cursor_pointer().on_click(() => openIssue(linked.issue.id, linked.issue.url))
-          .tooltip(`${linked.issue.title} (${{ attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" }[linked.by]})`)
-          .child(field("Issue", [`${linked.issue.id} · ${linked.issue.state}`, "accent"]))))
-        .when(Boolean(task), (el) => el.child(!hasPanel("tasks") ? field("Task", [task.title, "muted"])
-          : div().id("pull-task").cursor_pointer().on_click(() => showPanel("tasks", task.dir)).tooltip("Show the task")
-            .child(field("Task", [task.title, "accent"]))))
-        .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
+      .child(v_flex().px(14).py(12).gap(10)
+        .child(v_flex().gap(4)
+          .child(h_flex().gap(8).items_start().line_height("18px").child(div().flex_1().min_w(0).font_medium().child(x.title))
+            .child(div().flex_none().text_size(11.5).text_color(t.dim).child(name)))
+          .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch"))
+            .child(div().id("pull-branch").min_w(0).truncate().tooltip(x.branch).child(x.branch))))
+        .child(h_flex().flex_wrap().gap(5).children(states(x).map(chip)))
+        .when(taskLink || Boolean(linked), (el) => el.child(h_flex().flex_wrap().gap(6)
+          .when(taskLink, (el) => el.child(this.link(t, "pull-task", "tasks", "Task", task.title, () => showPanel("tasks", task.dir))))
+          .when(Boolean(linked), (el) => el.child(this.link(t, "pull-issue", "linear", linked.issue.id,
+            `${linked.issue.title} · ${linked.issue.state} (${{ attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" }[linked.by]})`,
+            () => openIssue(linked.issue.id, linked.issue.url)))))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}`,
@@ -193,9 +199,9 @@ export default class Pulls {
       .child(v_flex().id("pull-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6).gap(2)
         .when(Boolean(data?.error), (el) => el.child(note(`Cannot read GitHub: ${data.error}`).text_color(t.blocked)))
         .when(Boolean(empty), (el) => el.child(note(empty)))
-        .children(list.map((x) => this.pull(t, x, x === shown)))
+        .children(list.map((x) => this.pull(t, x, nameOf(x, pulls), x === shown)))
         // Also without a match: the pull request can be among those left out.
         .children(cut(data).map(note)))
-      .when(Boolean(shown), (el) => el.child(this.details(t, shown)));
+      .when(Boolean(shown), (el) => el.child(this.details(t, shown, nameOf(shown, pulls))));
   }
 }

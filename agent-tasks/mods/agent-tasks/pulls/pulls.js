@@ -29,14 +29,35 @@ export function filtered(pulls, tab, text) {
 // The one whose details show: the picked one, else the first. None when the person closed them (null).
 export const shownPull = (list, picked) => picked === null ? null : list.find((x) => x.url === picked) ?? list[0] ?? null;
 
-// As [text, name of a theme color]. Without a review or checks there is none.
-export const REVIEW = { APPROVED: ["Approved", "ansi2"], CHANGES_REQUESTED: ["Changes requested", "ansi1"], REVIEW_REQUIRED: ["Review required", "muted"] };
-export const CHECKS = { failed: ["Failed", "ansi1"], running: ["Running", "working"], passed: ["Passed", "ansi2"] };
+// The number, after the repo's name when the panel has pull requests of several repos.
+export const nameOf = ({ repo, number }, pulls) => `${pulls.some((x) => x.repo !== repo) ? repo.split("/")[1] : ""}#${number}`;
 
-// What a row says after the number, the same way.
-export const facts = ({ requested, author, draft, conflicts, review, checks }) => [
-  requested && [`Review for ${author}`, "accent"], draft && ["Draft", "dim"], conflicts && ["Conflicts", "ansi1"],
-  review !== "REVIEW_REQUIRED" && REVIEW[review], CHECKS[checks]].filter(Boolean);
+// A row's one status, as [text, name of a theme color]: the first problem and how many more there are, else what the
+// pull request waits for. Only the author fixes problems, so not for the ones you review.
+export function status(x) {
+  const { requested, draft, review, conflicts, checks } = x;
+  if (requested) return ["Review", "accent"];
+  const [first, ...more] = [checks === "failed" && "Checks failed", review === "CHANGES_REQUESTED" && "Changes requested", conflicts && "Conflicts"].filter(Boolean);
+  if (first) return [more.length ? `${first} +${more.length}` : first, "ansi1"];
+  if (draft) return ["Draft", "dim"];
+  if (inTab(x, "ready")) return ["Ready to merge", "ansi2"];
+  if (checks === "running") return ["Checks running", "dim"];
+  if (review === "APPROVED") return ["Approved", "ansi2"];
+  if (review === "REVIEW_REQUIRED") return ["Waiting for review", "dim"];
+  return checks === "passed" ? ["Checks passed", "ansi2"] : ["No review", "dim"];
+}
+
+const CHECKS = {
+  failed: { icon: "x", color: "ansi1", text: "Checks failed" }, running: { icon: "spinner", color: "working", text: "Checks running" },
+  passed: { icon: "check", color: "ansi2", text: "Checks passed" },
+};
+const REVIEW = { APPROVED: { icon: "check", color: "ansi2", text: "Approved" }, CHANGES_REQUESTED: { icon: "x", color: "ansi1", text: "Changes requested" } };
+
+// Every state for the details, as { icon, color, text } with one of Herdr's icons and the name of a theme color.
+export const states = ({ requested, author, draft, review, conflicts, checks }) => [
+  CHECKS[checks], requested && { icon: "clock", color: "accent", text: `Review for ${author}` }, draft && { icon: "square-pen", color: "muted", text: "Draft" },
+  REVIEW[review] ?? (!requested && !draft && { icon: "clock", color: "muted", text: review === "REVIEW_REQUIRED" ? "Waiting for review" : "No review" }),
+  conflicts && { icon: "git-compare", color: "ansi1", text: "Conflicts" }].filter(Boolean);
 
 // A line for each search that found more than it read.
 export function cut(data) {
