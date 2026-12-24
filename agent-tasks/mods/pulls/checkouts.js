@@ -6,20 +6,22 @@
 
 // Prints the worktrees and remotes of the repos that the folders in its arguments are in, and of those directly inside
 // them, because a workspace folder can hold several. Each repo once. Not inside the home folder: macOS would ask for
-// access to Documents and others. Records start with \x1e and a letter: R a folder from the arguments and the
-// repo's worktrees, C the repo's git config.
+// access to Documents and others. Records start with \x1e and a letter: D a folder from the arguments, F the same with a
+// repo it led to, R the same with that repo's worktrees, C a repo with its git config. The last two only once per repo.
 export const CHECKOUTS = String.raw`
 seen='|'
 show() {
   repo=$(cd "$1" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /dev/null)" 2>/dev/null && pwd -P) || return
+  printf '\036F%s\n%s\n' "$2" "$repo"
   case "$seen" in *"|$repo|"*) return ;; esac
   seen="$seen$repo|"
   printf '\036R%s\n' "$2"
   git -C "$1" worktree list --porcelain
-  printf '\036C\n'
+  printf '\036C%s\n' "$repo"
   git -C "$1" config --get-regexp '^(remote\..*\.url|branch\..*\.(remote|merge))$'
 }
 for dir; do
+  printf '\036D%s\n' "$dir"
   show "$dir" "$dir"
   [ "$dir" = "$HOME" ] && continue
   for git in "$dir"/*/.git; do [ -e "$git" ] && show "${"$"}{git%/.git}" "$dir"; done
@@ -28,6 +30,21 @@ exit 0`;
 
 // The repo in a remote's address, whatever the host: it can be an SSH alias, such as git@github-work.com:acme/shop.git.
 const repoIn = (address) => address?.match(/[:/]([^/:]+\/[^/:]+?)(?:\.git)?\/?$/)?.[1].toLowerCase() ?? null;
+
+const configOf = (lines) => new Map(lines.filter(Boolean).map((l) => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1)]; }));
+const remotesOf = (config) => [...config].filter(([key]) => key.startsWith("remote.")).map(([, url]) => repoIn(url)).filter(Boolean);
+
+// The repos of each folder's remotes, as { folder: [owner/name] }: its own repo's and those directly inside it.
+export function parseRepos(output) {
+  const records = output.split("\x1e").slice(1).map((x) => x.split("\n"));
+  const remotes = new Map(records.filter(([first]) => first[0] === "C").map(([first, ...lines]) => [first.slice(1), remotesOf(configOf(lines))]));
+  const found = {};
+  for (const [first, repo] of records) {
+    if (first[0] === "D") found[first.slice(1)] = [];
+    if (first[0] === "F") found[first.slice(1)] = [...new Set([...found[first.slice(1)], ...remotes.get(repo) ?? []])];
+  }
+  return found;
+}
 
 export function parseCheckouts(output) {
   const found = [];
@@ -42,8 +59,8 @@ export function parseCheckouts(output) {
         .filter((x) => x.path && x.branch);
       continue;
     }
-    const config = new Map(lines.filter(Boolean).map((l) => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1)]; }));
-    const remotes = [...config].filter(([key]) => key.startsWith("remote.")).map(([, url]) => repoIn(url)).filter(Boolean);
+    if (first[0] !== "C") continue;
+    const config = configOf(lines), remotes = remotesOf(config);
     for (const { path, branch } of worktrees) {
       // "gh pr checkout" can set a remote's address here instead of its name.
       const remote = config.get(`branch.${branch}.remote`), ref = config.get(`branch.${branch}.merge`);

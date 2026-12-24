@@ -1,11 +1,12 @@
-// The PRs panel: your open pull requests and the ones that request your review, from all repos, and the
-// details of the picked one. The status mod reads them (shared "status.pulls").
+// The PRs panel: your open pull requests and the ones that request your review, in the focused folder's repo and the
+// repos directly inside it, and the details of the picked one. The status mod reads those of all repos (shared
+// "status.pulls").
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, knownAgents, notify, panes, run, setShared, shared, spaces, theme, window } from "herdr";
-import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, spaceOf } from "./checkouts.js";
-import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inTab, listed, message, shownPull } from "./pulls.js";
+import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
+import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
 const POLL = 30_000;
@@ -33,6 +34,7 @@ export default class Pulls extends View {
     this.input = InputState.new({ placeholder: "Filter pull requests" });
     this.input.on("change", (_e, cx) => cx.notify());
     this.checkouts = []; // Of the repos with an open pane, on the shown space's machine.
+    this.repos = {}; // The repos of each folder's remotes, from parseRepos. Null when they can't be read.
     this.starting = false;
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
     if (checking()) return;
@@ -41,23 +43,34 @@ export default class Pulls extends View {
   }
 
   // What the last read was for: another machine or folder needs a new one.
-  wanted() { const { on, folders } = here(); return JSON.stringify([on, [...new Set(folders.map((f) => f.cwd))].sort()]); }
+  // The focused folder isn't always a pane's, such as in a space without one.
+  wanted() {
+    const { on, folders } = here(), data = shared("status.pulls");
+    return JSON.stringify([on, [...new Set([...folders.map((f) => f.cwd), ...(data?.on === on ? [data.cwd] : [])])].sort()]);
+  }
+
+  // The repos to show pull requests of, as message in pulls.js expects them. None when the focused terminal is on
+  // another machine than its space.
+  reposHere(data) { return !data || data.on === here().on ? this.repos && this.repos[data?.cwd] : []; }
 
   readCheckouts(cx) {
     if (checking() || window()?.visible === false || !listed(shared("status.pulls")).length) return;
     const want = this.wanted(), [on, folders] = JSON.parse(want);
     if (this.reading === want) return;
-    if (on !== this.on) { this.on = on; this.checkouts = []; }
+    if (on !== this.on) { this.on = on; this.checkouts = []; this.repos = {}; }
     this.reading = this.read = want;
     cx.spawn(async (cx) => {
       // Runs in the home folder, because a pane's folder can be gone.
       const r = folders.length ? await exec("sh", ["-c", CHECKOUTS, "sh", ...folders], { on }).catch(() => null) : { code: 0, stdout: "" };
       if (this.reading === want) this.reading = null;
+      if (this.read !== want) return;
+      const ok = r?.code === 0, data = shared("status.pulls");
       // After a failed read, the last ones are the best guess.
-      if (this.read !== want || r?.code !== 0) return;
-      const checkouts = parseCheckouts(r.stdout);
-      if (JSON.stringify(checkouts) === JSON.stringify(this.checkouts)) return;
+      if (!ok && this.repos?.[data?.cwd]) return;
+      const checkouts = ok ? parseCheckouts(r.stdout) : this.checkouts, repos = ok ? parseRepos(r.stdout) : null;
+      if (JSON.stringify([checkouts, repos]) === JSON.stringify([this.checkouts, this.repos])) return;
       this.checkouts = checkouts;
+      this.repos = repos;
       cx.notify();
     });
   }
@@ -148,9 +161,9 @@ export default class Pulls extends View {
 
   render(cx) {
     if (this.wanted() !== this.read) this.readCheckouts(cx);
-    const t = theme(), data = shared("status.pulls"), pulls = listed(data);
+    const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), pulls = inRepos(listed(data), repos);
     const list = filtered(pulls, this.tab, this.input.value()), shown = shownPull(list, this.picked);
-    const empty = message(data) ?? (pulls.length && !list.length ? "No matching pull requests" : null);
+    const empty = !pulls.length ? message(data, repos) : !list.length ? "No matching pull requests" : null;
     const note = (text) => div().p(8).flex_none().text_size(12).text_color(t.dim).child(text);
     return v_flex().id("pulls").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().flex_none().mx(8).mt(8).gap(4).items_center().child(this.filter(t)).child(this.refresh(t, data?.at)))

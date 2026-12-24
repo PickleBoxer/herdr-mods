@@ -27,7 +27,7 @@ These mods come together in one layout, [`agent-tasks`](agent-tasks/README.md).
 |:-:|---|---|
 | <img src="assets/agent-tasks.svg" width="40" alt=""> | [`agent-tasks`](agent-tasks/README.md#use-the-panel) | Adds the **Tasks** panel, with the steps, notes, and agent of each task in the repo. |
 | <img src="assets/linear.svg" width="40" alt=""> | [`linear`](agent-tasks/README.md#set-up-linear) | Adds the **Linear** panel, with your open issues and a filter. |
-| <img src="assets/pulls.svg" width="40" alt=""> | [`pulls`](agent-tasks/README.md#see-your-pull-requests) | Adds the **PRs** panel, with your open pull requests and review requests from all repos. |
+| <img src="assets/pulls.svg" width="40" alt=""> | [`pulls`](agent-tasks/README.md#see-your-pull-requests) | Adds the **PRs** panel, with the open pull requests and review requests of the repo you are in. |
 | <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the three panels. It has no panel of its own. |
 | <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks**, **Linear** and **PRs** buttons to Herdr's tab bar. |
 
@@ -53,7 +53,7 @@ The panel is optional and needs a [Linear API key](agent-tasks/README.md#set-up-
 
 ### PRs panel
 
-The panel lists your open pull requests and the ones that request your review, from all repos, with their checks, review state and conflicts. Tabs show the ones that need you, wait for your review, or are ready to merge. Click one to see its details and open it in the browser. When its branch is checked out here, go to the agent there, or start one on its failed checks, requested changes or conflicts. It needs the [GitHub CLI](agent-tasks/README.md#see-your-pull-requests), and never changes anything on GitHub.
+The panel lists your open pull requests and the ones that request your review in the repo you are in, with their checks, review state and conflicts. Tabs show the ones that need you, wait for your review, or are ready to merge. Click one to see its details and open it in the browser. When its branch is checked out here, go to the agent there, or start one on its failed checks, requested changes or conflicts. It needs the [GitHub CLI](agent-tasks/README.md#see-your-pull-requests), and never changes anything on GitHub.
 
 ## Install
 

@@ -54,7 +54,7 @@ An unfolded task also shows the state of its issue, such as **In Review**. The i
 
 ## See your pull requests
 
-Click **PRs** at the top right. The panel lists your open pull requests, then the ones that request your review, from all repos. Click one to see its checks, review state, conflicts and branch at the bottom. **Open on GitHub** opens it in the browser. The panel never changes anything on GitHub.
+Click **PRs** at the top right. The panel lists your open pull requests, then the ones that request your review, in the focused pane's repo and in the repos directly inside its folder. So a workspace folder shows those of all its repos. Click one to see its checks, review state, conflicts and branch at the bottom. **Open on GitHub** opens it in the browser. The panel never changes anything on GitHub.
 
 | Tab | What it lists |
 |---|---|
@@ -76,9 +76,10 @@ The last three hide while an agent works or waits in that checkout. For reviews 
 
 The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder.
 
-- It needs the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the focused pane's folder, it uses that account, so the list can change with the folder.
+- It needs the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the focused pane's folder, it uses that account, so each folder sees the pull requests of its account.
 - Requests to a team you are in don't show, only those to you.
-- It shows at most 50 of your own and 50 review requests, the last changed ones, and says so when there are more.
+- It finds repos by their git remotes. A repo without a remote shows nothing.
+- It reads at most 50 of your own and 50 review requests, the last changed ones in all repos, and says so when there are more, because some of this repo can then be missing.
 - The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon.
 
 ## Set up your agents

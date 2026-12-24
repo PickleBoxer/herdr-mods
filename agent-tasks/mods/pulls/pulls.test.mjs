@@ -1,7 +1,7 @@
 // node --test agent-tasks/mods/pulls/pulls.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, ago, cut, facts, filtered, inTab, listed, message, shownPull } from "./pulls.js";
+import { TABS, ago, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
 const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });
 const data = (mine, reviews, error = null) => ({ mine, reviews, error, at: 1 });
@@ -16,14 +16,28 @@ test("says when a search has more results than were read", () => {
   assert.deepEqual(cut(data(half([1]), half([2]))), []);
   assert.deepEqual(cut(null), []);
   assert.deepEqual(cut(data(half([1, 2], 73), half([3], 51))),
-    ["Only 2 of your 73 open pull requests are read, and the filter only searches those.", "Only 1 of the 51 review requests are read, and the filter only searches those."]);
+    ["Only 2 of your 73 open pull requests in all repos are read, so some can be missing here.", "Only 1 of the 51 review requests in all repos are read, so some can be missing here."]);
 });
 
 test("says why the list is empty, but an error shows on its own", () => {
-  assert.equal(message(null), "Loading pull requests…");
-  assert.equal(message(data(half([]), half([]))), "No open pull requests or review requests");
-  assert.equal(message(data(half([]), half([]), "offline")), null);
-  assert.equal(message(data(half([]), half([3]))), null);
+  const some = data(half([]), half([3]));
+  assert.equal(message(null, ["acme/shop"]), "Loading pull requests…");
+  assert.equal(message(data(half([]), half([])), undefined), "No open pull requests or review requests in this repo");
+  assert.equal(message(some, undefined), "Loading pull requests…"); // The folder's repos aren't read yet.
+  assert.equal(message(some, null), "Cannot read this folder's repos");
+  assert.equal(message(some, []), "No repo with a remote in this folder");
+  assert.equal(message(some, ["acme/shop"]), "No open pull requests or review requests in this repo");
+  assert.equal(message(data(half([]), half([]), "offline"), ["acme/shop"]), null);
+});
+
+test("only the pull requests of these repos, also when a repo is only the fork they come from", () => {
+  const list = [pull({ repo: "Acme/Shop", source: "me/shop" }), pull({ repo: "acme/other", source: null, number: 7 })];
+  const numbers = (repos) => inRepos(list, repos).map((x) => x.number);
+  assert.deepEqual(numbers(["acme/shop"]), [42]);
+  assert.deepEqual(numbers(["me/shop"]), [42]);
+  assert.deepEqual(numbers(["acme/shop", "acme/other"]), [42, 7]);
+  assert.deepEqual(numbers([]), []);
+  assert.deepEqual(numbers(undefined), []);
 });
 
 test("how long ago the pull requests were read", () => {

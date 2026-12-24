@@ -5,6 +5,9 @@
 export const listed = (data) => !data ? [] : [
   ...data.mine.pulls.map((x) => ({ ...x, requested: false })), ...data.reviews.pulls.map((x) => ({ ...x, requested: true }))];
 
+// Those of these repos (owner/name, lowercase), also when a repo is only the fork that a pull request comes from.
+export const inRepos = (pulls, repos) => pulls.filter((x) => [x.repo, x.source].some((r) => r && repos?.includes(r.toLowerCase())));
+
 export const TABS = [["all", "All"], ["needs", "Needs you"], ["reviews", "Reviews"], ["ready", "Ready"]];
 
 // Needs you and Ready are only for your own: the author fixes and merges the ones you review.
@@ -39,15 +42,18 @@ export function cut(data) {
   if (!data) return [];
   const { mine, reviews } = data;
   return [
-    mine.count > mine.pulls.length && `Only ${mine.pulls.length} of your ${mine.count} open pull requests are read, and the filter only searches those.`,
-    reviews.count > reviews.pulls.length && `Only ${reviews.pulls.length} of the ${reviews.count} review requests are read, and the filter only searches those.`,
+    mine.count > mine.pulls.length && `Only ${mine.pulls.length} of your ${mine.count} open pull requests in all repos are read, so some can be missing here.`,
+    reviews.count > reviews.pulls.length && `Only ${reviews.pulls.length} of the ${reviews.count} review requests in all repos are read, so some can be missing here.`,
   ].filter(Boolean);
 }
 
-// Why the list is empty, or null when it isn't. The panel shows an error itself.
-export function message(data) {
-  if (!data) return "Loading pull requests…";
-  return data.error || listed(data).length ? null : "No open pull requests or review requests";
+// Why there are no pull requests of the folder's repos to show. Repos is undefined until they are read, and null when
+// that failed. Null after an error, because the panel shows that itself.
+export function message(data, repos) {
+  if (data?.error) return null;
+  if (!data || (listed(data).length && repos === undefined)) return "Loading pull requests…";
+  if (repos === null) return "Cannot read this folder's repos";
+  return repos?.length === 0 ? "No repo with a remote in this folder" : "No open pull requests or review requests in this repo";
 }
 
 // How long ago a time in ms was: "just now", "5m ago", "3h ago".

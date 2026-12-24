@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, spaceOf } from "./checkouts.js";
+import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
 
 const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export", title: "Export orders",
   url: "https://github.com/acme/shop/pull/42", checks: "failed", requested: false, ...more });
@@ -32,6 +32,8 @@ test("finds every worktree of the repos the folders are in, once", (t) => {
     { path: repo, branch: "main", from, remotes, upstream: null },
     { path: join(dir, "fix"), branch: "fix/v1.2", from, remotes, upstream: { repo: "me/shop", ref: "refs/heads/fix/v1.2" } },
   ]);
+  // By folder, also when another one already led to the repo, and in a detached worktree.
+  assert.deepEqual(parseRepos(r.stdout), { [from]: remotes, [join(dir, "fix")]: remotes, [dir]: remotes, [join(dir, "missing")]: [] });
 });
 
 test("finds the repos directly inside a folder, but not inside the home folder", (t) => {
@@ -43,6 +45,9 @@ test("finds the repos directly inside a folder, but not inside the home folder",
     .map((c) => [c.path, c.from]);
   assert.deepEqual(found("/home/me"), [[dir, dir], [join(dir, "back"), dir], [join(dir, "front end"), dir]]);
   assert.deepEqual(found(dir), [[dir, dir]]);
+  for (const name of ["back", "front end"]) execFileSync("git", ["-C", join(dir, name), "remote", "add", "origin", `https://github.com/acme/${name[0]}.git`]);
+  const r = spawnSync("sh", ["-c", CHECKOUTS, "sh", join(dir, "back"), dir], { encoding: "utf8" });
+  assert.deepEqual(parseRepos(r.stdout), { [join(dir, "back")]: ["acme/b"], [dir]: ["acme/b", "acme/f"] });
 });
 
 const checkout = (branch, upstream = null, remotes = ["acme/shop"]) =>
