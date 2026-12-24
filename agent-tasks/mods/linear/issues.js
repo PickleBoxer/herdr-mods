@@ -32,14 +32,22 @@ export function ago(ms, now = Date.now()) {
   return m < 1 ? "just now" : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ago`;
 }
 
+// The messages the settings dialog can change, by id. The opening line stays, so it always names the issue. {url} in
+// the text becomes the issue's address.
+export const PROMPTS = [{
+  id: "startIssue", name: "Start agent on a Linear issue", opening: "Work on Linear issue ENG-123: its title and address",
+  text: "If .agents/tasks/ has a folder for this issue, continue it. Else read the issue in Linear first. If you can't read it, "
+    + "ask me what it says before you change code.",
+}];
+
 // The tab.new arguments that start an agent on an issue: Claude Code when it's installed, else the agent started
-// most. Null without one. `known` is Herdr's knownAgents().
-export function startTab(issue, folder, known) {
+// most. Null without one. `known` is Herdr's knownAgents(), `changed` the prompts the person changed, by id.
+export function startTab(issue, folder, known, changed = {}) {
   const installed = known.filter((a) => a.installed), agent = installed.find((a) => a.key === "claude") ?? installed[0];
   if (!agent) return null;
+  const text = (changed.startIssue ?? PROMPTS[0].text).replaceAll("{url}", () => issue.url);
   return {
     name: `${issue.id} ${issue.title}`, folder, argv: agent.run,
-    task: `Work on Linear issue ${issue.id}: ${issue.title}\n${issue.url}\n\nIf .agents/tasks/ has a folder for this issue, `
-      + "continue it. Else read the issue in Linear first. If you can't read it, ask me what it says before you change code.",
+    task: `Work on Linear issue ${issue.id}: ${issue.title}\n${issue.url}\n\n${text}`,
   };
 }

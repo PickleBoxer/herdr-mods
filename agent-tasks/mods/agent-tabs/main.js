@@ -1,4 +1,4 @@
-// Clone of Herdr's sheet-tabs with Tasks, Linear and PRs buttons for the agent-tasks, linear and pulls panels. Herdr updates don't reach it:
+// Clone of Herdr's sheet-tabs with Tasks, Linear and PRs buttons for the agent-tasks, linear and pulls panels, and a gear for agent-settings. Herdr updates don't reach it:
 // compare with `diff ~/.config/herdr-app/mods/sheet-tabs/main.js main.js` after one.
 
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
@@ -256,8 +256,8 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 70 + (linear ? 72 : 0) + 60;
-    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "tasks" || panel === "pulls" || (panel === "linear" && linear)).length * 32;
+    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 70 + (linear ? 72 : 0) + 60 + 28;
+    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "tasks" || panel === "pulls" || (panel === "linear" && linear)).length * 32 + 28;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -379,6 +379,7 @@ export default class Tabs extends View {
         .when(panelIcons, el => el.child(panelButton("tasks", "Tasks", "mods/agent-tasks/icons/tasks.svg")))
         .when(panelIcons && linear, el => el.child(panelButton("linear", "Linear", "mods/linear/icons/linear.svg")))
         .when(panelIcons, el => el.child(panelButton("pulls", "PRs", "mods/pulls/icons/pulls.svg")))
+        .when(panelIcons, el => el.child(button("agent-settings", svg("mods/workspace-chrome/settings.svg").size(14), "Agent settings", () => run("mod.open", { name: "agent-settings" }))))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

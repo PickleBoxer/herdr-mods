@@ -13,18 +13,23 @@
 //   shared("status.pulls")   { mine, reviews, error, at, cwd, on }: your open pull requests and those that request your
 //                             review, from all repos, read with the gh account of the focused folder. Null until
 //                             the first read there. See pullsAfter in github.js.
+//   shared("status.settings")   { prompts, error, file, saved }: what the person changed in the settings dialog, from
+//                             agent-tasks.json in Herdr's folder. Saved is the at of the last update that was written.
+//                             After an error, prompts are the last good ones. See parseSettings in settings.js.
+//   shared("status.settings.update")   { at, prompts }: set by the dialog to save prompts by id. Null removes one.
 //   shared("status.refresh")   set to Date.now() by a mod to read everything again now.
 //   shared("status.refreshing")   whether that still runs.
 
 import { View, div } from "gpui-kit";
-import { checking, exec, focused, panes, setShared, shared, spaces, window } from "herdr";
+import { appHome, checking, exec, focused, panes, readTextFile, setShared, shared, spaces, window, writeTextFile } from "herdr";
 import { PR, SEARCHES, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
+import { parseSettings, patched } from "./settings.js";
 
 const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000, PULLS_POLL = 180_000;
 
 // What the last refresh was for: the focused folder and what mods want.
-const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want"), shared("status.refresh")]); };
+const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want"), shared("status.refresh"), shared("status.settings.update")?.at]); };
 
 // The focused pane's folder and machine, as in agent-tasks.
 function location() {
@@ -46,6 +51,7 @@ export default class Status extends View {
     this.pulls = new Map(); // { at, running, value } by folder: folders can have different gh accounts.
     this.asked = shared("status.refresh") ?? 0; // The last refresh by hand that ran. Shared state outlives a restart.
     this.byHand = false;
+    this.settingsAt = shared("status.settings.update")?.at ?? 0; // The last update that ran, the same way.
     if (checking()) return;
     cx.timer.every(POLL, (cx) => this.refresh(cx));
     this.refresh(cx);
@@ -54,6 +60,7 @@ export default class Status extends View {
   refresh(cx) {
     if (window()?.visible === false) return;
     this.shown = wanted();
+    this.syncSettings(cx);
     const asked = shared("status.refresh") ?? 0, now = asked > this.asked;
     this.asked = asked;
     if (now) this.byHand = true;
@@ -61,6 +68,31 @@ export default class Status extends View {
     this.readLinear(cx, now);
     this.readPulls(cx, now);
     this.showProgress();
+  }
+
+  // Saves the dialog's update when there is a new one, then shares what the file has. Also on every poll, because the
+  // person can edit the file.
+  syncSettings(cx) {
+    if (this.syncing) return;
+    this.syncing = true;
+    cx.spawn(async () => {
+      const file = `${appHome()}/agent-tasks.json`, last = shared("status.settings");
+      const update = shared("status.settings.update"), isNew = (update?.at ?? 0) > this.settingsAt;
+      let next = { prompts: last?.prompts ?? {}, saved: last?.saved ?? null, file };
+      try {
+        let text = await readTextFile(file);
+        if (isNew) {
+          const changed = patched(text, update.prompts);
+          await writeTextFile(file, changed, text);
+          text = changed;
+          next.saved = update.at;
+        }
+        next = { ...next, ...parseSettings(text), error: null };
+      } catch (e) { next.error = String(e?.message ?? e); }
+      if (isNew) this.settingsAt = update.at;
+      publish("status.settings", next);
+      this.syncing = false;
+    });
   }
 
   // Only for a refresh by hand, so the panels' icons don't spin every 3 minutes.

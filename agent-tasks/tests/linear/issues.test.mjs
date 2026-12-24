@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, ago, filtered, inTab, shownIssue, sorted, startTab } from "../../mods/linear/issues.js";
+import { PROMPTS, TABS, ago, filtered, inTab, shownIssue, sorted, startTab } from "../../mods/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -46,6 +46,14 @@ test("starts an agent on an issue", () => {
   assert.match(tab.task, /^Work on Linear issue ENG-1: Export orders\nhttps:\/\/linear\.app\/a\/issue\/ENG-1\n/);
   assert.deepEqual(startTab(issue, "/repo", [agent("claude", false), agent("pi", true)]).argv, ["pi"]);
   assert.equal(startTab(issue, "/repo", [agent("claude", false)]), null);
+});
+
+test("your instructions replace the default ones, but not the opening line", () => {
+  const issue = { id: "ENG-1", title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
+  const known = [{ key: "claude", installed: true, run: ["claude"] }];
+  const opening = "Work on Linear issue ENG-1: Export orders\nhttps://linear.app/a/issue/ENG-1\n\n";
+  assert.equal(startTab(issue, "/repo", known).task, opening + PROMPTS[0].text);
+  assert.equal(startTab(issue, "/repo", known, { startIssue: "Read {url} and plan. $&" }).task, `${opening}Read ${issue.url} and plan. $&`);
 });
 
 test("how long ago the issues were read", () => {

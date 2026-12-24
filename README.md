@@ -29,7 +29,8 @@ These mods come together in one layout, [`agent-tasks`](agent-tasks/README.md).
 | <img src="assets/linear.svg" width="40" alt=""> | [`linear`](agent-tasks/README.md#set-up-linear) | Adds the **Linear** panel, with your open issues and a filter. |
 | <img src="assets/pulls.svg" width="40" alt=""> | [`pulls`](agent-tasks/README.md#see-your-pull-requests) | Adds the **PRs** panel, with the open pull requests and review requests of the repo you are in. |
 | <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the three panels. It has no panel of its own. |
-| <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks**, **Linear** and **PRs** buttons to Herdr's tab bar. |
+| <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks**, **Linear** and **PRs** buttons and a settings gear to Herdr's tab bar. |
+| <img src="assets/agent-settings.svg" width="40" alt=""> | [`agent-settings`](agent-tasks/README.md#change-the-prompts) | Adds the settings dialog, where you change what an agent is told when you start it. |
 
 ### Tasks panel
 
@@ -74,4 +75,4 @@ To copy the files yourself or to keep your own layout, follow the [manual steps]
 
 ## License
 
-[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), which is also [MIT](LICENSES/herdr-plugins.txt). The Tasks, PRs and refresh icons are from [Lucide](https://lucide.dev), under [its license](LICENSES/lucide.txt). The Linear logo is a trademark of Linear. These mods are not made by Linear.
+[MIT](LICENSE). The Tasks panel started from `cc-tasks` in [herdr-plugins](https://github.com/digitaltracer/herdr-plugins), which is also [MIT](LICENSES/herdr-plugins.txt). The Tasks, PRs, refresh and settings icons are from [Lucide](https://lucide.dev), under [its license](LICENSES/lucide.txt). The Linear logo is a trademark of Linear. These mods are not made by Linear.

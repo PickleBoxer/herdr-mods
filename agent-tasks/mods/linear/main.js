@@ -3,7 +3,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, exec, knownAgents, notify, run, setShared, shared, spaces, theme } from "herdr";
-import { TABS, ago, filtered, inTab, shownIssue, startTab } from "./issues.js";
+import { PROMPTS, TABS, ago, filtered, inTab, shownIssue, startTab } from "./issues.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
@@ -16,6 +16,8 @@ export default class Linear extends View {
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
     if (checking()) return;
+    // For the settings dialog, which can't import them. Setting a shared value redraws every mod, so only when it changed.
+    if (JSON.stringify(shared("linear.prompts")) !== JSON.stringify(PROMPTS)) setShared("linear.prompts", PROMPTS);
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
   }
 
@@ -31,7 +33,7 @@ export default class Linear extends View {
     const space = spaces().find((s) => s.active), { cwd, on } = this.data();
     cx.spawn(async () => {
       try {
-        const tab = startTab(issue, cwd, await knownAgents({ on }));
+        const tab = startTab(issue, cwd, await knownAgents({ on }), shared("status.settings")?.prompts);
         if (tab) run("tab.new", { space: space.id, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }

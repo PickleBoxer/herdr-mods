@@ -13,7 +13,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/Pic
 Then follow "Set up your agents" in its README.md. Ask me before you change my files.
 ```
 
-Or copy the files yourself. This replaces `layouts/tasks.json` and the mods `agent-tasks`, `agent-tabs`, `linear`, `pulls` and `status` if you have them:
+Or copy the files yourself. This replaces `layouts/tasks.json` and the mods `agent-settings`, `agent-tasks`, `agent-tabs`, `linear`, `pulls` and `status` if you have them:
 
 ```sh
 git clone https://github.com/PickleBoxer/herdr-mods.git
@@ -81,6 +81,12 @@ The panel finds checkouts through your open panes: every worktree of the repo a 
 - It finds repos by their git remotes. A repo without a remote shows nothing.
 - It reads at most 50 of your own and 50 review requests, the last changed ones in all repos, and says so when there are more, because some of this repo can then be missing.
 - The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon.
+
+## Change the prompts
+
+Click the gear at the top right, or run **Agent settings** from the command palette. You can change what **Start agent** in the Linear panel tells the agent. The first line, with the issue, always stays. `{url}` becomes the issue's address. **Reset to default** brings back the original text after you save.
+
+The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the mods keeps them. You can also edit that file yourself. The `status` mod reads and saves it.
 
 ## Set up your agents
 
