@@ -8,7 +8,7 @@
 //                             the folder they are for, as JSON.stringify([machine, folder]).
 //   shared("status.linear.want.pulls")   { at, ids, urls }: the same, set by the PRs panel, with the addresses of the
 //                             pull requests to get the linked issues of in attached.
-//   shared("status.github")   the pull requests by branch, each { number, url, state } or null. A branch is
+//   shared("status.github")   the pull requests by branch, each { number, url, state, conflicts } or null. A branch is
 //                             JSON.stringify([machine, checkout, branch]). See parseBranch in github.js.
 //   shared("status.github.at")   when gh last answered, by branch.
 //   shared("status.github.want")   the branches to read, set by the mod that shows them.

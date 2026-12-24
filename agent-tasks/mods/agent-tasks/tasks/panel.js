@@ -9,7 +9,7 @@ import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openUrl, startAgent } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
-import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
+import { CHANGES, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
@@ -220,16 +220,16 @@ export default class Tasks {
       .child(agent.status === "blocked" ? "Needs you" : "Finished");
   }
 
-  // Failed checks on a folded row. A click unfolds the task, which has Fix CI.
-  ciMark(t, task) {
-    const pr = shared("status.github")?.[prKey(task)];
-    if (pr?.state !== "failed" || !leadsBranch(this.tasks, task)) return null;
-    return h_flex().id(`ci-${task.dir}`).h(18).px(6).flex_none().items_center().rounded(5).bg(t.ansi1 + "26").text_color(t.ansi1)
-      .text_size(10.5).font_semibold().tooltip(`Checks failed on #${pr.number}`).child("CI failed");
+  // Failed checks or conflicts on a folded row. A click unfolds the task, which has Fix CI.
+  prMark(t, task) {
+    const alert = prAlert(shared("status.github")?.[prKey(task)]);
+    if (!alert || !leadsBranch(this.tasks, task)) return null;
+    return h_flex().id(`pr-mark-${task.dir}`).h(18).px(6).flex_none().items_center().rounded(5).bg(t.ansi1 + "26").text_color(t.ansi1)
+      .text_size(10.5).font_semibold().tooltip(alert.tip).child(alert.text);
   }
 
   taskRow(t, task, key, open, agent) {
-    const ci = open ? null : this.ciMark(t, task);
+    const mark = open ? null : this.prMark(t, task);
     const hovered = this.hovered === task.dir, done = task.status === "done";
     const total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
@@ -240,7 +240,7 @@ export default class Tasks {
       })
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
-      .when(Boolean(ci), (el) => el.child(ci))
+      .when(Boolean(mark), (el) => el.child(mark))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
       .when(hovered && !done && this.canStart(agent), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
@@ -285,7 +285,8 @@ export default class Tasks {
       .when(Boolean(pr), (el) => el.child(h_flex().id(`pr-${task.dir}`).ml(4).gap(4).flex_none().cursor_pointer().tooltip("Open the pull request")
         .on_click(() => openUrl(pr.url))
         .child(div().text_color(t.accent).child(`#${pr.number}`))
-        .when(Boolean(pr.state) && !fixable, (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))))
+        .when(Boolean(pr.state) && !fixable, (el) => el.child(div().text_color(colors[pr.state] ?? t.dim).child(pr.state)))
+        .when(Boolean(pr.conflicts), (el) => el.child(div().text_color(t.ansi1).child("conflicts")))))
       .when(fixable, (el) => el.child(div().id(`fix-${task.dir}`).px(5).py(1).flex_none().rounded(5).cursor_pointer()
         .bg(t.ansi1 + "26").text_color(t.ansi1).hover((s) => s.bg(t.ansi1 + "38")).tooltip("Checks failed. Start an agent to fix them")
         .on_click((_e, cx) => this.start(task, cx, pr)).child("Fix CI")))

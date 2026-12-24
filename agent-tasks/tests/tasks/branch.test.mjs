@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "../../mods/agent-tasks/tasks/branch.js";
+import { CHANGES, diffTab, leadsBranch, parseChanges, prAlert, wantsPr } from "../../mods/agent-tasks/tasks/branch.js";
 
 test("what a branch changed since its base", (t) => {
   const base = mkdtempSync(join(tmpdir(), "changes-"));
@@ -47,6 +47,15 @@ test("pull requests are read for every branch but the main one", () => {
   assert.equal(wantsPr({ branch: "feat/export" }), true);
   assert.equal(wantsPr({ branch: "main" }), false);
   assert.equal(wantsPr({ branch: null }), false);
+});
+
+test("what a folded task says about its pull request", () => {
+  const alert = (state, conflicts) => prAlert({ number: 42, state, conflicts });
+  assert.deepEqual(alert("failed", false), { text: "CI failed", tip: "Checks failed on #42" });
+  assert.deepEqual(alert("passed", true), { text: "Conflicts", tip: "#42 has conflicts with its base branch" });
+  assert.deepEqual(alert("failed", true), { text: "CI failed", tip: "Checks failed on #42, and it has conflicts with its base branch" });
+  assert.equal(alert("passed", false), null);
+  assert.equal(prAlert(null), null);
 });
 
 test("one task stands for its branch: the first unfinished one, else the done one that changed last", () => {

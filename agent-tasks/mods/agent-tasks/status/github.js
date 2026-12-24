@@ -15,7 +15,7 @@ exec ${gh}`;
 // branch with its name, and with the name it tracks when gh made it as owner/name. Not "gh pr view" without a number:
 // it has its own match, which changes with git's push.default, and it fails during a rebase.
 const BRANCH = String.raw`
-fields=number,url,state,statusCheckRollup,headRefName,headRepository,headRepositoryOwner
+fields=number,url,state,mergeable,statusCheckRollup,headRefName,headRepository,headRepositoryOwner
 list() { printf '\036'; gh pr list --head "$1" --state all --limit 20 --json $fields; }
 knows() { [ -n "$(git -C "$1" for-each-ref --count=1 "refs/heads/$2" "refs/remotes/*/$2" 2>/dev/null)" ]; }
 ask() (
@@ -75,10 +75,11 @@ const runOf = (check) => Number(check.detailsUrl?.match(/\/actions\/runs\/(\d+)/
 const replaced = (check, checks) => check.conclusion === "CANCELLED" && Boolean(runOf(check))
   && checks.some((x) => x.workflowName === check.workflowName && runOf(x) > runOf(check));
 
-// A pull request as { number, url, state }. State is merged or closed, else its checks: failed, running, passed,
+// A pull request as { number, url, state, conflicts }. State is merged or closed, else its checks: failed, running, passed,
 // or null without checks. A check that ran again counts once, with its last run, and a replaced one doesn't count.
-function withState({ number, url, state, statusCheckRollup }) {
-  if (state !== "OPEN") return { number, url, state: state.toLowerCase() };
+// Mergeable is UNKNOWN while GitHub works it out, so only CONFLICTING counts, and only for an open one.
+function withState({ number, url, state, mergeable, statusCheckRollup }) {
+  if (state !== "OPEN") return { number, url, state: state.toLowerCase(), conflicts: false };
   const last = new Map(), checks = statusCheckRollup ?? [];
   for (const check of checks.filter((x) => !replaced(x, checks))) {
     const id = JSON.stringify([check.workflowName, check.name ?? check.context]), old = last.get(id);
@@ -89,7 +90,7 @@ function withState({ number, url, state, statusCheckRollup }) {
     if (c.status ? c.status !== "COMPLETED" : ["PENDING", "EXPECTED"].includes(c.state)) return "running";
     return PASSED.includes(c.status ? c.conclusion : c.state) ? "passed" : "failed";
   });
-  return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null };
+  return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null, conflicts: mergeable === "CONFLICTING" };
 }
 
 // What is known of a branch after a read, as { value, at }: its pull request, or null when it has none, and when gh

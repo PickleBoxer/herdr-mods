@@ -30,7 +30,7 @@ test("gh gets the folder's account from direnv, else the active one", (t) => {
   assert.equal(account(pullsArgs("is:pr author:@me")), "q=is:pr author:@me");
 });
 
-const listed = (more = {}) => ({ number: 42, url: "https://github.com/acme/shop/pull/42", state: "OPEN", statusCheckRollup: [], headRefName: "export",
+const listed = (more = {}) => ({ number: 42, url: "https://github.com/acme/shop/pull/42", state: "OPEN", mergeable: "MERGEABLE", statusCheckRollup: [], headRefName: "export",
   headRepository: { name: "shop" }, headRepositoryOwner: { login: "acme" }, ...more });
 const CONFIG = "remote.origin.url https://github.com/acme/shop.git\n";
 const answer = (pulls, config = CONFIG) => ({ code: 0, stdout: `${config}\x1e${JSON.stringify(pulls)}`, stderr: "" });
@@ -121,7 +121,7 @@ test("the state of a branch's pull request", () => {
   const pr = (statusCheckRollup, state = "OPEN") => parseBranch("export", answer([listed({ statusCheckRollup, state })]).stdout);
   const run = (name, conclusion, startedAt = "2026-01-01T10:00:00Z") =>
     ({ workflowName: "ci", name, status: conclusion ? "COMPLETED" : "IN_PROGRESS", conclusion: conclusion ?? "", startedAt });
-  assert.deepEqual(pr([]), { number: 42, url, state: null });
+  assert.deepEqual(pr([]), { number: 42, url, state: null, conflicts: false });
   assert.equal(pr([run("test", "SUCCESS"), run("deploy", "SKIPPED")]).state, "passed");
   assert.equal(pr([run("test", "SUCCESS"), run("lint")]).state, "running");
   assert.equal(pr([run("test", "TIMED_OUT"), run("lint")]).state, "failed");
@@ -142,10 +142,14 @@ test("the state of a branch's pull request", () => {
   assert.equal(pr([{ context: "ci/circle", state: "ERROR" }]).state, "failed");
   assert.equal(pr([{ context: "ci/circle", state: "SUCCESS" }]).state, "passed");
   assert.equal(pr([run("test", "FAILURE")], "MERGED").state, "merged");
+  const conflicts = (mergeable, state = "OPEN") => parseBranch("export", answer([listed({ mergeable, state })]).stdout).conflicts;
+  assert.equal(conflicts("CONFLICTING"), true);
+  assert.equal(conflicts("UNKNOWN"), false, "GitHub still works it out");
+  assert.equal(conflicts("CONFLICTING", "CLOSED"), false);
 });
 
 test("a failed read keeps the last pull request and its time, a branch without one clears it", () => {
-  const value = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed" }, last = { value, at: 1 };
+  const value = { number: 42, url: "https://github.com/acme/shop/pull/42", state: "passed", conflicts: false }, last = { value, at: 1 };
   const failed = (stderr) => ({ code: 1, stdout: "", stderr });
   assert.deepEqual(prAfter("export", failed("error connecting to api.github.com"), last, 2), last);
   assert.deepEqual(prAfter("export", null, last, 2), last); // It timed out, or the machine can't be reached.

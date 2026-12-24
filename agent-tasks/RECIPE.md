@@ -71,7 +71,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Issue of a pull request:** the PRs panel puts the shown pull requests' addresses and the keys in their branches and titles in `shared("status.linear.want.pulls")`. The issue is the one that Linear's GitHub attachments link to the pull request, else the one whose key is in the branch, else in the title. With several links, the one in the branch wins, else the one in the title, else the first. The tooltip says how it was found, and a click opens it. An agent that starts on the pull request also gets its `issue` label.
 - **Refresh icon:** sets `shared("status.refresh")` to now, and `status` reads everything again. The time is of the last answer, so it stays when a read fails.
 - **Tasks, Linear and PRs buttons:** open their panel, or hide it when it already shows.
-- **Updates:** files every 5 seconds, and changes every 30 seconds, only while the panel shows. `status` reads the pull request every 3 minutes while the window shows. Changes only for checkouts with an unfolded task, pull requests for the branch of every task, except main or master. A folded task shows **CI failed** when checks failed, one task per branch.
+- **Updates:** files every 5 seconds, and changes every 30 seconds, only while the panel shows. `status` reads the pull request every 3 minutes while the window shows. Changes only for checkouts with an unfolded task, pull requests for the branch of every task, except main or master. A folded task shows **CI failed** when checks failed, else **Conflicts**, one task per branch.
 
 ## Built from
 
