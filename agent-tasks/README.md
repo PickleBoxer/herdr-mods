@@ -102,4 +102,4 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 
 The panel starts Claude Code, or the installed agent you start most.
 
-Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` mod asks GitHub every 3 minutes while the window shows, for the tasks you last unfolded. The only change it makes to your files is moving a task to the Trash.
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` mod asks GitHub every 3 minutes while the window shows, for the branches of the tasks last shown. A folded task shows **CI failed** when checks failed. The only change it makes to your files is moving a task to the Trash.

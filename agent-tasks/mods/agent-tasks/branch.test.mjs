@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, diffTab, parseChanges } from "./branch.js";
+import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
 
 test("what a branch changed since its base", (t) => {
   const base = mkdtempSync(join(tmpdir(), "changes-"));
@@ -41,4 +41,18 @@ test("what a branch changed since its base", (t) => {
   // The remote's default branch comes before a local main.
   git("update-ref", "refs/remotes/origin/main", "feat");
   assert.equal(read().commits, 0);
+});
+
+test("pull requests are read for every branch but the main one", () => {
+  assert.equal(wantsPr({ branch: "feat/export" }), true);
+  assert.equal(wantsPr({ branch: "main" }), false);
+  assert.equal(wantsPr({ branch: null }), false);
+});
+
+test("one task stands for its branch: the first unfinished one, else the done one that changed last", () => {
+  const task = (checkout, status, updated) => ({ checkout, branch: `feat${checkout}`, status, updated });
+  const first = task("/a", "in-progress", 1), second = task("/a", "open", 2), finished = task("/a", "done", 3);
+  const old = task("/b", "done", 1), latest = task("/b", "done", 2);
+  const tasks = [first, second, finished, old, latest];
+  assert.deepEqual(tasks.filter((x) => leadsBranch(tasks, x)), [first, latest]);
 });

@@ -39,3 +39,16 @@ export function parseChanges(output) {
 export function diffTab(task) {
   return { name: `Diff: ${task.branch ?? "detached"}`, folder: task.checkout, argv: ["sh", "-c", DIFF] };
 }
+
+// Whether to read a task's pull request. Done tasks count too: agents often open it after they finish.
+export function wantsPr({ branch }) {
+  return Boolean(branch) && !["main", "master"].includes(branch);
+}
+
+// Whether a task stands for its branch: the first unfinished one there, else the done one that changed last. Tasks
+// in one checkout share a pull request, so only this one shows its failed checks while folded.
+export function leadsBranch(tasks, task) {
+  const same = tasks.filter((x) => x.checkout === task.checkout && x.branch === task.branch);
+  const lead = same.find((x) => x.status !== "done") ?? same.toSorted((a, b) => (b.updated ?? 0) - (a.updated ?? 0))[0];
+  return lead === task;
+}

@@ -5,7 +5,7 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, focused, checking, exec, hc, knownAgents, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
-import { CHANGES, diffTab, parseChanges } from "./branch.js";
+import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, ago, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
@@ -126,10 +126,10 @@ export default class Tasks extends View {
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
-  // Asks the status mod for the pull requests of unfolded tasks. Without that mod or gh, none show.
+  // Asks the status mod for the pull requests of the tasks' branches. Without that mod or gh, none show.
   wantPrs() {
     if (this.shown !== key() || this.output === null) return;
-    const branches = this.tasks.filter((x) => this.isOpen(x) && x.branch && !["main", "master"].includes(x.branch));
+    const branches = this.tasks.filter(wantsPr);
     const want = [...new Set(branches.map(prKey))];
     if (JSON.stringify(shared("status.github.want")) !== JSON.stringify(want)) setShared("status.github.want", want);
   }
@@ -177,7 +177,7 @@ export default class Tasks extends View {
   // A 28 px row that folds what is below it.
   foldRow(t, key, open) {
     return h_flex().id(key).h(28).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer().hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { this.folds.set(key, !open); this.wantPrs(); cx.notify(); });
+      .on_click((_e, cx) => { this.folds.set(key, !open); cx.notify(); });
   }
 
   // The folder isn't in git, so it goes to the Trash instead of being deleted.
@@ -224,7 +224,16 @@ export default class Tasks extends View {
       .child(agent.status === "blocked" ? "Needs you" : "Finished");
   }
 
+  // Failed checks on a folded row. A click unfolds the task, which has Fix CI.
+  ciMark(t, task) {
+    const pr = shared("status.github")?.[prKey(task)];
+    if (pr?.state !== "failed" || !leadsBranch(this.tasks, task)) return null;
+    return h_flex().id(`ci-${task.dir}`).h(18).px(6).flex_none().items_center().rounded(5).bg(t.ansi1 + "26").text_color(t.ansi1)
+      .text_size(10.5).font_semibold().tooltip(`Checks failed on #${pr.number}`).child("CI failed");
+  }
+
   taskRow(t, task, key, open, agent) {
+    const ci = open ? null : this.ciMark(t, task);
     const hovered = this.hovered === task.dir, done = task.status === "done";
     const total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
@@ -235,6 +244,7 @@ export default class Tasks extends View {
       })
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
+      .when(Boolean(ci), (el) => el.child(ci))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
       .when(hovered && !done && this.canStart(agent), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/play.svg").size(13), (cx) => this.start(task, cx))))
