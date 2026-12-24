@@ -138,3 +138,10 @@ test("starts the agent you chose with its flags, else the usual one", () => {
   assert.deepEqual(argv({ agent: "codex", args }), ["claude", "--permission-mode", "plan"]);
   assert.deepEqual(argv({ agent: null, args: {} }), ["claude"]);
 });
+
+test("labels a new agent with its task, and its issue and pull request when they are known", () => {
+  const task = { title: "A", slug: "a", dir: "/r/.agents/tasks/a", checkout: "/r" }, known = [{ key: "claude", installed: true, run: ["claude"] }];
+  assert.deepEqual(startTab(task, known).labels, { task: task.dir });
+  const pr = { url: "https://github.com/acme/shop/pull/42" };
+  assert.deepEqual(startTab(task, known, pr, {}, { id: "ENG-1" }).labels, { task: task.dir, issue: "ENG-1", pull: "acme/shop#42" });
+});

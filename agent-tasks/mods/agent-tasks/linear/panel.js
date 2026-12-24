@@ -2,12 +2,18 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { checking, setShared, shared, spaces, theme } from "herdr";
+import { agents, checking, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
-import { TABS, filtered, inTab, shownIssue, startTab } from "./issues.js";
+import { TABS, filtered, inTab, issueAgent, namedIssue, shownIssue, startTab } from "./issues.js";
 
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
+
+// On every machine, because an issue belongs to none.
+function namedAgents() {
+  const terms = new Map(terminals().map((x) => [x.address, x]));
+  return agents().map((a) => ({ address: a.address, status: a.status, since: a.since, ...namedIssue(terms.get(a.address)) }));
+}
 
 export default class Linear {
   init(cx) {
@@ -76,7 +82,11 @@ export default class Linear {
   }
 
   details(t, issue) {
-    const canStart = this.canStart();
+    const canStart = this.canStart(), agent = issueAgent(issue, namedAgents());
+    const start = h_flex().id("issue-start").h(32).flex_1().items_center().justify_center().rounded(8).text_size(12)
+      .bg(canStart ? t.solid : t.raised).text_color(canStart ? t.solid_foreground : t.dim)
+      .tooltip(canStart ? "In a new tab, in the focused folder" : "The focused terminal is on another machine than its space")
+      .when(canStart, (el) => el.cursor_pointer().on_click((_e, cx) => this.start(issue, cx))).child("Start agent");
     const field = (name, value) => h_flex().gap(8).items_start().text_size(12.5).line_height("18px")
       .child(div().w(64).flex_none().text_color(t.dim).child(name)).child(div().flex_1().min_w(0).text_color(t.muted).child(value));
     return v_flex().id("issue-details").flex_none().border_t(1).border_color(t.border)
@@ -85,13 +95,15 @@ export default class Linear {
         .child(div().mb(4).font_medium().line_height("18px").child(issue.title))
         .child(field("State", issue.state)).child(field("Priority", PRIORITY[issue.priority] ?? "None"))
         .when(Boolean(issue.branch), (el) => el.child(field("Branch", issue.branch))))
-      .child(h_flex().p(10).gap(8).border_t(1).border_color(t.border)
-        .child(h_flex().id("issue-open").h(32).px(14).flex_none().items_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
-          .hover((s) => s.bg(t.hover)).on_click(() => openUrl(issue.url)).child("Open in Linear"))
-        .child(h_flex().id("issue-start").h(32).flex_1().items_center().justify_center().rounded(8).text_size(12)
-          .bg(canStart ? t.solid : t.raised).text_color(canStart ? t.solid_foreground : t.dim)
-          .tooltip(canStart ? "In a new tab, in the focused folder" : "The focused terminal is on another machine than its space")
-          .when(canStart, (el) => el.cursor_pointer().on_click((_e, cx) => this.start(issue, cx))).child("Start agent")));
+      .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border)
+        .child(h_flex().gap(8)
+          .child(h_flex().id("issue-open").h(32).px(14).flex_none().items_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
+            .hover((s) => s.bg(t.hover)).on_click(() => openUrl(issue.url)).child("Open in Linear"))
+          .child(agent ? h_flex().id("issue-agent").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
+            .hover((s) => s.bg(t.hover)).tooltip(`The agent on this issue: ${agent.status}`)
+            .on_click(() => run("agent.focus", { terminal: agent.address })).child("Go to agent") : start))
+        // A second agent only when the first one doesn't work or wait.
+        .when(Boolean(agent) && !["working", "blocked"].includes(agent.status), (el) => el.child(h_flex().child(start))));
   }
 
   render() {

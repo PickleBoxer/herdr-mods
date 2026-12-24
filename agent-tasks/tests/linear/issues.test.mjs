@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PROMPTS, TABS, filtered, inTab, shownIssue, sorted, startTab } from "../../mods/agent-tasks/linear/issues.js";
+import { PROMPTS, TABS, filtered, inTab, issueAgent, namedIssue, shownIssue, sorted, startTab } from "../../mods/agent-tasks/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -43,6 +43,7 @@ test("starts an agent on an issue", () => {
   const agent = (key, installed) => ({ key, installed, run: [key] });
   const tab = startTab(issue, "/repo", [agent("pi", true), agent("claude", true)]);
   assert.deepEqual([tab.name, tab.folder, tab.argv], ["ENG-1 Export orders", "/repo", ["claude"]]);
+  assert.deepEqual(tab.labels, { issue: "ENG-1" });
   assert.match(tab.task, /^Work on Linear issue ENG-1: Export orders\nhttps:\/\/linear\.app\/a\/issue\/ENG-1\n/);
   assert.deepEqual(startTab(issue, "/repo", [agent("claude", false), agent("pi", true)]).argv, ["pi"]);
   assert.equal(startTab(issue, "/repo", [agent("claude", false)]), null);
@@ -63,4 +64,20 @@ test("starts the agent you chose with its flags, else the usual one", () => {
   assert.deepEqual(argv({ agent: "pi", args }), ["pi", "-x"]);
   assert.deepEqual(argv({ agent: "codex", args }), ["claude", "--permission-mode", "plan"]);
   assert.deepEqual(argv({ agent: null, args: {} }), ["claude"]);
+});
+
+test("the agent on an issue: its label, else its start message", () => {
+  const issue = { id: "ENG-1", title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
+  const { task } = startTab(issue, "/repo", [{ key: "claude", installed: true, run: ["claude"] }]);
+  const label = { labels: { issue: "ENG-1" } }, message = { argv: ["claude", task] };
+  assert.deepEqual(namedIssue(label), { issue: "ENG-1", by: "label" });
+  assert.deepEqual(namedIssue(message), { issue: "ENG-1", by: "message" });
+  assert.deepEqual(namedIssue({ ...message, labels: { issue: "ENG-2" } }), { issue: "ENG-2", by: "label" });
+  assert.equal(namedIssue({ argv: ["claude", "Read ENG-1"] }), null);
+  assert.equal(namedIssue(undefined), null);
+  const agent = (address, terminal, status) => ({ address, status, ...namedIssue(terminal) });
+  const agents = [agent("1", message, "blocked"), agent("2", label, "idle"), agent("3", { labels: { issue: "ENG-10" } }, "working"), agent("4", {}, "working")];
+  assert.equal(issueAgent(issue, agents).address, "2", "a label before a message");
+  assert.equal(issueAgent(issue, [agents[0], agents[3]]).address, "1");
+  assert.equal(issueAgent(issue, agents.slice(2)), null);
 });

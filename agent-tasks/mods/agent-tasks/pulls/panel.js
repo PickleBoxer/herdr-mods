@@ -4,10 +4,10 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, checking, exec, home, panes, run, setShared, shared, spaces, theme, window } from "herdr";
+import { agents, checking, exec, home, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
-import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
+import { CHECKOUTS, agentIn, agentOn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
 const POLL = 30_000;
@@ -21,10 +21,10 @@ function here() {
 
 // Only these agents have a folder, so not the helpers without a pane.
 function agentsHere() {
-  const { folders } = here();
+  const { folders } = here(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().flatMap((a) => {
     const cwd = folders.find((f) => f.pane === a.pane)?.cwd;
-    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd }] : [];
+    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd, pull: terms.get(a.address)?.labels?.pull ?? null }] : [];
   });
 }
 
@@ -125,8 +125,8 @@ export default class Pulls {
   }
 
   details(t, x) {
-    const checkout = checkoutOf(x, this.checkouts), agent = checkout && agentIn(checkout, this.checkouts, agentsHere());
-    const jobs = checkout ? jobsFor(x, agent, checkout) : [];
+    const checkout = checkoutOf(x, this.checkouts), all = agentsHere(), agent = agentOn(x, checkout, this.checkouts, all);
+    const jobs = checkout ? jobsFor(x, [agent, agentIn(checkout, this.checkouts, all)], checkout) : [];
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
@@ -145,7 +145,7 @@ export default class Pulls {
         .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
-        .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent in this checkout: ${agent.status}`,
+        .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${agent.by === "label" ? "on this pull request" : "in this checkout"}: ${agent.status}`,
           () => run("agent.focus", { terminal: agent.address })))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
           button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, checkout, cx), true))))));

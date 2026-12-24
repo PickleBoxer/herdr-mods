@@ -14,6 +14,18 @@ export function agentArgv(known, { agent, args = {} }) {
   return pick && [...pick.run, ...(args[pick.key] ?? [])];
 }
 
+const URGENCY = ["blocked", "done", "working", "idle"];
+
+// The agent to go to when several match: the most urgent, then the last one that changed. Null without one.
+export const mostUrgent = (agents) => agents.toSorted((a, b) =>
+  URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status) || (b.since ?? 0) - (a.since ?? 0))[0] ?? null;
+
+// A pull request's identity, owner/repo#number, from its address. Also the "pull" label of an agent started on it.
+export function pullId(url) {
+  const [, repo, number] = url.match(/([^/]+\/[^/]+)\/pull\/(\d+)/) ?? [];
+  return repo ? `${repo.toLowerCase()}#${number}` : null;
+}
+
 // The Fix CI prompt of the Tasks and PRs panels. {url} becomes the pull request's address.
 export const FIX_CI = {
   id: "fixCi", name: "Fix CI", opening: "Checks failed on, with the pull request's address",

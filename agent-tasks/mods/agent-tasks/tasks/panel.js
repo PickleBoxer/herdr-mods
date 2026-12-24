@@ -204,7 +204,7 @@ export default class Tasks {
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
   start(task, cx, pr = null) {
-    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, pr, settings));
+    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, pr, settings, this.issueOf(task)));
   }
 
   rowButton(t, id, label, glyph, click) {

@@ -12,7 +12,7 @@ const task = { title: "A", slug: "a", checkout: "/r" };
 
 test("every message of the panels keeps its opening and gets the edited text", () => {
   const tabs = [startTab(task, known), startTab(task, known, { url }), startIssue({ id: "ENG-1", title: "A", url: "u" }, "/r", known),
-    ...jobsFor(x, null).map((job) => jobTab(job, x, { path: "/r" }, known))];
+    ...jobsFor(x, []).map((job) => jobTab(job, x, { path: "/r" }, known))];
   assert.equal(tabs.length, 6);
   for (const { task, text } of tabs) {
     assert.equal(openingOf(task, text) + text, task);

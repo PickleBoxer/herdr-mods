@@ -50,7 +50,7 @@ Optional. The **Linear** button shows in folders with a Linear API key.
 
 Don't commit the key: keep the file with it out of git.
 
-The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Start agent** starts an agent on it in a new tab, in the focused pane's folder, so focus the right repo first. The `status` view reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
+The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Start agent** starts an agent on it in a new tab, in the focused pane's folder, so focus the right repo first. When an agent already works on the issue, **Go to agent** takes you there. The `status` view reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
 
 An unfolded task also shows the state of its issue, such as **In Review**. The issue comes from `Source:`, else from the task's folder name, else from the branch.
 
@@ -69,12 +69,12 @@ A pull request without checks is never in **Ready**.
 
 When the branch is checked out on this machine, the details also show the folder and these buttons:
 
-- **Go to agent:** when an agent runs in that checkout.
+- **Go to agent:** when an agent was started on this pull request, or runs in that checkout.
 - **Fix CI:** starts an agent on the failed checks of your own pull request, in a new tab.
 - **Address review:** the same, for requested changes. The agent checks each comment and tells you which ones it left out.
 - **Resolve conflicts:** the same, for conflicts. The agent first asks you whether to merge the base branch or rebase, with a recommendation.
 
-The last three hide while an agent works or waits in that checkout, and during a rebase there. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
+The last three hide while an agent works or waits on the pull request or in that checkout, and during a rebase there. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
 
 The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder. During a rebase, a checkout still counts for the branch you rebase.
 

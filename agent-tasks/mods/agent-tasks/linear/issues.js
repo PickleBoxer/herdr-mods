@@ -1,7 +1,7 @@
 // Sorts and filters Linear issues for the Linear panel, and starts an agent on one.
 // No Herdr imports, so `node --test agent-tasks/tests/linear/issues.test.mjs` can run it.
 
-import { agentArgv } from "../shared/agent.js";
+import { agentArgv, mostUrgent } from "../shared/agent.js";
 
 const TYPES = ["started", "unstarted", "triage", "backlog"];
 const rank = (type) => TYPES.includes(type) ? TYPES.indexOf(type) : TYPES.length;
@@ -38,13 +38,27 @@ export const PROMPTS = [{
 
 // The tab.new arguments that start an agent on an issue. Null without an agent. `known` is Herdr's knownAgents(),
 // `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit
-// first, and not an argument.
+// first, and labels are the terminal's labels. Neither is an argument.
 export function startTab(issue, folder, known, settings = {}) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;
   const text = (settings.prompts?.startIssue ?? PROMPTS[0].text).replaceAll("{url}", () => issue.url);
   return {
-    name: `${issue.id} ${issue.title}`, folder, argv, text,
+    name: `${issue.id} ${issue.title}`, folder, argv, text, labels: { issue: issue.id },
     task: `Work on Linear issue ${issue.id}: ${issue.title}\n${issue.url}\n\n${text}`,
   };
+}
+
+// The issue an agent's terminal names, as { issue, by }, or null: by its "issue" label, or by the "message" startTab
+// started it with.
+export function namedIssue(terminal) {
+  if (terminal?.labels?.issue) return { issue: terminal.labels.issue, by: "label" };
+  const issue = terminal?.argv?.join(" ").match(/Work on Linear issue ([A-Z][A-Z0-9]*-\d+): /)?.[1];
+  return issue ? { issue, by: "message" } : null;
+}
+
+// The agent on an issue, or null, a labelled one first. Agents are { address, status, since } with what namedIssue gives.
+export function issueAgent(issue, agents) {
+  const on = agents.filter((a) => a.issue === issue.id);
+  return mostUrgent(on.filter((a) => a.by === "label")) ?? mostUrgent(on);
 }

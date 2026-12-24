@@ -1,7 +1,7 @@
 // Finds the local checkouts of pull requests for the PRs panel, and the agents in them.
 // No Herdr imports, so `node --test agent-tasks/tests/pulls/checkouts.test.mjs` can run it.
 
-import { FIX_CI, agentArgv } from "../shared/agent.js";
+import { FIX_CI, agentArgv, mostUrgent, pullId } from "../shared/agent.js";
 import { WORKTREES, checkoutAt, parseWorktrees } from "../shared/checkouts.js";
 
 // A checkout here also has { from, remotes, upstream }: from is the folder it was found through, remotes are the repos
@@ -80,11 +80,18 @@ export function checkoutOf(pull, checkouts) {
   }) ?? null;
 }
 
-const URGENCY = ["blocked", "done", "working", "idle"];
+// The agent in a checkout, or null, as mostUrgent picks it. Agents are { address, cwd, status, since, pull }, with pull
+// the terminal's "pull" label.
+export const agentIn = (checkout, checkouts, agents) => mostUrgent(agents.filter((a) => checkoutAt(checkouts, a.cwd)?.path === checkout.path));
 
-// The agent in a checkout, or null: the most urgent, then the last one that changed. Agents are { address, cwd, status, since }.
-export const agentIn = (checkout, checkouts, agents) => agents.filter((a) => checkoutAt(checkouts, a.cwd)?.path === checkout.path)
-  .sort((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status) || (b.since ?? 0) - (a.since ?? 0))[0] ?? null;
+// The agent on a pull request, or null, with by: "label" for one whose label names it, wherever its folder is, else
+// "folder" for the one in the checkout, which can be null.
+export function agentOn(pull, checkout, checkouts, agents) {
+  const labelled = mostUrgent(agents.filter((a) => a.pull && a.pull === pullId(pull.url)));
+  if (labelled) return { ...labelled, by: "label" };
+  const inside = checkout && agentIn(checkout, checkouts, agents);
+  return inside && { ...inside, by: "folder" };
+}
 
 // What an agent can do for a pull request: when it applies, and the message: the opening and the text, which the
 // settings dialog can change. {url} in the text becomes the address. The message has only the address, because others
@@ -110,9 +117,10 @@ const JOBS = [
 ];
 export const PROMPTS = JOBS.map(({ id, name, opening, note, text }) => ({ id, name, opening, ...(note && { note }), text }));
 
-// The jobs for your own pull request. None while an agent works in the checkout or waits there,
-// or during a rebase there, because a new agent would land in the middle of it.
-export const jobsFor = (pull, agent, checkout) => pull.requested || checkout?.rebasing || ["working", "blocked"].includes(agent?.status) ? [] : JOBS.filter((x) => x.applies(pull));
+// The jobs for your own pull request. None while one of the agents works or waits, the one on
+// it and the one in its checkout, or during a rebase there, because a new agent would land in the middle of it.
+export const jobsFor = (pull, agents, checkout) => pull.requested || checkout?.rebasing
+  || agents.some((a) => ["working", "blocked"].includes(a?.status)) ? [] : JOBS.filter((x) => x.applies(pull));
 
 // The space for a checkout's new tab: one with a pane in it, else one in the folder that led to it, else null.
 // Folders are the panes' { cwd, space }.
@@ -121,10 +129,11 @@ export const spaceOf = (checkout, checkouts, folders) => (folders.find((f) => ch
 
 // The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),
 // `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit
-// first, and not an argument.
+// first, and labels are the terminal's labels. Neither is an argument.
 export function jobTab(job, pull, checkout, known, settings = {}) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;
   const text = (settings.prompts?.[job.id] ?? job.text).replaceAll("{url}", () => pull.url);
-  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, text, task: `${job.start(pull.url)} ${text}` };
+  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, text, labels: { pull: pullId(pull.url) },
+    task: `${job.start(pull.url)} ${text}` };
 }

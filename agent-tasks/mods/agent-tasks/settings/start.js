@@ -1,9 +1,10 @@
 // The dialog before an agent starts, when the person wants to see its message first. A panel opens it with the props
-// { start, text }: the tab.new arguments, and the end of the message that can be edited.
+// { start, text }: what openAgentTab takes, and the end of the message that can be edited.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
-import { closeOverlay, home, run, theme } from "herdr";
+import { closeOverlay, home, notify, theme } from "herdr";
+import { openAgentTab } from "../shared/herdr.js";
 import { openingOf, withText } from "./message.js";
 
 export class StartMessage {
@@ -16,11 +17,20 @@ export class StartMessage {
 
   close() { closeOverlay(this.overlay); }
 
-  run() {
+  // Closes last, because Herdr cancels the calls of a closed dialog, and the labels come after the tab. Stays open when
+  // the tab can't open, so an edited message isn't lost.
+  run(cx) {
     if (this.started) return;
     this.started = true;
-    run("tab.new", { ...this.start, task: withText(this.start.task, this.text, this.field.value()) });
-    this.close();
+    cx.spawn(async () => {
+      try {
+        await openAgentTab({ ...this.start, task: withText(this.start.task, this.text, this.field.value()) });
+        this.close();
+      } catch (e) {
+        this.started = false;
+        notify({ title: "Cannot start an agent", body: String(e?.message ?? e), level: "error" });
+      }
+    });
   }
 
   render() {
@@ -37,6 +47,6 @@ export class StartMessage {
         .child(Textarea.new(this.field).h(190).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground)))
       .child(h_flex().px(20).py(12).gap(8).justify_end().border_t(1).border_color(t.border)
         .child(button("start-cancel", "Cancel", false, () => this.close()))
-        .child(button("start-run", "Start agent", true, () => this.run())));
+        .child(button("start-run", "Start agent", true, (_e, cx) => this.run(cx))));
   }
 }
