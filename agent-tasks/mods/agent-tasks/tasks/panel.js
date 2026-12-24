@@ -19,7 +19,7 @@ const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"
 // Below this width (at zoom 1) the row has no progress bar, so the title keeps its room.
 const BAR_MIN_WIDTH = 320;
 const NOTE = {
-  decision: "Decision", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
+  decision: "Decision", deviation: "Deviation", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
 };
 
 const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.stdout; };

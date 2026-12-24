@@ -89,11 +89,12 @@ test("a date or name before a note's colon goes last", () => {
 - Decision 2026-12-24 (Ana): one try
 - Decision 2026-12-24: no flag
 - Assumption (slice 1): one supplier
+- Deviation (Ana, 2026-12-24): semicolons
 - Decision made later: a plain note
 `);
   assert.deepEqual(notes, [
     { kind: "decision", text: "one try (2026-12-24, Ana)" }, { kind: "decision", text: "no flag (2026-12-24)" },
-    { kind: "assumption", text: "one supplier (slice 1)" }, { kind: "note", text: "Decision made later: a plain note" },
+    { kind: "assumption", text: "one supplier (slice 1)" }, { kind: "deviation", text: "semicolons (Ana, 2026-12-24)" }, { kind: "note", text: "Decision made later: a plain note" },
   ]);
 });
 
@@ -125,6 +126,23 @@ test("the plan's decisions, open questions and risks", () => {
   assert.deepEqual(notes, [
     { kind: "decision", text: "CSV, not XLSX" }, { kind: "question", text: "Who may export?" },
     { kind: "risk", text: "Slow query (High): Add an index" },
+  ]);
+});
+
+test("the plan's deviations, assumptions and skipped work, without its facts", () => {
+  const { notes } = parsePlan(`## Facts
+- 400 orders a day
+## Deviations
+- Semicolons, not commas
+## Assumptions
+- [x] confirmed
+- Totals round per line
+## Not done
+- XLSX
+`);
+  assert.deepEqual(notes, [
+    { kind: "deviation", text: "Semicolons, not commas" }, { kind: "assumption", text: "Totals round per line" },
+    { kind: "undone", text: "XLSX" },
   ]);
 });
 

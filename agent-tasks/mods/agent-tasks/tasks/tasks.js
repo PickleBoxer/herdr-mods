@@ -1,8 +1,8 @@
 // Reads agents' task folders for the Tasks panel. Agents write them (pickle's references/task-files.md
 // defines the format); the panels read them, can create one for a Linear issue and can move a done one to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
 //   todo.md    title, "Status:", "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
-//              "Decision:", "Assumption:" and "Not done:" lines
-//   plan.md    optional: Overview (the goal), Architecture Decisions, Open Questions, Risks
+//              "Decision:", "Deviation:", "Assumption:" and "Not done:" lines
+//   plan.md    optional: Overview (the goal), Architecture Decisions, Deviations, Assumptions, Open Questions, Risks, Not done
 //
 //   SCRIPT         shell script that prints the files of every worktree, run by main.js every 5 s while shown
 //   CREATE         shell script that makes the folder $1 with a todo.md that holds $2
@@ -138,10 +138,10 @@ function bullets(all) {
 }
 
 // "Decision: ...", also with a date or name before the colon, "Decision 2026-12-24 (Ana): ...", which then goes last.
-const KINDS = { decision: "decision", assumption: "assumption", "not done": "undone" };
+const KINDS = { decision: "decision", deviation: "deviation", assumption: "assumption", "not done": "undone" };
 function parseNotes(all) {
   return bullets(section(all, /^Notes$/i)).map((text) => {
-    const m = text.match(/^(Decision|Assumption|Not done)(?:\s+(\d{4}-\d\d-\d\d))?(?:\s*\(([^)]*)\))?:\s*(.+)$/i);
+    const m = text.match(/^(Decision|Deviation|Assumption|Not done)(?:\s+(\d{4}-\d\d-\d\d))?(?:\s*\(([^)]*)\))?:\s*(.+)$/i);
     if (!m) return { kind: "note", text };
     const about = [m[2], m[3]].filter(Boolean).join(", ");
     return { kind: KINDS[m[1].toLowerCase()], text: m[4] + (about && ` (${about})`) };
@@ -156,16 +156,20 @@ function parseRisks(all) {
   return [...table, ...bullets(all)];
 }
 
-// The plan's goal (first paragraph of its overview), decisions, open questions and risks.
+// The plan's goal (first paragraph of its overview), and the sections to review. Its facts aren't shown.
 export function parsePlan(text) {
   const all = lines(text), overview = section(all, /^Overview$/i).join("\n").trim().split(/\n\s*\n|\n#/)[0];
   const as = (kind) => (text) => ({ kind, text });
+  const notes = (name, kind) => bullets(section(all, name)).map(as(kind));
   return {
     overview: plain(overview.replace(/\s*\n\s*/g, " ")) || null,
     notes: [
-      ...bullets(section(all, /^Architecture Decisions$/i)).map(as("decision")),
-      ...bullets(section(all, /^Open Questions$/i)).map(as("question")),
+      ...notes(/^Architecture Decisions$/i, "decision"),
+      ...notes(/^Deviations$/i, "deviation"),
+      ...notes(/^Assumptions$/i, "assumption"),
+      ...notes(/^Open Questions$/i, "question"),
       ...parseRisks(section(all, /^Risks\b/i)).map(as("risk")),
+      ...notes(/^Not done$/i, "undone"),
     ],
   };
 }

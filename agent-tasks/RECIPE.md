@@ -24,7 +24,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
   - The branch line, hidden when there is nothing to show: "2 commits · 4 files" in `dim`, +106 in `ansi2`, −1 in `ansi1`, then the pull request: #42 in `accent` and passed (`ansi2`), failed (`ansi1`), running (`working`), merged or closed (`dim`). A **Fix CI** chip (`ansi1` on a tint of it) replaces "failed" when no agent works on the task or waits there, and no rebase runs in the checkout. **Review diff** in `muted`, at the right.
   - The goal, in `muted`.
   - The steps: an `ansi2` check for done, a `working` dot for the first unfinished one, a ring for the rest.
-  - **Notes** with their count, one more fold. Each starts with its kind: Decision, Assumption, Note, Question (`blocked`), Risk or Not done.
+  - **Notes** with their count, one more fold. Each starts with its kind: Decision, Deviation, Assumption, Note, Question (`blocked`), Risk or Not done.
 - **Linear panel:** from top to bottom:
   - A 28 px filter field on `hover`, like the command palette's, then the tabs All, Active, Todo and Later with their counts, the shown one on `selected`.
   - A 46 px row per issue: the title, below it in `dim` the key, the state (`working` when started) and the priority (`blocked` when urgent). The picked row is on `selected`. An error shows above the last issues that were read.
@@ -91,8 +91,8 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
-- `todo.md`: a `# Title`, `Status:` (`open`, `in-progress`, `done`), an optional `Source:` and `Branch:`, and one `## Task 1: ...` or `## Slice 1: ...` heading per step, with its criteria as checkboxes under it. A top-level checkbox outside such a heading is also one step. Bullets under `## Notes` start with `Decision:`, `Assumption:` or `Not done:`, also with a date or name before the colon, as in `Decision 2026-12-24 (Ana):`.
-- `plan.md`, optional: `## Overview` (its first paragraph is the goal), `## Architecture Decisions`, `## Open Questions` and `## Risks` (a table or bullets).
+- `todo.md`: a `# Title`, `Status:` (`open`, `in-progress`, `done`), an optional `Source:` and `Branch:`, and one `## Task 1: ...` or `## Slice 1: ...` heading per step, with its criteria as checkboxes under it. A top-level checkbox outside such a heading is also one step. Bullets under `## Notes` start with `Decision:`, `Deviation:`, `Assumption:` or `Not done:`, also with a date or name before the colon, as in `Decision 2026-12-24 (Ana):`.
+- `plan.md`, optional: `## Overview` (its first paragraph is the goal), `## Architecture Decisions`, `## Deviations`, `## Assumptions`, `## Open Questions`, `## Risks` (a table or bullets) and `## Not done`. A `## Facts` section isn't shown.
 
 ## Watch out
 
