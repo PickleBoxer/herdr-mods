@@ -134,10 +134,19 @@ test("starts an agent on a job, and tells it only the address", () => {
 test("your instructions replace a job's default ones, but not the opening line", () => {
   const x = pull({ review: "CHANGES_REQUESTED", conflicts: true }), known = [{ key: "claude", installed: true, run: ["claude"] }];
   const changed = { fixCi: "One {url}", addressReview: "Two", resolveConflicts: "Three" };
-  const tasks = jobsFor(x, null).map((job) => jobTab(job, x, { path: "/r" }, known, changed).task);
+  const tasks = jobsFor(x, null).map((job) => jobTab(job, x, { path: "/r" }, known, { prompts: changed }).task);
   assert.deepEqual(tasks, [
     `Checks failed on ${x.url}. Its branch is checked out in this folder. One ${x.url}`,
     `A reviewer requested changes on ${x.url}. Its branch is checked out in this folder. Two`,
     `${x.url} has conflicts with its base branch. Its branch is checked out in this folder. Three`,
   ]);
+});
+
+test("starts the agent you chose with its flags, else the usual one", () => {
+  const known = ["pi", "claude", "codex"].map((key) => ({ key, installed: key !== "codex", run: [key] }));
+  const args = { claude: ["--permission-mode", "plan"], pi: ["-x"] };
+  const argv = (settings) => jobTab(jobsFor(pull(), null)[0], pull(), { path: "/r" }, known, settings).argv;
+  assert.deepEqual(argv({ agent: "pi", args }), ["pi", "-x"]);
+  assert.deepEqual(argv({ agent: "codex", args }), ["claude", "--permission-mode", "plan"]);
+  assert.deepEqual(argv({ agent: null, args: {} }), ["claude"]);
 });

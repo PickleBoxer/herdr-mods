@@ -216,7 +216,7 @@ export default class Tasks extends View {
     const space = spaces().find((s) => s.active), { on } = location();
     cx.spawn(async () => {
       try {
-        const tab = startTab(task, await knownAgents({ on }), pr, shared("status.settings")?.prompts);
+        const tab = startTab(task, await knownAgents({ on }), pr, shared("status.settings") ?? {});
         if (tab) run("tab.new", { space: space.id, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }

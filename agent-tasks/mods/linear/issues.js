@@ -40,14 +40,23 @@ export const PROMPTS = [{
     + "ask me what it says before you change code.",
 }];
 
-// The tab.new arguments that start an agent on an issue: Claude Code when it's installed, else the agent started
-// most. Null without one. `known` is Herdr's knownAgents(), `changed` the prompts the person changed, by id.
-export function startTab(issue, folder, known, changed = {}) {
-  const installed = known.filter((a) => a.installed), agent = installed.find((a) => a.key === "claude") ?? installed[0];
-  if (!agent) return null;
-  const text = (changed.startIssue ?? PROMPTS[0].text).replaceAll("{url}", () => issue.url);
+// The agent to start and its argv: the person's choice when it's installed, else Claude Code, else the agent started
+// most. Undefined without one. Args has the flags by agent. The same in all three panels, because a mod can't import
+// files of another one.
+function agentArgv(known, { agent, args = {} }) {
+  const installed = known.filter((a) => a.installed);
+  const pick = installed.find((a) => a.key === agent) ?? installed.find((a) => a.key === "claude") ?? installed[0];
+  return pick && [...pick.run, ...(args[pick.key] ?? [])];
+}
+
+// The tab.new arguments that start an agent on an issue. Null without an agent. `known` is Herdr's knownAgents(),
+// `settings` what the status mod shares: { prompts, agent, args }.
+export function startTab(issue, folder, known, settings = {}) {
+  const argv = agentArgv(known, settings);
+  if (!argv) return null;
+  const text = (settings.prompts?.startIssue ?? PROMPTS[0].text).replaceAll("{url}", () => issue.url);
   return {
-    name: `${issue.id} ${issue.title}`, folder, argv: agent.run,
+    name: `${issue.id} ${issue.title}`, folder, argv,
     task: `Work on Linear issue ${issue.id}: ${issue.title}\n${issue.url}\n\n${text}`,
   };
 }

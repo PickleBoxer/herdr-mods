@@ -56,15 +56,23 @@ export const PROMPTS = [
 ];
 const textOf = (id, changed) => changed[id] ?? PROMPTS.find((x) => x.id === id).text;
 
-// The tab.new arguments that start an agent on a task, or on the failed checks of its pull request: Claude Code
-// when it's installed, else the agent started most. Null without one. `known` is Herdr's knownAgents(), `changed` the
-// prompts the person changed, by id.
-export function startTab(task, known, pr = null, changed = {}) {
-  const installed = known.filter((a) => a.installed), agent = installed.find((a) => a.key === "claude") ?? installed[0];
-  if (!agent) return null;
+// The agent to start and its argv: the person's choice when it's installed, else Claude Code, else the agent started
+// most. Undefined without one. Args has the flags by agent. The same in all three panels, because a mod can't import
+// files of another one.
+function agentArgv(known, { agent, args = {} }) {
+  const installed = known.filter((a) => a.installed);
+  const pick = installed.find((a) => a.key === agent) ?? installed.find((a) => a.key === "claude") ?? installed[0];
+  return pick && [...pick.run, ...(args[pick.key] ?? [])];
+}
+
+// The tab.new arguments that start an agent on a task, or on the failed checks of its pull request. Null without an
+// agent. `known` is Herdr's knownAgents(), `settings` what the status mod shares: { prompts, agent, args }.
+export function startTab(task, known, pr = null, settings = {}) {
+  const argv = agentArgv(known, settings), changed = settings.prompts ?? {};
+  if (!argv) return null;
   const folder = `the task in .agents/tasks/${task.slug}/.`;
   return {
-    name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv: agent.run,
+    name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv,
     task: pr ? `Fix CI for ${folder} Read its todo.md first, and plan.md if there is one. Checks failed on ${pr.url}. `
       + textOf("fixCi", changed).replaceAll("{url}", () => pr.url) : `Continue ${folder} ${textOf("continueTask", changed)}`,
   };

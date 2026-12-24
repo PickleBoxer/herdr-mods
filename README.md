@@ -30,7 +30,7 @@ These mods come together in one layout, [`agent-tasks`](agent-tasks/README.md).
 | <img src="assets/pulls.svg" width="40" alt=""> | [`pulls`](agent-tasks/README.md#see-your-pull-requests) | Adds the **PRs** panel, with the open pull requests and review requests of the repo you are in. |
 | <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the three panels. It has no panel of its own. |
 | <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks**, **Linear** and **PRs** buttons and a settings gear to Herdr's tab bar. |
-| <img src="assets/agent-settings.svg" width="40" alt=""> | [`agent-settings`](agent-tasks/README.md#change-the-prompts) | Adds the settings dialog, where you change what an agent is told when you start it. |
+| <img src="assets/agent-settings.svg" width="40" alt=""> | [`agent-settings`](agent-tasks/README.md#change-the-agent-and-prompts) | Adds the settings dialog, where you pick the agent to start, its flags and what it is told. |
 
 ### Tasks panel
 

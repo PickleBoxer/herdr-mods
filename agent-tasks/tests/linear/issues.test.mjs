@@ -53,10 +53,19 @@ test("your instructions replace the default ones, but not the opening line", () 
   const known = [{ key: "claude", installed: true, run: ["claude"] }];
   const opening = "Work on Linear issue ENG-1: Export orders\nhttps://linear.app/a/issue/ENG-1\n\n";
   assert.equal(startTab(issue, "/repo", known).task, opening + PROMPTS[0].text);
-  assert.equal(startTab(issue, "/repo", known, { startIssue: "Read {url} and plan. $&" }).task, `${opening}Read ${issue.url} and plan. $&`);
+  assert.equal(startTab(issue, "/repo", known, { prompts: { startIssue: "Read {url} and plan. $&" } }).task, `${opening}Read ${issue.url} and plan. $&`);
 });
 
 test("how long ago the issues were read", () => {
   const now = 100 * 3600_000, minutes = (n) => ago(now - n * 60_000, now);
   assert.deepEqual([minutes(0), minutes(5), minutes(125)], ["just now", "5m ago", "2h ago"]);
+});
+
+test("starts the agent you chose with its flags, else the usual one", () => {
+  const known = ["pi", "claude", "codex"].map((key) => ({ key, installed: key !== "codex", run: [key] }));
+  const args = { claude: ["--permission-mode", "plan"], pi: ["-x"] };
+  const argv = (settings) => startTab({ id: "ENG-1", title: "A", url: "u" }, "/r", known, settings).argv;
+  assert.deepEqual(argv({ agent: "pi", args }), ["pi", "-x"]);
+  assert.deepEqual(argv({ agent: "codex", args }), ["claude", "--permission-mode", "plan"]);
+  assert.deepEqual(argv({ agent: null, args: {} }), ["claude"]);
 });

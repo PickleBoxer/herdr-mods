@@ -85,7 +85,7 @@ test("your instructions replace the default ones, and the panel still knows the 
   const pr = { url: "https://github.com/acme/shop/pull/42" };
   // Text that names another task doesn't count.
   const changed = { continueTask: "Plan first. Continue the task in .agents/tasks/other/.", fixCi: "Look at {url} and ask me." };
-  const start = { argv: ["claude", startTab(task, known, null, changed).task] }, fix = { argv: ["claude", startTab(task, known, pr, changed).task] };
+  const start = { argv: ["claude", startTab(task, known, null, { prompts: changed }).task] }, fix = { argv: ["claude", startTab(task, known, pr, { prompts: changed }).task] };
   assert.equal(start.argv[1], `Continue the task in .agents/tasks/eng-1-a/. ${changed.continueTask}`);
   assert.match(fix.argv[1], /^Fix CI for the task in \.agents\/tasks\/eng-1-a\/\. .*Look at https:\/\/github\.com\/acme\/shop\/pull\/42 and ask me\.$/);
   assert.deepEqual([start, fix].map(namedTask), ["eng-1-a", "eng-1-a"]);
@@ -118,4 +118,13 @@ test("what a waiting agent asks", () => {
     "Allow this? touch /tmp/a && chmod 700 /tmp/a");
   assert.equal(question(`${history}${line}\n❯ \n${line}`), null);
   assert.equal(question(""), null);
+});
+
+test("starts the agent you chose with its flags, else the usual one", () => {
+  const known = ["pi", "claude", "codex"].map((key) => ({ key, installed: key !== "codex", run: [key] }));
+  const args = { claude: ["--permission-mode", "plan"], pi: ["-x"] };
+  const argv = (settings) => startTab({ title: "A", slug: "a", checkout: "/r" }, known, null, settings).argv;
+  assert.deepEqual(argv({ agent: "pi", args }), ["pi", "-x"]);
+  assert.deepEqual(argv({ agent: "codex", args }), ["claude", "--permission-mode", "plan"]);
+  assert.deepEqual(argv({ agent: null, args: {} }), ["claude"]);
 });

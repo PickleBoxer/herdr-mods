@@ -129,11 +129,20 @@ export const jobsFor = (pull, agent) => pull.requested || ["working", "blocked"]
 export const spaceOf = (checkout, checkouts, folders) => (folders.find((f) => pathOf(checkouts, f.cwd) === checkout.path)
   ?? folders.find((f) => f.cwd === checkout.from))?.space ?? null;
 
-// The tab.new arguments that start an agent on a job: Claude Code when it's installed, else the agent started most.
-// Null without one. `known` is Herdr's knownAgents(), `changed` the prompts the person changed, by id.
-export function jobTab(job, pull, checkout, known, changed = {}) {
-  const installed = known.filter((a) => a.installed), agent = installed.find((a) => a.key === "claude") ?? installed[0];
-  if (!agent) return null;
-  const text = (changed[job.id] ?? job.text).replaceAll("{url}", () => pull.url);
-  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv: agent.run, task: `${job.start(pull.url)} ${text}` };
+// The agent to start and its argv: the person's choice when it's installed, else Claude Code, else the agent started
+// most. Undefined without one. Args has the flags by agent. The same in all three panels, because a mod can't import
+// files of another one.
+function agentArgv(known, { agent, args = {} }) {
+  const installed = known.filter((a) => a.installed);
+  const pick = installed.find((a) => a.key === agent) ?? installed.find((a) => a.key === "claude") ?? installed[0];
+  return pick && [...pick.run, ...(args[pick.key] ?? [])];
+}
+
+// The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),
+// `settings` what the status mod shares: { prompts, agent, args }.
+export function jobTab(job, pull, checkout, known, settings = {}) {
+  const argv = agentArgv(known, settings);
+  if (!argv) return null;
+  const text = (settings.prompts?.[job.id] ?? job.text).replaceAll("{url}", () => pull.url);
+  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, task: `${job.start(pull.url)} ${text}` };
 }

@@ -1,10 +1,10 @@
-// The settings dialog: what the panels tell an agent they start. The panels share their prompts (shared
+// The settings dialog: which agent the panels start, with which flags, and what they tell it. The panels share their prompts (shared
 // "linear.prompts" and others), and the status mod saves the changes (shared "status.settings.update").
 
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
-import { closeOverlay, home, props, setShared, shared, theme } from "herdr";
-import { changes } from "./prompts.js";
+import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
+import { checking, closeOverlay, home, knownAgents, props, setShared, shared, theme } from "herdr";
+import { changes, flagChanges, startedAgent } from "./prompts.js";
 
 const PROMPTS = ["agent-tasks.prompts", "linear.prompts", "pulls.prompts"];
 
@@ -16,7 +16,18 @@ export default class AgentSettings extends View {
     // Two panels have Fix CI, so each id once.
     this.prompts = [...new Map(PROMPTS.flatMap((key) => shared(key) ?? []).map((x) => [x.id, x])).values()];
     this.tab = this.prompts[0]?.id; // The prompt that shows. Edits in the others stay until Save or Cancel.
-    const saved = shared("status.settings")?.prompts ?? {};
+    const { prompts: saved = {}, agent = null, flags = {} } = shared("status.settings") ?? {};
+    this.agent = agent; // Null is automatic.
+    this.known = null; // The agents on this computer. Null until they are read.
+    this.flags = new Map(); // A field by agent. Made here, because Herdr refuses new fields in render.
+    const addFlags = (key) => { if (!this.flags.has(key)) this.flags.set(key, InputState.new({ value: flags[key] ?? "", placeholder: "None" })); };
+    if (agent) addFlags(agent);
+    if (!checking()) cx.spawn(async (cx) => {
+      const known = await knownAgents().catch(() => []);
+      for (const a of known) if (a.installed) addFlags(a.key);
+      this.known = known;
+      cx.notify();
+    });
     this.fields = new Map(this.prompts.map(({ id, text }) => {
       const field = TextareaState.new({ rows: 5 });
       field.set_value(saved[id] ?? text);
@@ -29,11 +40,32 @@ export default class AgentSettings extends View {
 
   save(cx) {
     const texts = Object.fromEntries([...this.fields].map(([id, field]) => [id, field.value()]));
-    const prompts = changes(this.prompts, shared("status.settings")?.prompts ?? {}, texts);
-    if (!Object.keys(prompts).length) return this.close();
+    const saved = shared("status.settings"), prompts = changes(this.prompts, saved?.prompts ?? {}, texts);
+    const flags = flagChanges(saved?.flags ?? {}, Object.fromEntries([...this.flags].map(([key, field]) => [key, field.value()])));
+    const agent = this.agent !== (saved?.agent ?? null);
+    if (!agent && !Object.keys({ ...prompts, ...flags }).length) return this.close();
     this.saving = Date.now();
-    setShared("status.settings.update", { at: this.saving, prompts });
+    setShared("status.settings.update", { at: this.saving, prompts, flags, ...(agent && { agent: this.agent }) });
     cx.notify();
+  }
+
+  // The installed agents, and the saved one when it isn't, because it can be on another machine.
+  agents(t) {
+    const known = this.known ?? [], started = startedAgent(known, this.agent), missing = Boolean(this.agent) && Boolean(this.known) && started?.key !== this.agent;
+    const shown = known.filter((a) => a.installed || a.key === this.agent), key = this.agent ?? started?.key;
+    const name = known.find((a) => a.key === key)?.name ?? key;
+    const row = (label, control) => h_flex().gap(12).items_start().child(div().w(48).pt(5).flex_none().text_size(12).text_color(t.dim).child(label))
+      .child(div().flex_1().min_w(0).child(control));
+    const chip = (id, label) => h_flex().id(`settings-agent-${id ?? "auto"}`).h(26).px(8).flex_none().items_center().rounded(7).text_size(12).cursor_pointer()
+      .text_color(this.agent === id ? t.foreground : t.muted).when(this.agent === id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { this.agent = id; cx.notify(); }).child(label);
+    return v_flex().gap(8)
+      .child(row("Agent", v_flex().gap(4)
+        .child(h_flex().gap(2).flex_wrap().child(chip(null, "Automatic")).children(shown.map((a) => chip(a.key, a.name))))
+        .child(div().px(8).text_size(12).text_color(t.dim).child(!this.known ? "Looking for agents…" : missing ? `${name} isn't installed on this computer, so ${started?.name ?? "nothing"} starts here`
+          : this.agent ? "Where it isn't installed, the automatic one starts" : "Claude Code when it's installed, else the agent you start most"))))
+      .when(Boolean(key), (el) => el.child(row("Flags", Input.new(this.flags.get(key)).h(28).px(10).rounded(7).border_1().border_color(t.input).bg(t.background)
+        .text_size(12.5).text_color(t.foreground))).child(div().pl(68).text_size(12).text_color(t.dim).child(`For ${name}, such as --model or a permission mode`)));
   }
 
   isChanged({ id, text }) { const typed = this.fields.get(id).value().trim(); return Boolean(typed) && typed !== text; }
@@ -54,14 +86,16 @@ export default class AgentSettings extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(`Always starts with: ${opening}`))
         .when(this.isChanged(x), (el) => el.child(div().id(`reset-${id}`).flex_none().text_size(12).text_color(t.muted).cursor_pointer()
           .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { field.set_value(text); cx.notify(); }).child("Reset to default"))))
-      .child(Textarea.new(field).h(190).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground))
+      .child(Textarea.new(field).h(150).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground))
+      .when(id !== "continueTask", (el) => el.child(div().text_size(12).text_color(t.dim).child(`{url} becomes the address of the ${id === "startIssue" ? "issue" : "pull request"}.`)))
       .when(Boolean(note), (el) => el.child(div().text_size(12).line_height("17px").text_color(t.dim).child(note)));
   }
 
   render(cx) {
     const t = theme(), settings = shared("status.settings");
     if (this.saving && settings?.saved === this.saving) { this.saving = null; cx.spawn(async () => this.close()); }
-    const problem = !settings ? "Settings aren't loaded. They need the status mod in this layout."
+    const failed = this.saving && settings?.failed?.at === this.saving ? settings.failed.error : null;
+    const problem = failed ? `Not saved. ${failed}` : !settings ? "Settings aren't loaded. They need the status mod in this layout."
       : settings.error ? `Cannot use ${settings.file.replace(`${home()}/`, "~/")}: ${settings.error}`
       : !this.prompts.length ? "No prompts found. Open the Tasks panel once, then try again." : null;
     const canSave = Boolean(settings) && this.prompts.length > 0;
@@ -71,9 +105,11 @@ export default class AgentSettings extends View {
       .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.close(); } })
       .child(v_flex().px(20).pt(18).pb(14).gap(4).border_b(1).border_color(t.border)
         .child(div().text_size(16).font_semibold().child("Agent settings"))
-        .child(div().text_size(12).text_color(t.muted).child("What the panels tell an agent they start. {url} becomes the address of the Linear issue or pull request.")))
+        .child(div().text_size(12).text_color(t.muted).child("Which agent the panels start, and what they tell it.")))
       .child(v_flex().px(20).py(16).gap(12)
-        .when(Boolean(problem), (el) => el.child(div().text_size(12).text_color(settings?.error ? t.blocked : t.dim).child(problem)))
+        .when(Boolean(problem), (el) => el.child(div().text_size(12).text_color(failed || settings?.error ? t.blocked : t.dim).child(problem)))
+        .child(this.agents(t))
+        .child(div().h(1).my(4).bg(t.border))
         .when(this.prompts.length > 0, (el) => el.child(this.tabs(t)).child(this.prompt(t, this.prompts.find((x) => x.id === this.tab)))))
       .child(h_flex().px(20).py(12).gap(8).justify_end().border_t(1).border_color(t.border)
         .child(button("settings-cancel", "Cancel", false, () => this.close()))

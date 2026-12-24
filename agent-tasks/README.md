@@ -72,7 +72,7 @@ When the branch is checked out on this machine, the details also show the folder
 - **Address review:** the same, for requested changes. The agent checks each comment and tells you which ones it left out.
 - **Resolve conflicts:** the same, for conflicts. The agent first asks you whether to merge the base branch or rebase, with a recommendation.
 
-The last three hide while an agent works or waits in that checkout. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-prompts).
+The last three hide while an agent works or waits in that checkout. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
 
 The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder.
 
@@ -82,9 +82,15 @@ The panel finds checkouts through your open panes: every worktree of the repo a 
 - It reads at most 50 of your own and 50 review requests, the last changed ones in all repos, and says so when there are more, because some of this repo can then be missing.
 - The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon.
 
-## Change the prompts
+## Change the agent and prompts
 
-Click the gear at the top right, or run **Agent settings** from the command palette. Each tab is what the panels tell an agent they start:
+Click the gear at the top right, or run **Agent settings** from the command palette.
+
+**Agent** is the one that all three panels start. **Automatic** is Claude Code when it's installed, else the installed agent you start most. That one also starts on a machine without the agent you picked.
+
+**Flags** go to that agent when it starts, such as `--permission-mode plan` for Claude Code. Each agent has its own. Use quotes around a value with spaces. The message comes after the flags, so don't end with a flag that takes a list, such as `--allowedTools`.
+
+Each tab is what the panels tell an agent they start:
 
 | Tab | Used by |
 |---|---|
@@ -146,6 +152,6 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 | The refresh icon at the top | Reads pull requests and Linear states again now. The time beside it is when GitHub last answered |
 | The trash icon | Moves a done task's folder to the Trash |
 
-The panel starts Claude Code, or the installed agent you start most.
+The panel starts Claude Code, or the installed agent you start most, unless you [pick another one](#change-the-agent-and-prompts).
 
 Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` mod asks GitHub every 3 minutes while the window shows, for the branches of the tasks last shown. A folded task shows **CI failed** when checks failed. The only change it makes to your files is moving a task to the Trash.

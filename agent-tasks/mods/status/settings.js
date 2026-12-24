@@ -1,7 +1,10 @@
 // Reads and changes the settings file, agent-tasks.json. It has only what the person changed, so new defaults still
 // reach the rest. No Herdr imports, so `node --test agent-tasks/tests/status/settings.test.mjs` can run it.
+//
+//   { "prompts": { "<id>": "..." }, "agent": "<key>", "flags": { "<key>": "--a b" } }
 
 const isObject = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
+const texts = (x) => Object.fromEntries(Object.entries(isObject(x) ? x : {}).filter(([, text]) => typeof text === "string"));
 
 // The whole file, also what this version doesn't know. Throws when it's broken, so nobody overwrites it.
 function read(text) {
@@ -10,14 +13,37 @@ function read(text) {
   return file;
 }
 
-// Text is null without a file.
-export function parseSettings(text) {
-  const { prompts } = read(text);
-  return { prompts: Object.fromEntries(Object.entries(isObject(prompts) ? prompts : {}).filter(([, x]) => typeof x === "string")) };
+// Splits flags at spaces, but not inside quotes. No other shell syntax, because no shell runs them.
+export function splitFlags(text) {
+  const found = [];
+  let word = null, quote = null;
+  for (const c of text) {
+    if (quote) { if (c === quote) quote = null; else word += c; }
+    else if (c === '"' || c === "'") { quote = c; word ??= ""; }
+    else if (/\s/.test(c)) { if (word !== null) found.push(word); word = null; }
+    else word = (word ?? "") + c;
+  }
+  if (quote) throw new Error(`The flags have a ${quote} without a second one: ${text}`);
+  return word === null ? found : [...found, word];
 }
 
-// The file's new text with these prompts, by id. Null removes one.
-export function patched(text, prompts) {
-  const file = read(text), all = { ...(isObject(file.prompts) ? file.prompts : {}), ...prompts };
-  return `${JSON.stringify({ ...file, prompts: Object.fromEntries(Object.entries(all).filter(([, x]) => x !== null)) }, null, 2)}\n`;
+// Text is null without a file. Args are the flags as a list, by agent.
+export function parseSettings(text) {
+  const { prompts, agent, flags } = read(text), all = texts(flags);
+  return { prompts: texts(prompts), agent: typeof agent === "string" ? agent : null, flags: all,
+    args: Object.fromEntries(Object.entries(all).map(([key, x]) => [key, splitFlags(x)])) };
+}
+
+// The file's new text with this change: { prompts, agent, flags }, each optional. Null removes an agent, a prompt or
+// an agent's flags. Throws when the result can't be used.
+export function patched(text, { prompts, agent, flags }) {
+  const file = read(text);
+  const merged = (old, change) => Object.fromEntries(Object.entries({ ...(isObject(old) ? old : {}), ...change }).filter(([, x]) => x !== null));
+  if (prompts) file.prompts = merged(file.prompts, prompts);
+  if (flags) file.flags = merged(file.flags, flags);
+  if (agent) file.agent = agent;
+  if (agent === null) delete file.agent;
+  const next = `${JSON.stringify(file, null, 2)}\n`;
+  parseSettings(next);
+  return next;
 }

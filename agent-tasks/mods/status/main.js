@@ -13,10 +13,11 @@
 //   shared("status.pulls")   { mine, reviews, error, at, cwd, on }: your open pull requests and those that request your
 //                             review, from all repos, read with the gh account of the focused folder. Null until
 //                             the first read there. See pullsAfter in github.js.
-//   shared("status.settings")   { prompts, error, file, saved }: what the person changed in the settings dialog, from
-//                             agent-tasks.json in Herdr's folder. Saved is the at of the last update that was written.
-//                             After an error, prompts are the last good ones. See parseSettings in settings.js.
-//   shared("status.settings.update")   { at, prompts }: set by the dialog to save prompts by id. Null removes one.
+//   shared("status.settings")   { prompts, agent, flags, args, error, file, saved, failed }: what the person changed in
+//                             the settings dialog, from agent-tasks.json in Herdr's folder. Saved is the at of the last
+//                             update that was written, failed the { at, error } of the last one that wasn't. After an
+//                             error, the rest are the last good ones. See parseSettings in settings.js.
+//   shared("status.settings.update")   { at, prompts, agent, flags }: set by the dialog to save. See patched there.
 //   shared("status.refresh")   set to Date.now() by a mod to read everything again now.
 //   shared("status.refreshing")   whether that still runs.
 
@@ -78,14 +79,16 @@ export default class Status extends View {
     cx.spawn(async () => {
       const file = `${appHome()}/agent-tasks.json`, last = shared("status.settings");
       const update = shared("status.settings.update"), isNew = (update?.at ?? 0) > this.settingsAt;
-      let next = { prompts: last?.prompts ?? {}, saved: last?.saved ?? null, file };
+      let next = { ...parseSettings(null), saved: null, failed: null, ...last, file };
       try {
         let text = await readTextFile(file);
         if (isNew) {
-          const changed = patched(text, update.prompts);
-          await writeTextFile(file, changed, text);
-          text = changed;
-          next.saved = update.at;
+          try {
+            const changed = patched(text, update);
+            await writeTextFile(file, changed, text);
+            text = changed;
+            next.saved = update.at;
+          } catch (e) { next.failed = { at: update.at, error: String(e?.message ?? e) }; }
         }
         next = { ...next, ...parseSettings(text), error: null };
       } catch (e) { next.error = String(e?.message ?? e); }

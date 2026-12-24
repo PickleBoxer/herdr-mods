@@ -33,7 +33,7 @@ export default class Linear extends View {
     const space = spaces().find((s) => s.active), { cwd, on } = this.data();
     cx.spawn(async () => {
       try {
-        const tab = startTab(issue, cwd, await knownAgents({ on }), shared("status.settings")?.prompts);
+        const tab = startTab(issue, cwd, await knownAgents({ on }), shared("status.settings") ?? {});
         if (tab) run("tab.new", { space: space.id, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }

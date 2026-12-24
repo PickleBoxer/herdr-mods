@@ -84,7 +84,7 @@ export default class Pulls extends View {
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
     cx.spawn(async () => {
       try {
-        const tab = jobTab(job, x, checkout, await knownAgents({ on }), shared("status.settings")?.prompts);
+        const tab = jobTab(job, x, checkout, await knownAgents({ on }), shared("status.settings") ?? {});
         if (tab) run("tab.new", { space, ...tab });
         else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
