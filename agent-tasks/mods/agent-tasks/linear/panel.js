@@ -18,7 +18,7 @@ function namedAgents() {
 export default class Linear {
   init(cx) {
     this.tab = "all";
-    this.picked = undefined; // An issue's key. Undefined shows the first issue's details, null none.
+    this.picked = undefined; // An issue's UUID. Undefined shows the first issue's details, null none.
     this.starting = false;
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
@@ -73,7 +73,7 @@ export default class Linear {
     const priority = PRIORITY[issue.priority];
     return v_flex().id(`issue-${issue.id}`).h(46).px(8).gap(2).flex_none().justify_center().rounded(7).cursor_pointer()
       .when(shown, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).tooltip(issue.title)
-      .on_click((_e, cx) => { this.picked = shown ? null : issue.id; cx.notify(); })
+      .on_click((_e, cx) => { this.picked = shown ? null : issue.uuid; cx.notify(); })
       .child(div().truncate().child(issue.title))
       .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(issue.id).child("·")
         .child(div().min_w(0).truncate().when(issue.type === "started", (el) => el.text_color(t.working)).child(issue.state))

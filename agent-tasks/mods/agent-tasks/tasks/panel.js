@@ -9,7 +9,7 @@ import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openUrl, startAgent } from "../shared/herdr.js";
 import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
-import { SCRIPT, TRASH, byStatus, issueKeys, parseOutput, parseSource } from "./tasks.js";
+import { SCRIPT, TRASH, byStatus, issueKeys, parseOutput, parseSource, taskIssue } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;
@@ -117,7 +117,7 @@ export default class Tasks {
   wantIssues() {
     if (this.shown !== key() || !shared("status.linear")?.key) return;
     const { cwd, on } = location();
-    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.tasks.flatMap(issueKeys))].slice(0, 100) };
+    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.tasks.flatMap(issueKeys).map((x) => x.key))].slice(0, 100) };
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
@@ -129,10 +129,7 @@ export default class Tasks {
     if (JSON.stringify(shared("status.github.want")) !== JSON.stringify(want)) setShared("status.github.want", want);
   }
 
-  issueOf(task) {
-    const { issues = [], named = [] } = shared("status.linear") ?? {}, all = [...named, ...issues];
-    return issueKeys(task).map((id) => all.find((x) => x.id === id)).find(Boolean) ?? null;
-  }
+  issueOf(task) { return taskIssue(task, shared("status.linear"))?.issue ?? null; }
 
   // The first task in progress starts unfolded, with its notes.
   startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }

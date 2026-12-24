@@ -1,11 +1,13 @@
 // Reads what several mods show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
 // It only runs while a layout shows it: layouts/tasks.json has it in the bottom row.
 //
-//   shared("status.linear")   { key, issues, named, more, error, at, cwd, on }: Linear issues, read with the key of the
+//   shared("status.linear")   { key, issues, named, attached, more, error, at, cwd, on }: Linear issues, read with the key of the
 //                             focused folder, cwd on machine on. At is when Linear last
 //                             answered. Null until the first read there. See parseLinear in linear.js.
 //   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
 //                             the folder they are for, as JSON.stringify([machine, folder]).
+//   shared("status.linear.want.pulls")   { at, ids, urls }: the same, set by the PRs panel, with the addresses of the
+//                             pull requests to get the linked issues of in attached.
 //   shared("status.github")   the pull requests by branch, each { number, url, state } or null. A branch is
 //                             JSON.stringify([machine, checkout, branch]). See parsePr in github.js.
 //   shared("status.github.at")   when gh last answered, by branch.
@@ -32,7 +34,7 @@ import { parseSettings, patched } from "./settings.js";
 const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000, PULLS_POLL = 180_000;
 
 // What the last refresh was for: the focused folder and what mods want.
-const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.github.want"), shared("status.refresh"), shared("status.settings.update")?.at]); };
+const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.linear.want.pulls"), shared("status.github.want"), shared("status.refresh"), shared("status.settings.update")?.at]); };
 
 // Setting a shared value redraws every mod, so only when it changed.
 function publish(key, value) {
@@ -41,7 +43,7 @@ function publish(key, value) {
 
 export default class Status {
   init(cx) {
-    this.linear = new Map(); // { at, running, ids, value } by folder: folders can have different keys.
+    this.linear = new Map(); // { at, running, ids, urls, value } by folder: folders can have different keys.
     this.prs = new Map(); // { at, running, read } by branch, with read from prAfter.
     this.pulls = new Map(); // { at, running, value } by folder: folders can have different gh accounts.
     this.asked = shared("status.refresh") ?? 0; // The last refresh by hand that ran. Shared state outlives a restart.
@@ -131,17 +133,19 @@ export default class Status {
     const id = JSON.stringify([on, cwd]), last = this.linear.get(id);
     publish("status.linear", last?.value ?? null);
     // Another folder's keys can belong to another Linear workspace, so they aren't sent.
-    const want = shared("status.linear.want"), ids = want?.at === id ? want.ids : last?.ids ?? [];
+    const wants = [shared("status.linear.want"), shared("status.linear.want.pulls")].filter((x) => x?.at === id);
+    const all = (name) => wants.some((x) => x[name]) ? [...new Set(wants.flatMap((x) => x[name] ?? []))] : last?.[name] ?? [];
+    const ids = all("ids"), urls = all("urls");
     if (last?.running) return;
-    if (last && !now && Date.now() - last.at < LINEAR_POLL && ids.every((x) => last.ids.includes(x))) return;
-    const next = { at: Date.now(), running: true, ids, value: last?.value ?? null };
+    if (last && !now && Date.now() - last.at < LINEAR_POLL && ids.every((x) => last.ids.includes(x)) && urls.every((x) => last.urls.includes(x))) return;
+    const next = { at: Date.now(), running: true, ids, urls, value: last?.value ?? null };
     this.linear.set(id, next);
     cx.spawn(async () => {
-      const r = await exec("sh", linearArgs(ids), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+      const r = await exec("sh", linearArgs(ids, urls), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
       const value = parseLinear(r);
       // After an error, the last issues are still useful.
       next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [],
-        more: value.more ?? next.value?.more ?? false, at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
+        attached: value.attached ?? next.value?.attached ?? [], more: value.more ?? next.value?.more ?? false, at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
       next.running = false;
       const here = location();
       if (id === JSON.stringify([here.on, here.cwd])) publish("status.linear", next.value);

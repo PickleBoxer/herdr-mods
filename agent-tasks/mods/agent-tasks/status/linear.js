@@ -1,11 +1,16 @@
-// Reads Linear issues for the status mod: your open ones, and the ones named by key.
+// Reads Linear issues for the status mod: your open ones, the ones named by key, and those linked to pull requests.
 // No Herdr imports, so `node --test agent-tasks/tests/status/linear.test.mjs` can run it.
 
-// Named issues come from a filter, not issue(id:), because one unknown key there fails the whole request.
-const FIELDS = "nodes { identifier title url branchName priority state { name type } }";
-const QUERY = `query ($named: IssueFilter, $any: Boolean!) {
-  viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { ${FIELDS} pageInfo { hasNextPage } } }
-  issues(first: 100, includeArchived: true, filter: $named) @include(if: $any) { ${FIELDS} }
+import { pullId } from "../shared/agent.js";
+
+// Named issues come from a filter, not issue(id:), because one unknown key there fails the whole request. The filter
+// also finds an issue by a key it had before. Linked ones are read from the attachments, because an issue filter with
+// both keys and attachments takes Linear more than 30 seconds.
+const ISSUE = "id identifier previousIdentifiers title url branchName priority state { name type }";
+const QUERY = `query ($ids: [ID!], $urls: [String!]) {
+  viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { nodes { ${ISSUE} } pageInfo { hasNextPage } } }
+  issues(first: 200, includeArchived: true, filter: { id: { in: $ids } }) { nodes { ${ISSUE} } }
+  attachments(first: 250, filter: { sourceType: { eq: "github" }, url: { in: $urls } }) { nodes { url issue { ${ISSUE} } } }
 }`;
 
 // The key goes to curl through stdin, because other users can see a program's arguments.
@@ -19,25 +24,24 @@ printf 'header = "Authorization: %s"\n' "$LINEAR_API_KEY" |
 const SCRIPT = `direnv exec . true 2>/dev/null && exec direnv exec . sh -c "$1" sh "$2"
 exec sh -c "$1" sh "$2"`;
 
-// The arguments of sh that read your open issues and those with these keys (ENG-123).
-export function linearArgs(ids = []) {
-  const teams = new Map();
-  for (const id of ids) {
-    const [, team, number] = id.match(/^([A-Z][A-Z0-9]*)-(\d{1,9})$/) ?? [];
-    if (team) teams.set(team, [...(teams.get(team) ?? []), Number(number)]);
-  }
-  const or = [...teams].map(([team, numbers]) => ({ team: { key: { eq: team } }, number: { in: numbers } }));
-  return ["-c", SCRIPT, "sh", FETCH, JSON.stringify({ query: QUERY, variables: { named: { or }, any: or.length > 0 } })];
+// The arguments of sh that read your open issues, those with these keys (ENG-123), now or before, and those linked to
+// the pull requests with these addresses.
+export function linearArgs(ids = [], urls = []) {
+  const variables = { ids: ids.filter((x) => /^[A-Z][A-Z0-9]*-\d{1,9}$/.test(x)), urls };
+  return ["-c", SCRIPT, "sh", FETCH, JSON.stringify({ query: QUERY, variables })];
 }
 
-const issue = ({ identifier, title, url, branchName, priority, state }) =>
-  ({ id: identifier, title, url, branch: branchName, priority, state: state.name, type: state.type });
+// Id is the key, such as ENG-123, and uuid is Linear's id. Previous has the keys from before it moved to another team.
+const issue = ({ id, identifier, previousIdentifiers, title, url, branchName, priority, state }) =>
+  ({ id: identifier, uuid: id, previous: previousIdentifiers, title, url, branch: branchName, priority, state: state.name, type: state.type });
 
-// What linearArgs printed as { key, issues, named, more, error }. Issues are your open ones, named the ones asked for by
-// key. More is whether you have open issues beyond the first 100. Key is false without a LINEAR_API_KEY; issues, named and more are null on an error.
+// What linearArgs printed as { key, issues, named, attached, more, error }. Issues are your open ones, named the ones
+// asked for by key, and attached the ones linked to a pull request, as { pull, issue } with pull from pullId. More is
+// whether you have open issues beyond the first 100. Key is false without a LINEAR_API_KEY. After an error, issues,
+// named, attached and more are null.
 export function parseLinear({ code, stdout, stderr }) {
-  if (code === 3) return { key: false, issues: [], named: [], more: false, error: null };
-  const failed = (error) => ({ key: true, issues: null, named: null, more: null, error });
+  if (code === 3) return { key: false, issues: [], named: [], attached: [], more: false, error: null };
+  const failed = (error) => ({ key: true, issues: null, named: null, attached: null, more: null, error });
   if (code !== 0) return failed(stderr.trim().split("\n").at(-1) || `exit code ${code}`);
   let answer;
   try { answer = JSON.parse(stdout); } catch { return failed("Linear's answer isn't JSON"); }
@@ -47,6 +51,7 @@ export function parseLinear({ code, stdout, stderr }) {
   if (!nodes) return failed("Linear's answer has no issues");
   return {
     key: true, error: null, issues: nodes.map(issue), named: (answer.data.issues?.nodes ?? []).map(issue),
+    attached: (answer.data.attachments?.nodes ?? []).map((x) => ({ pull: pullId(x.url), issue: issue(x.issue) })).filter((x) => x.pull),
     more: pageInfo?.hasNextPage ?? false,
   };
 }

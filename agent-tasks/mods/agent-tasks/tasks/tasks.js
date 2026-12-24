@@ -10,11 +10,13 @@
 //   byStatus       tasks in progress first, then open, then done
 //   parseSource    a "Source:" value as its name and web address
 //   issueKeys      the Linear issue keys a task may be about
+//   taskIssue      its Linear issue
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/tasks.test.mjs` can run it.
 
 import { WORKTREES, parseWorktrees } from "../shared/checkouts.js";
+import { branchKeys, issueByKey } from "../shared/issues.js";
 
 // Records start with \x1e and a letter: C current checkout, W, B and G a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`${WORKTREES}
@@ -192,12 +194,20 @@ export function parseSource(source) {
   return { label: label || null, url };
 }
 
-// The Linear issue keys a task may be about, the likeliest first: from "Source:", else the folder's name, else the
-// branch. Names like utf-8 look like keys too, so only one that Linear knows counts.
+// The Linear issue keys a task may be about as { key, by }, the likeliest first: by its "source", else its "folder"'s
+// name, else its "branch". Names like utf-8 look like keys too, so only one that Linear knows counts.
 export function issueKeys({ source, slug, branch }) {
   const { label, url } = parseSource(source);
   if (url && !/^https?:\/\/linear\.app\//i.test(url)) return [];
-  const found = source ? [url?.match(/\/issue\/([a-z][a-z0-9]*-\d+)/i)?.[1] ?? label?.match(/^[a-z][a-z0-9]*-\d+\b/i)?.[0]]
-    : [slug?.match(/^[a-z][a-z0-9]*-\d+(?=-|$)/i)?.[0], ...(branch?.match(/(?<![a-z0-9])[a-z][a-z0-9]*-\d+(?![a-z0-9])/gi) ?? [])];
-  return [...new Set(found.filter(Boolean).map((x) => x.toUpperCase()))];
+  // A source is explicit, so without an issue in it the folder and the branch don't count.
+  if (source) {
+    const key = url?.match(/\/issue\/([a-z][a-z0-9]*-\d+)/i)?.[1] ?? label?.match(/^[a-z][a-z0-9]*-\d+\b/i)?.[0];
+    return key ? [{ key: key.toUpperCase(), by: "source" }] : [];
+  }
+  const folder = slug?.match(/^[a-z][a-z0-9]*-\d+(?=-|$)/i)?.[0].toUpperCase();
+  return [...(folder ? [{ key: folder, by: "folder" }] : []),
+    ...[...new Set(branchKeys(branch))].filter((key) => key !== folder).map((key) => ({ key, by: "branch" }))];
 }
+
+// A task's Linear issue as { issue, by }, with by from issueKeys, or null. Data is shared("status.linear").
+export const taskIssue = (task, data) => issueKeys(task).map(({ key, by }) => ({ issue: issueByKey(data, key), by })).find((x) => x.issue) ?? null;

@@ -168,6 +168,7 @@ test("starts an agent on a job, and tells it only the address", () => {
   const [fix] = jobsFor(x, []);
   assert.deepEqual(jobTab(fix, x, { path: "/r" }, [agent("claude", false), agent("pi", true)]).argv, ["pi"]);
   assert.equal(jobTab(fix, x, { path: "/r" }, []), null);
+  assert.deepEqual(jobTab(fix, x, { path: "/r" }, known, {}, { id: "ENG-1", uuid: "u-1" }).labels, { pull: "acme/shop#42", issue: "u-1" });
 });
 
 test("your instructions replace a job's default ones, but not the opening line", () => {

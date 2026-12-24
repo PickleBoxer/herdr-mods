@@ -128,12 +128,13 @@ export const spaceOf = (checkout, checkouts, folders) => (folders.find((f) => ch
   ?? folders.find((f) => f.cwd === checkout.from))?.space ?? null;
 
 // The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),
-// `settings` what the status mod shares: { prompts, agent, args }. Text is the end of task that the person can edit
-// first, and labels are the terminal's labels. Neither is an argument.
-export function jobTab(job, pull, checkout, known, settings = {}) {
+// `settings` what the status mod shares: { prompts, agent, args }, and issue the pull request's one in Linear, if known.
+// Text is the end of task that the person can edit first, and labels are the terminal's labels. Neither is an argument.
+export function jobTab(job, pull, checkout, known, settings = {}, issue = null) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;
   const text = (settings.prompts?.[job.id] ?? job.text).replaceAll("{url}", () => pull.url);
-  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, text, labels: { pull: pullId(pull.url) },
+  return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, text,
+    labels: { pull: pullId(pull.url), ...(issue && { issue: issue.uuid }) },
     task: `${job.start(pull.url)} ${text}` };
 }

@@ -72,7 +72,7 @@ export function startTab(task, known, pr = null, settings = {}, issue = null) {
   const folder = `the task in .agents/tasks/${task.slug}/.`;
   return {
     name: pr ? `Fix CI: ${task.title}` : task.title, folder: task.checkout, argv, text,
-    labels: { task: task.dir, ...(issue && { issue: issue.id }), ...(pr && { pull: pullId(pr.url) }) },
+    labels: { task: task.dir, ...(issue && { issue: issue.uuid }), ...(pr && { pull: pullId(pr.url) }) },
     task: pr ? `Fix CI for ${folder} Read its todo.md first, and plan.md if there is one. Checks failed on ${pr.url}. ${text}`
       : `Continue ${folder} ${text}`,
   };

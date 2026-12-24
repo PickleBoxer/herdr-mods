@@ -7,6 +7,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
+import { branchKeys, pullIssue } from "../shared/issues.js";
 import { CHECKOUTS, agentIn, agentOn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
@@ -76,10 +77,17 @@ export default class Pulls {
     });
   }
 
+  // Asks the status mod for the issues of these pull requests. Without a Linear key, none show.
+  wantIssues(cx, pulls, data) {
+    if (checking() || !data || !shared("status.linear")?.key) return;
+    const want = { at: JSON.stringify([data.on, data.cwd]), ids: [...new Set(pulls.flatMap((x) => branchKeys(x.branch)))].slice(0, 100), urls: pulls.map((x) => x.url) };
+    if (JSON.stringify(shared("status.linear.want.pulls")) !== JSON.stringify(want)) cx.spawn(async () => setShared("status.linear.want.pulls", want));
+  }
+
   // In a new tab, not in an idle agent: that one can still be full of other work.
   start(job, x, checkout, cx) {
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
-    startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings));
+    startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings, pullIssue(x, shared("status.linear"))?.issue));
   }
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
@@ -125,7 +133,7 @@ export default class Pulls {
   }
 
   details(t, x) {
-    const checkout = checkoutOf(x, this.checkouts), all = agentsHere(), agent = agentOn(x, checkout, this.checkouts, all);
+    const linked = pullIssue(x, shared("status.linear")), checkout = checkoutOf(x, this.checkouts), all = agentsHere(), agent = agentOn(x, checkout, this.checkouts, all);
     const jobs = checkout ? jobsFor(x, [agent, agentIn(checkout, this.checkouts, all)], checkout) : [];
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
@@ -142,6 +150,9 @@ export default class Pulls {
         // Only when there are some: status can't tell none from not known yet.
         .when(x.conflicts, (el) => el.child(field("Conflicts", ["With the base branch", "ansi1"])))
         .child(field("Branch", [x.branch, "muted"]))
+        .when(Boolean(linked), (el) => el.child(div().id("pull-issue").cursor_pointer().on_click(() => openUrl(linked.issue.url))
+          .tooltip(`${linked.issue.title} (${linked.by === "attachment" ? "linked in Linear" : "from the branch's name"})`)
+          .child(field("Issue", [`${linked.issue.id} · ${linked.issue.state}`, "accent"]))))
         .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
@@ -154,6 +165,7 @@ export default class Pulls {
   render(cx) {
     if (this.wanted() !== this.read) this.readCheckouts(cx);
     const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), pulls = inRepos(listed(data), repos);
+    this.wantIssues(cx, pulls, data);
     const list = filtered(pulls, this.tab, this.input.value()), shown = shownPull(list, this.picked);
     const empty = !pulls.length ? message(data, repos) : !list.length ? "No matching pull requests" : null;
     const note = (text) => div().p(8).flex_none().text_size(12).text_color(t.dim).child(text);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PROMPTS, TABS, filtered, inTab, issueAgent, namedIssue, shownIssue, sorted, startTab } from "../../mods/agent-tasks/linear/issues.js";
 
-const issue = (id, state, type, priority = 0, title = "") => ({ id, state, type, priority, title });
+const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
 
 test("started first, backlog and unknown types last, states together, urgent before no priority", () => {
@@ -31,26 +31,26 @@ test("filters by tab and by words in the key, title or state", () => {
 
 test("shows the picked issue, else the first, and none when closed", () => {
   const list = [issue("ENG-1"), issue("ENG-2")];
-  assert.equal(shownIssue(list, "ENG-2").id, "ENG-2");
+  assert.equal(shownIssue(list, "u-ENG-2").id, "ENG-2");
   assert.equal(shownIssue(list, undefined).id, "ENG-1");
-  assert.equal(shownIssue(list, "ENG-9").id, "ENG-1");
+  assert.equal(shownIssue(list, "u-ENG-9").id, "ENG-1");
   assert.equal(shownIssue(list, null), null);
   assert.equal(shownIssue([], undefined), null);
 });
 
 test("starts an agent on an issue", () => {
-  const issue = { id: "ENG-1", title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
+  const issue = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"], title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
   const agent = (key, installed) => ({ key, installed, run: [key] });
   const tab = startTab(issue, "/repo", [agent("pi", true), agent("claude", true)]);
   assert.deepEqual([tab.name, tab.folder, tab.argv], ["ENG-1 Export orders", "/repo", ["claude"]]);
-  assert.deepEqual(tab.labels, { issue: "ENG-1" });
+  assert.deepEqual(tab.labels, { issue: "u-1" });
   assert.match(tab.task, /^Work on Linear issue ENG-1: Export orders\nhttps:\/\/linear\.app\/a\/issue\/ENG-1\n/);
   assert.deepEqual(startTab(issue, "/repo", [agent("claude", false), agent("pi", true)]).argv, ["pi"]);
   assert.equal(startTab(issue, "/repo", [agent("claude", false)]), null);
 });
 
 test("your instructions replace the default ones, but not the opening line", () => {
-  const issue = { id: "ENG-1", title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
+  const issue = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"], title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
   const known = [{ key: "claude", installed: true, run: ["claude"] }];
   const opening = "Work on Linear issue ENG-1: Export orders\nhttps://linear.app/a/issue/ENG-1\n\n";
   assert.equal(startTab(issue, "/repo", known).task, opening + PROMPTS[0].text);
@@ -67,10 +67,10 @@ test("starts the agent you chose with its flags, else the usual one", () => {
 });
 
 test("the agent on an issue: its label, else its start message", () => {
-  const issue = { id: "ENG-1", title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
+  const issue = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"], title: "Export orders", url: "https://linear.app/a/issue/ENG-1" };
   const { task } = startTab(issue, "/repo", [{ key: "claude", installed: true, run: ["claude"] }]);
-  const label = { labels: { issue: "ENG-1" } }, message = { argv: ["claude", task] };
-  assert.deepEqual(namedIssue(label), { issue: "ENG-1", by: "label" });
+  const label = { labels: { issue: "u-1" } }, message = { argv: ["claude", task] };
+  assert.deepEqual(namedIssue(label), { issue: "u-1", by: "label" });
   assert.deepEqual(namedIssue(message), { issue: "ENG-1", by: "message" });
   assert.deepEqual(namedIssue({ ...message, labels: { issue: "ENG-2" } }), { issue: "ENG-2", by: "label" });
   assert.equal(namedIssue({ argv: ["claude", "Read ENG-1"] }), null);
@@ -80,4 +80,6 @@ test("the agent on an issue: its label, else its start message", () => {
   assert.equal(issueAgent(issue, agents).address, "2", "a label before a message");
   assert.equal(issueAgent(issue, [agents[0], agents[3]]).address, "1");
   assert.equal(issueAgent(issue, agents.slice(2)), null);
+  // Agents from before the UUID have the key, and the issue can have moved to another team since.
+  for (const old of ["ENG-1", "OLD-9"]) assert.equal(issueAgent(issue, [agent("5", { labels: { issue: old } }, "idle")])?.address, "5", old);
 });

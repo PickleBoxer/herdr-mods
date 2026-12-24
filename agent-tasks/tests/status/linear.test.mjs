@@ -38,25 +38,26 @@ test("takes the key from direnv", (t) => {
 });
 
 test("no key", (t) => {
-  assert.deepEqual(parseLinear(run(t, { curl: CURL })), { key: false, issues: [], named: [], more: false, error: null });
+  assert.deepEqual(parseLinear(run(t, { curl: CURL })), { key: false, issues: [], named: [], attached: [], more: false, error: null });
 });
 
 test("issues", () => {
-  const node = { identifier: "ENG-1", title: "One", url: "https://linear.app/a/issue/ENG-1", branchName: "eng-1-one", priority: 2, state: { name: "Todo", type: "unstarted" } };
-  const issue = { id: "ENG-1", title: "One", url: node.url, branch: "eng-1-one", priority: 2, state: "Todo", type: "unstarted" };
+  const node = { id: "u-1", previousIdentifiers: ["OLD-9"], identifier: "ENG-1", title: "One", url: "https://linear.app/a/issue/ENG-1", branchName: "eng-1-one", priority: 2, state: { name: "Todo", type: "unstarted" } };
+  const issue = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"], title: "One", url: node.url, branch: "eng-1-one", priority: 2, state: "Todo", type: "unstarted" };
   const viewer = { assignedIssues: { nodes: [node] } };
-  assert.deepEqual(parseLinear(ok({ data: { viewer } })), { key: true, error: null, issues: [issue], named: [], more: false });
+  assert.deepEqual(parseLinear(ok({ data: { viewer } })), { key: true, error: null, issues: [issue], named: [], attached: [], more: false });
   assert.deepEqual(parseLinear(ok({ data: { viewer, issues: { nodes: [node] } } })).named, [issue]);
+  const links = [{ url: "https://github.com/Acme/Shop/pull/42", issue: node }, { url: "https://github.com/acme/shop/issues/7", issue: node }];
+  assert.deepEqual(parseLinear(ok({ data: { viewer, attachments: { nodes: links } } })).attached, [{ pull: "acme/shop#42", issue }], "only pull requests");
   const cut = { assignedIssues: { nodes: [node], pageInfo: { hasNextPage: true } } };
   assert.equal(parseLinear(ok({ data: { viewer: cut } })).more, true);
 });
 
-test("asks for named issues by team, and skips what isn't a key", () => {
-  const variables = (ids) => JSON.parse(linearArgs(ids).at(-1)).variables;
-  assert.deepEqual(variables(["ENG-1", "OPS-7", "ENG-2", "eng-3", "x"]), { any: true, named: { or: [
-    { team: { key: { eq: "ENG" } }, number: { in: [1, 2] } }, { team: { key: { eq: "OPS" } }, number: { in: [7] } }] } });
-  // Without keys the filter is empty and matches every issue, so it must not be asked.
-  assert.equal(variables([]).any, false);
+test("asks for issues by key and by pull request, and skips what isn't a key", () => {
+  const variables = (...args) => JSON.parse(linearArgs(...args).at(-1)).variables;
+  const urls = ["https://github.com/acme/shop/pull/42"];
+  assert.deepEqual(variables(["ENG-1", "OPS-7", "eng-3", "x"], urls), { ids: ["ENG-1", "OPS-7"], urls });
+  assert.deepEqual(variables(), { ids: [], urls: [] });
 });
 
 test("errors", () => {

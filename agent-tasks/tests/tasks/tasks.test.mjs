@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCRIPT, TRASH, byStatus, parseOutput, parsePlan, parseSource, parseTodo, issueKeys } from "../../mods/agent-tasks/tasks/tasks.js";
+import { SCRIPT, TRASH, byStatus, parseOutput, parsePlan, parseSource, parseTodo, issueKeys, taskIssue } from "../../mods/agent-tasks/tasks/tasks.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding
@@ -170,7 +170,7 @@ test("the source's name and web address", () => {
 });
 
 test("the Linear issue a task is about", () => {
-  const keys = (source, slug = "export", branch = null) => issueKeys({ source, slug, branch });
+  const keys = (source, slug = "export", branch = null) => issueKeys({ source, slug, branch }).map((x) => x.key);
   assert.deepEqual(keys("ENG-123 (https://linear.app/acme/issue/ENG-123/export)", "ops-1-x"), ["ENG-123"]);
   assert.deepEqual(keys("https://linear.app/acme/issue/eng-9"), ["ENG-9"]);
   assert.deepEqual(keys("ENG-5"), ["ENG-5"]);
@@ -179,4 +179,20 @@ test("the Linear issue a task is about", () => {
   assert.deepEqual(keys("a talk with Ana", "eng-5-x"), []);
   assert.deepEqual(keys(null, "eng-123-export", "feat/utf-8-ops-7"), ["ENG-123", "UTF-8", "OPS-7"]);
   assert.deepEqual(keys(null, "export", "main"), []);
+  assert.deepEqual(issueKeys({ source: "ENG-5" }), [{ key: "ENG-5", by: "source" }]);
+  assert.deepEqual(issueKeys({ source: null, slug: "eng-1-x", branch: "eng-1-ops-7" }), [{ key: "ENG-1", by: "folder" }, { key: "OPS-7", by: "branch" }]);
+});
+
+test("a task's issue: from its source, else its folder, else its branch, also by an old key", () => {
+  const issue = (id, uuid, previous = []) => ({ id, uuid, previous });
+  const other = issue("ENG-2", "u-other"), named = [issue("OPS-7", "u-moved", ["ENG-1"]), other, issue("ENG-3", "u-third")];
+  const on = (task, data = { named, issues: [] }) => { const match = taskIssue(task, data); return match && [match.issue.uuid, match.by]; };
+  const url = "https://linear.app/acme/issue/ENG-1/export";
+  assert.deepEqual(on({ source: url, slug: "eng-2-x", branch: "eng-3" }), ["u-moved", "source"]);
+  assert.deepEqual(on({ source: null, slug: "eng-1-x", branch: "eng-3" }), ["u-moved", "folder"]);
+  assert.deepEqual(on({ source: null, slug: "utf-8", branch: "feat/eng-3" }), ["u-third", "branch"]);
+  assert.deepEqual(on({ source: null, slug: "eng-2-x", branch: null }, { named: [], issues: [other] }), ["u-other", "folder"]);
+  // A source that Linear doesn't know isn't replaced by a guess.
+  assert.equal(on({ source: "https://linear.app/acme/issue/ENG-99", slug: "eng-2-x", branch: "eng-3" }), null);
+  assert.equal(on({ source: null, slug: "eng-2-x", branch: null }, null), null);
 });
