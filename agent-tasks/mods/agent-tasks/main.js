@@ -184,7 +184,7 @@ export default class Tasks extends View {
       .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read pull requests and Linear states again")
       .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
       .when(times.length > 0, (el) => el.child(ago(Math.min(...times))))
-      .child(svg("mods/status/refresh.svg").size(12).when(busy, (el) => el.spin(900)));
+      .child(svg("mods/status/icons/refresh.svg").size(12).when(busy, (el) => el.spin(900)));
   }
 
   // A 28 px row that folds what is below it.
@@ -260,12 +260,12 @@ export default class Tasks extends View {
       .when(Boolean(ci), (el) => el.child(ci))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
       .when(hovered && !done && this.canStart(agent), (el) => el
-        .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/play.svg").size(13), (cx) => this.start(task, cx))))
+        .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
       // These work on this computer's files, so only for tasks on this computer.
       .when(hovered && !location().on, (el) => el
         .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
         .when(done, (el) => el.child(this.rowButton(t, `remove-${task.dir}`, "Move to Trash",
-          svg("mods/agent-tasks/trash.svg").size(13), (cx) => this.remove(task, cx)))))
+          svg("mods/agent-tasks/icons/trash.svg").size(13), (cx) => this.remove(task, cx)))))
       .when(total > 0 && (this.width ?? Infinity) / settings().zoom >= BAR_MIN_WIDTH, (el) => el.child(h_flex().w(44).h(4).flex_none().rounded(2).bg(t.selected)
         .child(div().h(4).w(44 * finished / total).rounded(2).bg(done ? t.ansi2 : t.working))))
       .child(div().flex_none().text_size(11.5).text_color(done ? t.ansi2 : t.dim).child(`${finished}/${total}`));

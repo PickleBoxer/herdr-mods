@@ -273,7 +273,7 @@ export default class Tabs extends View {
     const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
     const sheetInk = sheetColor && inkOn(sheetColor);
     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
-    const foot = side => svg(`mods/agent-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
+    const foot = side => svg(`mods/agent-tabs/icons/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
     const item = (c, i) => {
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;
@@ -376,9 +376,9 @@ export default class Tabs extends View {
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-        .when(panelIcons, el => el.child(panelButton("tasks", "Tasks", "mods/agent-tasks/tasks.svg")))
-        .when(panelIcons && linear, el => el.child(panelButton("linear", "Linear", "mods/linear/linear.svg")))
-        .when(panelIcons, el => el.child(panelButton("pulls", "PRs", "mods/pulls/pulls.svg")))
+        .when(panelIcons, el => el.child(panelButton("tasks", "Tasks", "mods/agent-tasks/icons/tasks.svg")))
+        .when(panelIcons && linear, el => el.child(panelButton("linear", "Linear", "mods/linear/icons/linear.svg")))
+        .when(panelIcons, el => el.child(panelButton("pulls", "PRs", "mods/pulls/icons/pulls.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

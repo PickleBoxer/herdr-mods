@@ -59,7 +59,7 @@ export default class Linear extends View {
       .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the issues again")
       .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
       .when(Boolean(at), (el) => el.child(ago(at)))
-      .child(svg("mods/status/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
+      .child(svg("mods/status/icons/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
   }
 
   tabs(t, issues) {

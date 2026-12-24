@@ -12,7 +12,7 @@ agent-tasks/
 ├── task-folders.md  the instructions for agents that write task files
 ├── hooks/           an optional Claude Code hook
 ├── layouts/
-├── mods/<name>/
+├── mods/<name>/     its images are in icons/
 └── tests/           one folder per mod, plus hooks/
 ```
 
