@@ -59,7 +59,7 @@ test("a failed read keeps the last pull request and its time, a branch without o
 
 const node = (more = {}) => ({
   number: 42, title: "Export orders", url: "https://github.com/acme/shop/pull/42", isDraft: false, reviewDecision: "APPROVED",
-  mergeable: "MERGEABLE", headRefName: "export", repository: { nameWithOwner: "acme/shop" }, author: { login: "ann" },
+  mergeable: "MERGEABLE", headRefName: "export", headRepository: { nameWithOwner: "ann/shop" }, repository: { nameWithOwner: "acme/shop" }, author: { login: "ann" },
   commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] }, ...more,
 });
 const found = (nodes, issueCount = nodes.length, more = {}) =>
@@ -68,7 +68,7 @@ const offline = { code: 1, stdout: "", stderr: "direnv: loading .envrc\nerror co
 
 test("a search's pull requests", () => {
   assert.deepEqual(parsePulls(found([node()], 73)), { count: 73, error: null, pulls: [{
-    repo: "acme/shop", number: 42, title: "Export orders", url: "https://github.com/acme/shop/pull/42", author: "ann", branch: "export",
+    repo: "acme/shop", source: "ann/shop", number: 42, title: "Export orders", url: "https://github.com/acme/shop/pull/42", author: "ann", branch: "export",
     draft: false, review: "APPROVED", conflicts: false, checks: "passed" }] });
   const pull = (more) => parsePulls(found([node(more)])).pulls[0];
   const checks = (statusCheckRollup) => pull({ commits: { nodes: [{ commit: { statusCheckRollup } }] } }).checks;
@@ -77,6 +77,7 @@ test("a search's pull requests", () => {
   assert.equal(pull({ reviewDecision: null }).review, null);
   assert.equal(pull({ mergeable: "CONFLICTING" }).conflicts, true);
   assert.equal(pull({ mergeable: "UNKNOWN" }).conflicts, false); // GitHub still works it out.
+  assert.equal(pull({ headRepository: null }).source, null); // A deleted fork.
   assert.equal(pull({ author: null }).author, "ghost"); // A deleted account.
 });
 

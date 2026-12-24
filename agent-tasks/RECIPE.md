@@ -29,7 +29,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **PRs panel:** built like Linear's:
   - The filter field, then the tabs All, Needs you, Reviews and Ready with their counts.
   - A 46 px row per pull request: the title, below it in `dim` the repo and number such as acme/shop#42, then what applies: "Review for" and the author (`accent`), Draft, Conflicts (`ansi1`), Approved (`ansi2`) or Changes requested (`ansi1`), and its checks: Passed (`ansi2`), Failed (`ansi1`) or Running (`working`). An error shows above the last ones that were read.
-  - The picked one's details: repo and number in `accent`, title, author of a review request, checks, review, conflicts when there are some, and branch, then the button **Open on GitHub** (`raised`).
+  - The picked one's details: repo and number in `accent`, title, author of a review request, checks, review, conflicts when there are some, branch, and the checkout's folder when there is one, then the button **Open on GitHub** (`raised`). It is called **Open** beside **Go to agent** (`raised`) and **Fix CI** (`solid`).
 - **Empty states:** "No open pull requests or review requests", "Loading tasks…", "Not in a git repo", "No tasks in this repo".
 
 ## How it behaves
@@ -54,6 +54,10 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Linear:** the open issues assigned to the person, at most 100, with a line in `dim` under the list when there are more. Started states first, then unstarted, triage and backlog, and the most urgent first in each. The filter finds words in the key, title and state. Triage, backlog and unknown types are in Later. The first issue is picked at the start, a click picks another, and a click on the picked one closes the details. **Open in Linear** opens the issue in the browser. **Start agent** opens a tab named after the issue in the focused folder, because Linear doesn't know the repo. The message has the key, title and address, and tells the agent to continue the issue's task folder if there is one. Read every 3 minutes while the window shows, with the focused folder's `LINEAR_API_KEY`. Read-only.
 - **PRs:** the person's open pull requests, then the open ones that request their review directly, not through a team, from all repos that aren't archived. Two searches with `gh api graphql`, every 3 minutes while the window shows, with the focused folder's `gh` account. Each reads at most 50, the last changed first, with a line in `dim` under the list when it found more. When one search fails, its last pull requests stay. Picking works as in Linear. The filter finds words in the repo, number, title, author and branch. Read-only.
 - **PRs tabs:** Needs you has the person's own with failed checks, requested changes or conflicts. Ready has their own that are approved with passed checks, without conflicts, and no drafts. Reviews has the review requests, and only there and in All, because their author fixes and merges them.
+- **PRs checkouts:** every worktree of the repos that the panes on the shown space's machine are in, and of the repos directly inside those panes' folders, but not inside the home folder. Read every 30 seconds while the window shows, and when a pane's folder changes.
+  - A checkout has a pull request's branch when it tracks that branch in the repo it comes from, or has its name and a remote for that repo. A branch that `gh pr checkout` made counts. The name alone doesn't, because of forks.
+  - **Go to agent** goes to the agent in the checkout: needs you first, then finished, working and idle.
+  - **Fix CI** shows on the person's own pull requests with failed checks, when no agent works or waits in the checkout. It opens a tab in a space with a pane in that checkout or repo. The message has only the pull request's address.
 - **Issue state:** `agent-tasks` puts the issue keys its tasks name in `shared("status.linear.want")`, and `status` reads them with the open issues. The key comes from `Source:`, else the folder's name, else the branch. Only a key that Linear knows counts, because `utf-8` looks like one too.
 - **Refresh icon:** sets `shared("status.refresh")` to now, and `status` reads everything again. The time is of the last answer, so it stays when a read fails.
 - **Tasks, Linear and PRs buttons:** open their panel, or hide it when it already shows.
@@ -65,7 +69,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - `mods/agent-tasks`: no props, works as a layout block, a pane or an overlay. `main.js` is the view, `tasks.js` reads the task files, `branch.js` reads the changes, `agents.js` matches and starts agents, and `visible.js` tells whether the layout shows the mod.
 - `mods/status`: reads what several mods show and shares it, as `shared("status.linear")`, `shared("status.github")` and `shared("status.pulls")`. Mods ask for issues and branches in `status.linear.want` and `status.github.want`. Draws nothing. `linear.js` and `github.js` have the requests and their parsers.
 - `mods/linear`: the Linear panel. It reads `shared("status.linear")` and asks for a refresh.
-- `mods/pulls`: the PRs panel. It reads `shared("status.pulls")` and asks for a refresh.
+- `mods/pulls`: the PRs panel. It reads `shared("status.pulls")` and asks for a refresh. `pulls.js` filters the list, and `checkouts.js` finds checkouts and starts agents.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks, Linear and PRs buttons.
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
@@ -80,7 +84,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 ## Watch out
 
 - **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `visible()` in `main.js`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads the icons of `agent-tasks`, `linear` and `pulls`.
-- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. It uses no network. `status` runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. **Move to Trash** is the only change it makes to the person's files.
+- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. It uses no network. `pulls` reads the git config and worktrees of the open panes' repos. `status` runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. **Move to Trash** is the only change it makes to the person's files.
 - **Hidden copies:** they keep their timers. Check the layout before reading.
 - **`stat`:** try `stat -c %Y` (GNU), then `stat -f %m` (BSD).
 - **Zoom:** `on_size_change` reports sizes after zoom. Divide by `settings().zoom`.

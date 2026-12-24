@@ -3,10 +3,28 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, setShared, shared, theme } from "herdr";
+import { agents, checking, exec, home, knownAgents, notify, panes, run, setShared, shared, spaces, theme, window } from "herdr";
+import { CHECKOUTS, agentIn, canFix, checkoutOf, fixTab, parseCheckouts, spaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, ago, cut, facts, filtered, inTab, listed, message, shownPull } from "./pulls.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
+const POLL = 30_000;
+
+// The shown space's machine, and the panes there with their folder and space.
+function here() {
+  const all = spaces(), on = all.find((s) => s.active)?.machine ?? null;
+  const spaceOfTab = new Map(all.filter((s) => s.machine === on).flatMap((s) => s.tabs.map((x) => [x.id, s.id])));
+  return { on, folders: panes().filter((p) => p.cwd && spaceOfTab.has(p.tab)).map((p) => ({ pane: p.pane, cwd: p.cwd, space: spaceOfTab.get(p.tab) })) };
+}
+
+// Only these agents have a folder, so not the helpers without a pane.
+function agentsHere() {
+  const { folders } = here();
+  return agents().flatMap((a) => {
+    const cwd = folders.find((f) => f.pane === a.pane)?.cwd;
+    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd }] : [];
+  });
+}
 
 export default class Pulls extends View {
   init(_props, cx) {
@@ -14,7 +32,49 @@ export default class Pulls extends View {
     this.picked = undefined; // A pull request's address. Undefined shows the first one's details, null none.
     this.input = InputState.new({ placeholder: "Filter pull requests" });
     this.input.on("change", (_e, cx) => cx.notify());
+    this.checkouts = []; // Of the repos with an open pane, on the shown space's machine.
+    this.starting = false;
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
+    if (checking()) return;
+    // Polled: a checkout can switch branches at any time.
+    cx.timer.every(POLL, (cx) => this.readCheckouts(cx));
+  }
+
+  // What the last read was for: another machine or folder needs a new one.
+  wanted() { const { on, folders } = here(); return JSON.stringify([on, [...new Set(folders.map((f) => f.cwd))].sort()]); }
+
+  readCheckouts(cx) {
+    if (checking() || window()?.visible === false || !listed(shared("status.pulls")).length) return;
+    const want = this.wanted(), [on, folders] = JSON.parse(want);
+    if (this.reading === want) return;
+    if (on !== this.on) { this.on = on; this.checkouts = []; }
+    this.reading = this.read = want;
+    cx.spawn(async (cx) => {
+      // Runs in the home folder, because a pane's folder can be gone.
+      const r = folders.length ? await exec("sh", ["-c", CHECKOUTS, "sh", ...folders], { on }).catch(() => null) : { code: 0, stdout: "" };
+      if (this.reading === want) this.reading = null;
+      // After a failed read, the last ones are the best guess.
+      if (this.read !== want || r?.code !== 0) return;
+      const checkouts = parseCheckouts(r.stdout);
+      if (JSON.stringify(checkouts) === JSON.stringify(this.checkouts)) return;
+      this.checkouts = checkouts;
+      cx.notify();
+    });
+  }
+
+  // In a new tab, not in an idle agent: that one can still be full of other work.
+  fix(x, checkout, cx) {
+    if (this.starting) return;
+    this.starting = true;
+    const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
+    cx.spawn(async () => {
+      try {
+        const tab = fixTab(x, checkout, await knownAgents({ on }));
+        if (tab) run("tab.new", { space, ...tab });
+        else notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
+      } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
+      this.starting = false;
+    });
   }
 
   // Looks like the command palette's field. Escape clears it and gives the keyboard back.
@@ -60,6 +120,11 @@ export default class Pulls extends View {
   }
 
   details(t, x) {
+    const checkout = checkoutOf(x, this.checkouts), agent = checkout && agentIn(checkout, this.checkouts, agentsHere());
+    const fix = Boolean(checkout) && canFix(x, agent);
+    const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(14).flex_1().items_center().justify_center().rounded(8)
+      .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
+      .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(label);
     const field = (name, [value, color]) => h_flex().gap(8).items_start().text_size(12.5).line_height("18px")
       .child(div().w(64).flex_none().text_color(t.dim).child(name)).child(div().flex_1().min_w(0).text_color(t[color]).child(value));
     return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border)
@@ -71,13 +136,17 @@ export default class Pulls extends View {
         .child(field("Review", REVIEW[x.review] ?? ["None", "muted"]))
         // Only when there are some: status can't tell none from not known yet.
         .when(x.conflicts, (el) => el.child(field("Conflicts", ["With the base branch", "ansi1"])))
-        .child(field("Branch", [x.branch, "muted"])))
-      .child(h_flex().p(10).border_t(1).border_color(t.border)
-        .child(h_flex().id("pull-open").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
-          .hover((s) => s.bg(t.hover)).on_click(() => exec("sh", ["-c", OPEN_URL, "sh", x.url])).child("Open on GitHub")));
+        .child(field("Branch", [x.branch, "muted"]))
+        .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
+      .child(h_flex().p(10).gap(8).border_t(1).border_color(t.border)
+        .child(button("pull-open", agent || fix ? "Open" : "Open on GitHub", "Open on GitHub", () => exec("sh", ["-c", OPEN_URL, "sh", x.url])))
+        .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent in this checkout: ${agent.status}`,
+          () => run("agent.focus", { terminal: agent.address }))))
+        .when(fix, (el) => el.child(button("pull-fix", "Fix CI", "Start an agent on the failed checks, in a new tab", (_e, cx) => this.fix(x, checkout, cx), true))));
   }
 
-  render() {
+  render(cx) {
+    if (this.wanted() !== this.read) this.readCheckouts(cx);
     const t = theme(), data = shared("status.pulls"), pulls = listed(data);
     const list = filtered(pulls, this.tab, this.input.value()), shown = shownPull(list, this.picked);
     const empty = message(data) ?? (pulls.length && !list.length ? "No matching pull requests" : null);

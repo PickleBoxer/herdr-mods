@@ -65,6 +65,13 @@ Click **PRs** at the top right. The panel lists your open pull requests, then th
 
 A pull request without checks is never in **Ready**.
 
+When the branch is checked out on this machine, the details also show the folder and these buttons:
+
+- **Go to agent:** when an agent runs in that checkout.
+- **Fix CI:** starts an agent on the failed checks of your own pull request, in a new tab. It hides while an agent works or waits in that checkout.
+
+The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder.
+
 - It needs the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the focused pane's folder, it uses that account, so the list can change with the folder.
 - Requests to a team you are in don't show, only those to you.
 - It shows at most 50 of your own and 50 review requests, the last changed ones, and says so when there are more.

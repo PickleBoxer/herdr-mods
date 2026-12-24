@@ -45,7 +45,7 @@ export const SEARCHES = {
 
 const QUERY = `query($q: String!) { search(type: ISSUE, first: 50, query: $q) { issueCount nodes {
   ... on PullRequest { number title url isDraft reviewDecision mergeable headRefName
-    repository { nameWithOwner } author { login }
+    headRepository { nameWithOwner } repository { nameWithOwner } author { login }
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
 
 // The arguments of sh that run one of SEARCHES.
@@ -53,9 +53,10 @@ export const pullsArgs = (search) => ["-c", withDirenv('gh api graphql -f query=
 
 const CHECKS = { SUCCESS: "passed", FAILURE: "failed", ERROR: "failed", PENDING: "running", EXPECTED: "running" };
 
+// Source is the repo the branch is in: a fork, or null when that was deleted.
 // Mergeable is UNKNOWN while GitHub works it out, so only CONFLICTING counts.
 const pull = (x) => ({
-  repo: x.repository.nameWithOwner, number: x.number, title: x.title, url: x.url, author: x.author?.login ?? "ghost",
+  repo: x.repository.nameWithOwner, source: x.headRepository?.nameWithOwner ?? null, number: x.number, title: x.title, url: x.url, author: x.author?.login ?? "ghost",
   branch: x.headRefName, draft: x.isDraft, review: x.reviewDecision, conflicts: x.mergeable === "CONFLICTING",
   checks: CHECKS[x.commits.nodes[0]?.commit.statusCheckRollup?.state] ?? null,
 });
