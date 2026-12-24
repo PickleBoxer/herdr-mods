@@ -6,7 +6,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
-import { openUrl, startAgent, takePick } from "../shared/herdr.js";
+import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { checkoutOf } from "../shared/pulls.js";
 import { agentsOn, fixesPull, namedTask } from "../tasks/agents.js";
@@ -161,9 +161,12 @@ export default class Pulls {
         // Only when there are some: status can't tell none from not known yet.
         .when(x.conflicts, (el) => el.child(field("Conflicts", ["With the base branch", "ansi1"])))
         .child(field("Branch", [x.branch, "muted"]))
-        .when(Boolean(linked), (el) => el.child(div().id("pull-issue").cursor_pointer().on_click(() => openUrl(linked.issue.url))
+        .when(Boolean(linked), (el) => el.child(div().id("pull-issue").cursor_pointer().on_click(() => openIssue(linked.issue.id, linked.issue.url))
           .tooltip(`${linked.issue.title} (${{ attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" }[linked.by]})`)
           .child(field("Issue", [`${linked.issue.id} · ${linked.issue.state}`, "accent"]))))
+        .when(Boolean(task), (el) => el.child(!hasPanel("tasks") ? field("Task", [task.title, "muted"])
+          : div().id("pull-task").cursor_pointer().on_click(() => showPanel("tasks", task.dir)).tooltip("Show the task")
+            .child(field("Task", [task.title, "accent"]))))
         .when(Boolean(checkout), (el) => el.child(field("Checkout", [checkout.path.replace(`${home()}/`, "~/"), "muted"]))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))

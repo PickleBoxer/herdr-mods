@@ -2,17 +2,17 @@
 // Looks like Herdr's own sidebar. Started from cc-tasks in https://github.com/digitaltracer/herdr-plugins (MIT).
 
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { location, openIssue, openUrl, showPanel, startAgent } from "../shared/herdr.js";
+import { location, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { listed } from "../pulls/pulls.js";
 import { agentsOn, fixesPull, namedTask, question, startTab } from "./agents.js";
 import { changesArgs, changesText, diffTab, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
-import { shownIn } from "./visible.js";
+import { childToReveal, shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
@@ -64,6 +64,8 @@ export default class Tasks {
     this.branches = new Map(); // { at, running, value } by changesKey. Kept when the focus moves.
     this.waiting = []; // The addresses of the waiting agents on the shown tasks.
     this.questions = new Map(); // What they ask, by address. Not shared: Herdr saves that to a file.
+    this.scroll = ScrollHandle.new();
+    this.reveal = null; // The folder of the task that a link asked for, until the list has scrolled to it.
     this.hovered = null;
     this.width = null;
     this.readAt = 0;
@@ -310,9 +312,19 @@ export default class Tasks {
       .when(notesOpen, (el) => el.children(task.notes.map((n) => this.note(t, n))))];
   }
 
+  // Waits for the tasks, because a link can open the panel before they are read.
+  scrollToAsked() {
+    if (!this.reveal || this.output === null) return;
+    const child = childToReveal(this.tasks, this.reveal, (x) => this.isOpen(x));
+    this.reveal = null;
+    if (child !== null) this.scroll.scroll_to_item(child);
+  }
+
   render(cx) {
+    takePick(cx, "tasks", (dir) => { this.folds.set(`task-${dir}`, true); this.reveal = dir; });
     if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
     if (visible()) this.refreshBranches(cx);
+    this.scrollToAsked();
     this.renderedAt = Date.now();
     const t = theme(), refresh = this.refreshButton(t);
     const marks = agentsOn(this.tasks, this.checkouts, agentsHere());
@@ -327,7 +339,7 @@ export default class Tasks {
     return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); }).size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().h(32).flex_none().pl(14).pr(8).items_center().text_size(12.5).child(div().flex_1().font_medium().child("Tasks"))
         .when(Boolean(refresh), (el) => el.child(refresh)))
-      .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
+      .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).px(6).pb(6)
         .children(this.tasks.flatMap((x) => this.task(t, x, marks.get(x.dir))))
         .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));
   }

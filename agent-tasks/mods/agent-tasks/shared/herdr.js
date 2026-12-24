@@ -17,6 +17,8 @@ export const openUrl = (url) => exec("sh", ["-c", 'open "$1" || xdg-open "$1"', 
 // What a link asks another panel to pick, as { panel, pick }. That panel clears it.
 const SHOW = "agent-tasks.show";
 
+export const hasPanel = (panel) => stepsTo(layout(), panel) !== null;
+
 // Shows a panel with something picked, or returns false when the layout doesn't have that panel.
 export function showPanel(panel, pick) {
   const steps = stepsTo(layout(), panel);
