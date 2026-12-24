@@ -36,7 +36,7 @@ const prKey = (task) => JSON.stringify([location().on, task.checkout, task.branc
 function agentsHere() {
   const { on } = location(), all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
-    .map((a) => ({ address: a.address, status: a.status, since: a.since, slug: namedTask(terms.get(a.address)),
+    .map((a) => ({ address: a.address, status: a.status, since: a.since, ...namedTask(terms.get(a.address)),
       fixing: fixesCi(terms.get(a.address)),
       cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
 }

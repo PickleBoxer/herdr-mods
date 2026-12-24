@@ -7,27 +7,34 @@ import { checkoutAt } from "../shared/checkouts.js";
 const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
-// The task folder an agent's terminal names, or null: its "task" label, set by the Claude Code hook
-// (hooks/herdr-task.sh) or by the agent (hc label $HC_TERMINAL_ID task=<slug>), else the message startTab
-// started it with.
+// The task an agent's terminal names, as { slug, checkout, by }, or null. By is how: "label" for its "task" label, the
+// task's full folder, set by the Claude Code hook (hooks/herdr-task.sh) or by the agent, else "message" for the one
+// startTab started it with. Checkout is null for a message, and for a label with only the folder's name.
 export function namedTask(terminal) {
-  return terminal?.labels?.task || started(terminal)?.[2] || null;
+  const label = terminal?.labels?.task;
+  if (label) {
+    const [, checkout = null, slug = label] = label.match(/^(.*)\/\.agents\/tasks\/([^/]+)\/?$/) ?? [];
+    return { slug, checkout, by: "label" };
+  }
+  const slug = started(terminal)?.[2];
+  return slug ? { slug, checkout: null, by: "message" } : null;
 }
 const started = (terminal) => terminal?.argv?.join(" ").match(/(Continue|Fix CI for) the task in \.agents\/tasks\/([^/\s]+)\//);
 
 // Whether startTab started the agent to fix CI, and it is still on that task.
 export function fixesCi(terminal) {
   const [, kind, slug] = started(terminal) ?? [];
-  return kind === "Fix CI for" && slug === namedTask(terminal);
+  return kind === "Fix CI for" && slug === namedTask(terminal).slug;
 }
 
-// The agent to show on each task, by the task's folder. Agents are { cwd, status, since, slug, fixing, ... },
-// with slug from namedTask and fixing from fixesCi. An agent is on the task it names, in its own checkout. Without one it is on the task in
-// progress there that changed last, but not on one that another agent names. A finished agent often set its
-// task to done in its last turn, so a done task counts when it changed shortly before the agent finished.
-// It also counts for an agent that fixes its CI.
+// The agent to show on each task, by the task's folder, with by: "label", "message", or "folder" for a guess. Agents are
+// { cwd, status, since, fixing, ... } with what namedTask gives, and fixing from fixesCi. An agent is on the task it
+// names, in the checkout its label names, else in the one its folder is in. Without one it is on the task in progress
+// there that changed last, but not on one that another agent names. A finished agent often set its task to done in its
+// last turn, so a done task counts when it changed shortly before the agent finished. It also counts for an agent that
+// fixes its CI.
 export function agentsOn(tasks, checkouts, agents) {
-  const here = (agent) => { const c = checkoutAt(checkouts, agent.cwd)?.path; return tasks.filter((x) => x.checkout === c); };
+  const here = (agent) => { const c = agent.checkout ?? checkoutAt(checkouts, agent.cwd)?.path; return tasks.filter((x) => x.checkout === c); };
   const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
     && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
   const active = agents.filter((a) => URGENCY.includes(a.status));
@@ -39,8 +46,8 @@ export function agentsOn(tasks, checkouts, agents) {
   };
   const found = new Map();
   for (const agent of active.toSorted((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status))) {
-    const task = named.get(agent) ?? guess(agent);
-    if (task && !found.has(task.dir)) found.set(task.dir, agent);
+    const own = named.get(agent), task = own || guess(agent);
+    if (task && !found.has(task.dir)) found.set(task.dir, { ...agent, by: own ? agent.by : "folder" });
   }
   return found;
 }

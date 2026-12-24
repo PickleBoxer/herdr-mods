@@ -26,4 +26,4 @@ Source: ENG-123 (https://linear.app/acme/issue/ENG-123)
 
 - `## Notes` holds what a reviewer needs to know, one line each.
 - Add `plan.md` only for a design worth recording: `## Overview`, `## Architecture Decisions`, `## Open Questions`, `## Risks`.
-- When you start or switch to a task and `$HC_TERMINAL_ID` is set, run `hc label $HC_TERMINAL_ID task=<slug>`, so the Tasks panel shows you on it.
+- When you start or switch to a task and `$HC_TERMINAL_ID` is set, run `hc label $HC_TERMINAL_ID "task=<checkout>/.agents/tasks/<slug>"` with the full path, so the Tasks panel shows you on it.

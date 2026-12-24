@@ -39,8 +39,8 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Which agent is on a task:** agents in any tab on that machine count.
-  - An agent is on the task its terminal names, in the checkout its folder is in: the `task` label, else the message **Start an agent** sent.
-  - Without a name, it is on the task in progress there that changed last and that no other agent names.
+  - An agent is on the task its terminal names: the `task` label with the task's full folder, wherever the agent's own folder is, else the message **Start an agent** sent. The message, and a label with only the folder's name, count in the checkout the agent's folder is in.
+  - Without a name, or when that task was done long ago, it is on the task in progress in that checkout that changed last and that no other agent names.
   - A done task shows only a finished agent, and only when `todo.md` changed in the 30 minutes before it finished.
   - In nested worktrees, the inner one counts. With several agents, Needs you comes first, then Finished, then working. Finished goes away once you look at the agent.
 - **What it asks:** read from the agent's screen with `hc read`, every 5 seconds while it waits: the text above the last numbered options with a ❯ cursor, as Claude Code draws them. Nothing shows for other prompts. It stays in memory, because shared state is saved to a file and a command can contain secrets.
@@ -107,7 +107,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 - **`status`:** a mod only runs in a layout that shows it. Without its block, no pull requests, Linear button or issue states show, and the PRs panel keeps loading.
 - **Linear key:** pass it to `curl` through stdin, because other users can see a program's arguments. Never put it in shared state, which Herdr saves to a file.
 - **`agent-tabs`:** compare it with `sheet-tabs` after a Herdr update.
-- **Hook:** it sets no label when the command doesn't contain the task's folder name, or when `todo.md` is in another worktree than the agent's folder.
+- **Hook:** it sets no label when the command doesn't contain the task's folder name, or when a shell command changes a `todo.md` in another repo.
 - **Limits:** the first 64 KB of each file. Windows needs WSL.
 - **Setup:** the panel stays empty until agents write task files, as `task-folders.md` tells them to.
 
