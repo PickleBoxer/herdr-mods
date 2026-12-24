@@ -6,9 +6,8 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { location, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { location, openIssue, openPull, startAgent, takePick } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
-import { listed } from "../pulls/pulls.js";
 import { agentsOn, fixesPull, namedTask, question, startTab } from "./agents.js";
 import { changesArgs, changesText, diffTab, parseChanges, prAlert, wantsPr } from "./branch.js";
 import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "./tasks.js";
@@ -212,11 +211,6 @@ export default class Tasks {
     startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, settings, this.issueOf(task)));
   }
 
-  // In the PRs panel when that lists it: it has only open ones, and none of others that don't request the person's review.
-  openPull({ url }) {
-    if (!listed(shared("status.pulls")).some((x) => x.url === url) || !showPanel("pulls", url)) openUrl(url);
-  }
-
   rowButton(t, id, label, glyph, click) {
     return div().id(id).p(2).flex_none().rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(label)
       .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(glyph);
@@ -278,7 +272,7 @@ export default class Tasks {
     const alert = prAlert(pr);
     return h_flex().px(8).h(24).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .when(Boolean(pr), (el) => el.child(icon("git-compare", 11)).child(div().id(`pr-${task.dir}`).flex_none().cursor_pointer().text_color(alert ? t.ansi1 : t.accent)
-        .tooltip(alert ?? "Show the pull request").on_click(() => this.openPull(pr)).child(`#${pr.number}`)))
+        .tooltip(alert ?? "Show the pull request").on_click(() => openPull(pr.url)).child(`#${pr.number}`)))
       .when(this.canReview(changes), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(`${changesText(changes)}, in a new tab`)

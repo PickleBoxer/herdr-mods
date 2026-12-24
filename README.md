@@ -49,7 +49,7 @@ Your agents write their plan to `.agents/tasks/` in the repo. The panel reads th
 
 ### Linear panel
 
-The panel lists up to 100 open issues that are assigned to you, with the most urgent first in each state. Filter them by text or state, then click one to see its details, open it in Linear, or start an agent on it.
+The panel lists up to 100 open issues that are assigned to you, with the most urgent first in each state. Filter them by text or state, then click one to see its details, go to its task or pull request, open it in Linear, or start an agent on it.
 
 The panel is optional and needs a [Linear API key](agent-tasks/README.md#set-up-linear). The mods never change anything in Linear.
 

@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/shared/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isIssue, keysIn, listedIssue, pullIssue } from "../../mods/agent-tasks/shared/issues.js";
+import { isIssue, issuePull, keysIn, listedIssue, pullIssue } from "../../mods/agent-tasks/shared/issues.js";
 
 const issue = (id, uuid, previous = []) => ({ id, uuid, previous });
 const moved = issue("OPS-7", "u-moved", ["ENG-1"]), other = issue("ENG-2", "u-other"), third = issue("ENG-3", "u-third");
@@ -50,4 +50,20 @@ test("a pull request's issue: the one it is attached to in Linear, else from its
   assert.deepEqual(on(pull("export", "ENG-1: export orders"), [link(third), link(moved)]), ["u-moved", "attachment"], "with several, the one in the title");
   assert.equal(on(pull("export", "Read UTF-8 files")), null);
   assert.equal(pullIssue(pull("eng-2"), null), null);
+});
+
+test("an issue's pull request: an open one linked in Linear, else an open one with its key, else any linked one", () => {
+  const pull = (number, branch) => ({ url: `https://github.com/Acme/Shop/pull/${number}`, repo: "Acme/Shop", number, branch, title: "Export" });
+  const link = (issue, number) => ({ pull: `acme/shop#${number}`, url: pull(number).url, issue });
+  const on = (issue, pulls, attached = []) => issuePull(issue, pulls, linear({ attached }))?.name ?? null;
+  const byKey = pull(1, "eng-2-export"), plain = pull(2, "export");
+  assert.equal(on(other, [byKey, plain], [link(other, 2)]), "Acme/Shop#2");
+  assert.equal(on(other, [plain, byKey], [link(other, 9)]), "Acme/Shop#1", "9 isn't open or isn't yours");
+  assert.equal(on(other, [plain], [link(other, 9)]), "acme/shop#9");
+  assert.equal(on(moved, [pull(3, "eng-1-export")]), "Acme/Shop#3", "a key from before it moved");
+  assert.equal(on(third, [plain], [link(other, 2), link(third, 2)]), "Acme/Shop#2", "one pull request for two issues");
+  assert.equal(on(other, [byKey], [link(third, 1)]), null, "Linear links it to another issue");
+  assert.equal(on(other, [plain]), null);
+  assert.equal(issuePull(other, [plain], null), null);
+  assert.equal(issuePull(other, [], linear({ attached: [link(other, 9)] })).url, pull(9).url);
 });

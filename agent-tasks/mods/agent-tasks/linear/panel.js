@@ -3,8 +3,10 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme } from "herdr";
+import { listed } from "../pulls/pulls.js";
 import { ago } from "../shared/ago.js";
-import { openUrl, startAgent, takePick } from "../shared/herdr.js";
+import { hasPanel, openPull, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { issuePull } from "../shared/issues.js";
 import { startTab } from "../tasks/agents.js";
 import { FolderTasks } from "../tasks/folder.js";
 import { CREATE, issueTask, newTask } from "../tasks/tasks.js";
@@ -103,6 +105,7 @@ export default class Linear {
 
   details(t, issue) {
     const agent = issueAgent(issue, labelledAgents()), tasks = this.tasks.list(), task = issueTask(issue, tasks ?? []);
+    const pull = issuePull(issue, listed(shared("status.pulls")), this.data());
     const can = task ? this.canStart() : Boolean(tasks);
     const tip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
       : can ? "In .agents/tasks/ of the focused folder's repo" : "Focus a folder in a git repo first";
@@ -110,14 +113,18 @@ export default class Linear {
       .bg(can ? t.solid : t.raised).text_color(can ? t.solid_foreground : t.dim).tooltip(tip)
       .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => task ? this.start(issue, task, cx) : this.create(issue, cx)))
       .child(task ? "Start agent" : "Create task");
-    const field = (name, value) => h_flex().gap(8).items_start().text_size(12.5).line_height("18px")
-      .child(div().w(64).flex_none().text_color(t.dim).child(name)).child(div().flex_1().min_w(0).text_color(t.muted).child(value));
+    const field = (name, value, color = "muted") => h_flex().gap(8).items_start().text_size(12.5).line_height("18px")
+      .child(div().w(64).flex_none().text_color(t.dim).child(name)).child(div().flex_1().min_w(0).text_color(t[color]).child(value));
+    const link = (id, tooltip, click, name, value) => div().id(id).cursor_pointer().tooltip(tooltip).on_click(click).child(field(name, value, "accent"));
     return v_flex().id("issue-details").flex_none().border_t(1).border_color(t.border)
       .child(v_flex().px(14).py(12).gap(6)
         .child(div().text_size(11.5).text_color(t.accent).child(issue.id))
         .child(div().mb(4).font_medium().line_height("18px").child(issue.title))
         .child(field("State", issue.state)).child(field("Priority", PRIORITY[issue.priority] ?? "None"))
-        .when(Boolean(issue.branch), (el) => el.child(field("Branch", issue.branch))))
+        .when(Boolean(issue.branch), (el) => el.child(field("Branch", issue.branch)))
+        .when(Boolean(task), (el) => el.child(hasPanel("tasks") ? link("issue-task", "Show the task", () => showPanel("tasks", task.dir), "Task", task.title)
+          : field("Task", task.title)))
+        .when(Boolean(pull), (el) => el.child(link("issue-pull", "Show the pull request", () => openPull(pull.url), "PR", pull.name))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border)
         .child(h_flex().gap(8)
           .child(h_flex().id("issue-open").h(32).px(14).flex_none().items_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()

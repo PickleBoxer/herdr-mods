@@ -7,7 +7,7 @@
 //   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
 //                             the folder they are for, as JSON.stringify([machine, folder]).
 //   shared("status.linear.want.pulls")   { at, ids, urls }: the same, set by the PRs panel, with the addresses of the
-//                             pull requests to get the linked issues of in attached.
+//                             pull requests to get the linked issues of in attached. Those of your open issues are always there.
 //   shared("status.github")   the pull requests by branch, each { number, url, state, conflicts, folder } or null. A branch is
 //                             JSON.stringify([machine, checkout, branch]). See parseBranch in github.js.
 //   shared("status.github.at")   when gh last answered, by branch.

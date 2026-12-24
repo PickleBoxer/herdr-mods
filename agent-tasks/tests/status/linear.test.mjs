@@ -48,7 +48,10 @@ test("issues", () => {
   assert.deepEqual(parseLinear(ok({ data: { viewer } })), { key: true, error: null, issues: [issue], named: [], attached: [], more: false });
   assert.deepEqual(parseLinear(ok({ data: { viewer, issues: { nodes: [node] } } })).named, [issue]);
   const links = [{ url: "https://github.com/Acme/Shop/pull/42", issue: node }, { url: "https://github.com/acme/shop/issues/7", issue: node }];
-  assert.deepEqual(parseLinear(ok({ data: { viewer, attachments: { nodes: links } } })).attached, [{ pull: "acme/shop#42", issue }], "only pull requests");
+  assert.deepEqual(parseLinear(ok({ data: { viewer, attachments: { nodes: links } } })).attached, [{ pull: "acme/shop#42", url: links[0].url, issue }], "only pull requests");
+  const own = { ...node, attachments: { nodes: links.map(({ url }) => ({ url })) } };
+  assert.deepEqual(parseLinear(ok({ data: { viewer: { assignedIssues: { nodes: [own] } } } })),
+    { key: true, error: null, issues: [issue], named: [], attached: [{ pull: "acme/shop#42", url: links[0].url, issue }], more: false }, "those of your open issues");
   const cut = { assignedIssues: { nodes: [node], pageInfo: { hasNextPage: true } } };
   assert.equal(parseLinear(ok({ data: { viewer: cut } })).more, true);
 });

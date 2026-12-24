@@ -25,3 +25,15 @@ export function pullIssue({ url, branch, title }, data) {
   if (linked.length) return { issue: keys.map(({ key }) => linked.find((x) => isIssue(x, key))).find(Boolean) ?? linked[0], by: "attachment" };
   return keys.map(({ key, by }) => ({ issue: issueByKey(data, key), by })).find((x) => x.issue) ?? null;
 }
+
+// An issue's pull request as { name, url }, or null: an open one that Linear links to it, else an open one with its key,
+// else any that Linear links, such as a merged one. Pulls are the open ones, from listed in pulls/pulls.js.
+export function issuePull(issue, pulls, data) {
+  const links = (data?.attached ?? []).filter((x) => isIssue(x.issue, issue.id));
+  const open = pulls.find((x) => links.some((link) => link.pull === pullId(x.url)))
+    ?? pulls.find((x) => isIssue(pullIssue(x, data)?.issue ?? {}, issue.id));
+  if (open) return { name: `${open.repo}#${open.number}`, url: open.url };
+  // Links that were saved before an update have no address.
+  const link = links.find((x) => x.url);
+  return link ? { name: link.pull, url: link.url } : null;
+}

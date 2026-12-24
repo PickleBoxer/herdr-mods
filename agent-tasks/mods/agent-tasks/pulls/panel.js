@@ -39,6 +39,7 @@ export default class Pulls {
   init(cx) {
     this.tab = "all";
     this.picked = undefined; // A pull request's address. Undefined shows the first one's details, null none.
+    this.linked = null; // The one a link asked for, as { url, folder }. Shows also when it is in another repo.
     this.input = InputState.new({ placeholder: "Filter pull requests" });
     this.input.on("change", (_e, cx) => cx.notify());
     this.checkouts = []; // Of the repos with an open pane, on the shown space's machine.
@@ -179,9 +180,10 @@ export default class Pulls {
   render(cx) {
     if (this.wanted() !== this.read) this.readCheckouts(cx);
     this.tasks.follow(cx);
-    takePick(cx, "pulls", (url) => { this.tab = "all"; this.input.set_value(""); this.picked = url; });
-    const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), pulls = inRepos(listed(data), repos);
-    this.wantIssues(cx, pulls, data);
+    const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), folder = JSON.stringify([data?.on, data?.cwd]);
+    takePick(cx, "pulls", (url) => { this.tab = "all"; this.input.set_value(""); this.picked = url; this.linked = { url, folder }; });
+    const pulls = inRepos(listed(data), repos, this.linked?.folder === folder ? this.linked.url : null);
+    this.wantIssues(cx, inRepos(pulls, repos), data);
     const list = filtered(pulls, this.tab, this.input.value()), shown = shownPull(list, this.picked);
     const empty = !pulls.length ? message(data, repos) : !list.length ? "No matching pull requests" : null;
     const note = (text) => div().p(8).flex_none().text_size(12).text_color(t.dim).child(text);

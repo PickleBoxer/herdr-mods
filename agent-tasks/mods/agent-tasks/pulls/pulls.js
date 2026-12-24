@@ -6,7 +6,8 @@ export const listed = (data) => !data ? [] : [
   ...data.mine.pulls.map((x) => ({ ...x, requested: false })), ...data.reviews.pulls.map((x) => ({ ...x, requested: true }))];
 
 // Those of these repos (owner/name, lowercase), also when a repo is only the fork that a pull request comes from.
-export const inRepos = (pulls, repos) => pulls.filter((x) => [x.repo, x.source].some((r) => r && repos?.includes(r.toLowerCase())));
+// And the one with the address linked, which another panel asked for: an issue's can be in another repo.
+export const inRepos = (pulls, repos, linked = null) => pulls.filter((x) => (linked && x.url === linked) || [x.repo, x.source].some((r) => r && repos?.includes(r.toLowerCase())));
 
 export const TABS = [["all", "All"], ["needs", "Needs you"], ["reviews", "Reviews"], ["ready", "Ready"]];
 

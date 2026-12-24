@@ -38,6 +38,8 @@ test("only the pull requests of these repos, also when a repo is only the fork t
   assert.deepEqual(numbers(["acme/shop", "acme/other"]), [42, 7]);
   assert.deepEqual(numbers([]), []);
   assert.deepEqual(numbers(undefined), []);
+  const [, other] = list.map((x, i) => Object.assign(x, { url: `u-${i}` }));
+  assert.deepEqual(inRepos(list, ["acme/shop"], other.url).map((x) => x.number), [42, 7], "and the one that a link asked for");
 });
 
 const pull = (more = {}) => ({ repo: "acme/shop", number: 42, title: "Export orders", url: "u42", author: "ann", branch: "export",

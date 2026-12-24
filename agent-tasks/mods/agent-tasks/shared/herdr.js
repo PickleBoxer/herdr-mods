@@ -1,6 +1,7 @@
 // What several views do through Herdr.
 
 import { appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, run, setShared, shared, spaces } from "herdr";
+import { listed } from "../pulls/pulls.js";
 import { listedIssue } from "./issues.js";
 import { stepsTo } from "./show.js";
 
@@ -32,6 +33,12 @@ export function showPanel(panel, pick) {
 export function openIssue(key, url) {
   const issue = listedIssue(shared("status.linear"), key);
   if (!issue || !showPanel("linear", issue.uuid)) openUrl(url);
+}
+
+// Shows a pull request in the PRs panel, or opens it in the browser when that doesn't list it: it has only open ones, and
+// none of others that don't request the person's review.
+export function openPull(url) {
+  if (!listed(shared("status.pulls")).some((x) => x.url === url) || !showPanel("pulls", url)) openUrl(url);
 }
 
 // For a panel's render: calls picked with what a link asked it to pick.
