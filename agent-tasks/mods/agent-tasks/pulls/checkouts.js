@@ -2,15 +2,17 @@
 // No Herdr imports, so `node --test agent-tasks/tests/pulls/checkouts.test.mjs` can run it.
 
 import { FIX_CI, agentArgv } from "../shared/agent.js";
+import { WORKTREES, checkoutAt, parseWorktrees } from "../shared/checkouts.js";
 
-// A checkout is { path, branch, from, remotes, upstream }: from is the folder it was found through, remotes are the
-// repos (owner/name, lowercase) of its git remotes, and upstream is { repo, ref } of what the branch tracks, or null.
+// A checkout here also has { from, remotes, upstream }: from is the folder it was found through, remotes are the repos
+// (owner/name, lowercase) of its git remotes, and upstream is { repo, ref } of what the branch tracks, or null.
 
 // Prints the worktrees and remotes of the repos that the folders in its arguments are in, and of those directly inside
 // them, because a workspace folder can hold several. Each repo once. Not inside the home folder: macOS would ask for
 // access to Documents and others. Records start with \x1e and a letter: D a folder from the arguments, F the same with a
-// repo it led to, R the same with that repo's worktrees, C a repo with its git config. The last two only once per repo.
-export const CHECKOUTS = String.raw`
+// repo it led to, R the same before that repo's worktrees (W and B, as in shared/checkouts.js), C a repo with its git
+// config. All but D and F only once per repo.
+export const CHECKOUTS = String.raw`${WORKTREES}
 seen='|'
 show() {
   repo=$(cd "$1" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /dev/null)" 2>/dev/null && pwd -P) || return
@@ -18,7 +20,7 @@ show() {
   case "$seen" in *"|$repo|"*) return ;; esac
   seen="$seen$repo|"
   printf '\036R%s\n' "$2"
-  git -C "$1" worktree list --porcelain
+  worktrees "$1"
   printf '\036C%s\n' "$repo"
   git -C "$1" config --get-regexp '^(remote\..*\.url|branch\..*\.(remote|merge))$'
 }
@@ -49,28 +51,18 @@ export function parseRepos(output) {
 }
 
 export function parseCheckouts(output) {
-  const found = [];
-  let worktrees = [], from = null;
-  for (const record of output.split("\x1e").slice(1)) {
-    const [first, ...lines] = record.split("\n");
-    if (first[0] === "R") {
-      from = first.slice(1);
-      // One block per worktree. A detached or bare one has no branch, a prunable one has no folder anymore.
-      worktrees = lines.join("\n").split("\n\n").filter((x) => !/^prunable/m.test(x))
-        .map((x) => ({ path: x.match(/^worktree (.+)$/m)?.[1], branch: x.match(/^branch refs\/heads\/(.+)$/m)?.[1] }))
-        .filter((x) => x.path && x.branch);
-      continue;
-    }
-    if (first[0] !== "C") continue;
+  // One part per repo: the folder that led to it, its worktrees and its git config.
+  return output.split("\x1eR").slice(1).flatMap((repo) => {
+    const from = repo.slice(0, repo.indexOf("\n"));
+    const [, ...lines] = repo.split("\x1e").find((x) => x[0] === "C")?.split("\n") ?? [];
     const config = configOf(lines), remotes = remotesOf(config);
-    for (const { path, branch } of worktrees) {
+    return parseWorktrees(repo).map(({ path, branch }) => {
       // "gh pr checkout" can set a remote's address here instead of its name.
       const remote = config.get(`branch.${branch}.remote`), ref = config.get(`branch.${branch}.merge`);
-      const repo = repoIn(config.get(`remote.${remote}.url`) ?? remote);
-      found.push({ path, branch, from, remotes, upstream: repo && ref ? { repo, ref } : null });
-    }
-  }
-  return found;
+      const upstream = branch && repoIn(config.get(`remote.${remote}.url`) ?? remote);
+      return { path, branch, from, remotes, upstream: upstream && ref ? { repo: upstream, ref } : null };
+    });
+  });
 }
 
 // The checkout that has a pull request's branch, or null. The name alone isn't enough, because a fork's branch can
@@ -88,14 +80,10 @@ export function checkoutOf(pull, checkouts) {
   }) ?? null;
 }
 
-// The deepest checkout a folder is in, because a worktree can sit inside another.
-const pathOf = (checkouts, cwd) => checkouts.map((c) => c.path).filter((p) => cwd === p || cwd?.startsWith(`${p}/`))
-  .sort((a, b) => b.length - a.length)[0];
-
 const URGENCY = ["blocked", "done", "working", "idle"];
 
 // The agent in a checkout, or null: the most urgent, then the last one that changed. Agents are { address, cwd, status, since }.
-export const agentIn = (checkout, checkouts, agents) => agents.filter((a) => pathOf(checkouts, a.cwd) === checkout.path)
+export const agentIn = (checkout, checkouts, agents) => agents.filter((a) => checkoutAt(checkouts, a.cwd)?.path === checkout.path)
   .sort((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status) || (b.since ?? 0) - (a.since ?? 0))[0] ?? null;
 
 // What an agent can do for a pull request: when it applies, and the message: the opening and the text, which the
@@ -127,7 +115,7 @@ export const jobsFor = (pull, agent) => pull.requested || ["working", "blocked"]
 
 // The space for a checkout's new tab: one with a pane in it, else one in the folder that led to it, else null.
 // Folders are the panes' { cwd, space }.
-export const spaceOf = (checkout, checkouts, folders) => (folders.find((f) => pathOf(checkouts, f.cwd) === checkout.path)
+export const spaceOf = (checkout, checkouts, folders) => (folders.find((f) => checkoutAt(checkouts, f.cwd)?.path === checkout.path)
   ?? folders.find((f) => f.cwd === checkout.from))?.space ?? null;
 
 // The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),

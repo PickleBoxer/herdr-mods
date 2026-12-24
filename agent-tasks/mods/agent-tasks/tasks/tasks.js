@@ -8,32 +8,30 @@
 //   TRASH          shell script that moves the folder $1 to the Trash (macOS, or gio on Linux)
 //   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others
 //   byStatus       tasks in progress first, then open, then done
-//   parseCheckouts    the folders of all worktrees in SCRIPT's output
 //   parseSource    a "Source:" value as its name and web address
 //   issueKeys      the Linear issue keys a task may be about
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/tasks.test.mjs` can run it.
 
-// Records start with \x1e and a letter: C current checkout, W checkout, B its branch, T todo.md, M when it was last changed, P plan.md.
-export const SCRIPT = String.raw`
+import { WORKTREES, parseWorktrees } from "../shared/checkouts.js";
+
+// Records start with \x1e and a letter: C current checkout, W and B a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
+export const SCRIPT = String.raw`${WORKTREES}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
 printf '\036C%s\n' "$top"
-git worktree list --porcelain | while IFS= read -r line; do
-  case "$line" in
-    "worktree "*)
-      wt=${"$"}{line#worktree }
-      printf '\036W%s\n' "$wt"
-      for dir in "$wt"/.agents/tasks/*/; do
-        [ -f "$dir/todo.md" ] || continue
-        printf '\036T%s\n' "$dir"; head -c 65536 "$dir/todo.md"
-        # GNU stat, then BSD (macOS).
-        printf '\036M%s\n' "$(stat -c %Y "$dir/todo.md" 2>/dev/null || stat -f %m "$dir/todo.md")"
-        [ -f "$dir/plan.md" ] || continue
-        printf '\036P\n'; head -c 65536 "$dir/plan.md"
-      done ;;
-    "branch refs/heads/"*) printf '\036B%s\n' "${"$"}{line#branch refs/heads/}" ;;
-  esac
+rs=$(printf '\036')
+worktrees . | while IFS= read -r line; do
+  printf '%s\n' "$line"
+  case "$line" in "$rs"W*) wt=${"$"}{line#??} ;; *) continue ;; esac
+  for dir in "$wt"/.agents/tasks/*/; do
+    [ -f "$dir/todo.md" ] || continue
+    printf '\036T%s\n' "$dir"; head -c 65536 "$dir/todo.md"
+    # GNU stat, then BSD (macOS).
+    printf '\036M%s\n' "$(stat -c %Y "$dir/todo.md" 2>/dev/null || stat -f %m "$dir/todo.md")"
+    [ -f "$dir/plan.md" ] || continue
+    printf '\036P\n'; head -c 65536 "$dir/plan.md"
+  done
 done
 exit 0`;
 
@@ -153,16 +151,16 @@ function onBranch(task) {
 
 // SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first.
 export function parseOutput(output) {
+  const checkouts = parseWorktrees(output);
   let current = null, checkout = null, task = null;
   const tasks = [];
   for (const record of output.split("\x1e").slice(1)) {
     const end = record.indexOf("\n"), kind = record[0], value = record.slice(1, end), body = record.slice(end + 1);
     if (kind === "C") current = value;
-    else if (kind === "W") checkout = { path: value, branch: null };
-    else if (kind === "B") checkout.branch = value;
+    else if (kind === "W") checkout = checkouts.find((x) => x.path === value);
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
-      task = { dir, slug, checkout, updated: null, overview: null, ...parseTodo(body) };
+      task = { dir, slug, checkout: checkout.path, branch: checkout.branch, updated: null, overview: null, ...parseTodo(body) };
       tasks.push(task);
     } else if (kind === "M") {
       task.updated = Number(value) * 1000 || null;
@@ -173,10 +171,8 @@ export function parseOutput(output) {
     }
   }
   for (const t of tasks) {
-    t.branch = t.checkout.branch;
-    t.here = t.checkout.path === current;
+    t.here = t.checkout === current;
     t.title ??= t.slug;
-    t.checkout = t.checkout.path;
   }
   const rank = (t) => (t.here ? 0 : 2) + (onBranch(t) ? 0 : 1);
   return tasks.sort((a, b) => rank(a) - rank(b));
@@ -187,10 +183,6 @@ const STATUSES = ["in-progress", "open", "done"];
 // Tasks in progress first, then open, then done, each in the order they had.
 export function byStatus(tasks) {
   return tasks.toSorted((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status));
-}
-
-export function parseCheckouts(output) {
-  return output.split("\x1e").filter((r) => r[0] === "W").map((r) => r.slice(1, r.indexOf("\n")));
 }
 
 // "ENG-123 (https://...)", "[ENG-123](https://...)" or only an address, as { label, url }. Only web addresses count.

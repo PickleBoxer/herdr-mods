@@ -76,7 +76,7 @@ When the branch is checked out on this machine, the details also show the folder
 
 The last three hide while an agent works or waits in that checkout. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
 
-The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder.
+The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder. During a rebase, a checkout still counts for the branch you rebase.
 
 - It needs the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the focused pane's folder, it uses that account, so each folder sees the pull requests of its account.
 - Requests to a team you are in don't show, only those to you.

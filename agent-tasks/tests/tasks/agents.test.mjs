@@ -2,14 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agentsOn, fixesCi, namedTask, question, startTab } from "../../mods/agent-tasks/tasks/agents.js";
-import { parseCheckouts } from "../../mods/agent-tasks/tasks/tasks.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
-  const output = "\x1eC/r\n\x1eW/r\n\x1eW/r/trees/a\n\x1eBfeat/a\n\x1eW/r/trees/empty\n";
-  assert.deepEqual(parseCheckouts(output), ["/r", "/r/trees/a", "/r/trees/empty"]);
+  const checkouts = [{ path: "/r" }, { path: "/r/trees/a" }, { path: "/r/trees/empty" }];
   const task = (dir, checkout, status) => ({ dir, checkout, status });
   const tasks = [task("m1", "/r", "in-progress"), task("m2", "/r", "in-progress"), task("a0", "/r/trees/a", "open"), task("a1", "/r/trees/a", "in-progress")];
-  const on = (...folders) => [...agentsOn(tasks, parseCheckouts(output), folders.map((cwd) => ({ cwd, status: "blocked" })))].map(([dir, a]) => [dir, a.cwd]);
+  const on = (...folders) => [...agentsOn(tasks, checkouts, folders.map((cwd) => ({ cwd, status: "blocked" })))].map(([dir, a]) => [dir, a.cwd]);
   assert.deepEqual(on("/r"), [["m1", "/r"]]);
   assert.deepEqual(on("/r/trees/a/src", "/r/src"), [["a1", "/r/trees/a/src"], ["m1", "/r/src"]]);
   assert.deepEqual(on("/r", "/r/src"), [["m1", "/r"]]);
@@ -20,7 +18,7 @@ test("agents on several tasks in one checkout", () => {
   const since = 1_700_000_000_000, m = 60_000;
   const task = (slug, status, age) => ({ dir: slug, slug, checkout: "/r", status, updated: since - age * m });
   const tasks = [task("a", "in-progress", 50), task("b", "in-progress", 5), task("c", "open", 9), task("d", "done", 2), task("e", "done", 99)];
-  const on = (...list) => Object.fromEntries([...agentsOn(tasks, ["/r"], list.map(([address, slug, status = "working"]) => ({ address, slug, status, cwd: "/r", since })))]
+  const on = (...list) => Object.fromEntries([...agentsOn(tasks, [{ path: "/r" }], list.map(([address, slug, status = "working"]) => ({ address, slug, status, cwd: "/r", since })))]
     .map(([dir, a]) => [dir, a.address]));
   assert.deepEqual(on(["t1", "a"], ["t2", "b"], ["t3", "c"]), { a: "t1", b: "t2", c: "t3" });
   assert.deepEqual(on(["t1", null]), { b: "t1" }, "the one that changed last");
@@ -41,7 +39,7 @@ test("the task a terminal names: its label, else its start message", () => {
 
 test("the most urgent agent shows, and an idle one doesn't", () => {
   const tasks = [{ dir: "a", checkout: "/r", status: "in-progress" }];
-  const shown = (...statuses) => agentsOn(tasks, ["/r"], statuses.map((status) => ({ cwd: "/r", status }))).get("a")?.status;
+  const shown = (...statuses) => agentsOn(tasks, [{ path: "/r" }], statuses.map((status) => ({ cwd: "/r", status }))).get("a")?.status;
   assert.equal(shown("working", "done", "blocked"), "blocked");
   assert.equal(shown("idle", "working", "done"), "done");
   assert.equal(shown("idle", "working"), "working");
@@ -51,7 +49,7 @@ test("the most urgent agent shows, and an idle one doesn't", () => {
 test("a finished agent is on the done task it just changed", () => {
   const since = 1_700_000_000_000, m = 60_000;
   const task = (dir, status, age) => ({ dir, checkout: "/r", status, updated: since - age * m });
-  const on = (tasks, agent) => [...agentsOn(tasks, ["/r"], [{ cwd: "/r", status: "done", since, ...agent }]).keys()];
+  const on = (tasks, agent) => [...agentsOn(tasks, [{ path: "/r" }], [{ cwd: "/r", status: "done", since, ...agent }]).keys()];
   const old = task("old", "done", 31), earlier = task("earlier", "done", 20), last = task("last", "done", 1);
   assert.deepEqual(on([old, earlier, last]), ["last"]);
   assert.deepEqual(on([last, task("now", "in-progress", 60)]), ["now"]);
@@ -74,7 +72,7 @@ test("an agent that fixes a task's CI", () => {
   assert.equal(fixesCi({ argv: ["claude", startTab(task, known).task] }), false);
   assert.equal(fixesCi(undefined), false);
   // It shows on a done task. Another agent that still names that task doesn't.
-  const shown = (fixing) => agentsOn([task], ["/r"], [{ cwd: "/r", status: "working", slug: "a", fixing }]).size;
+  const shown = (fixing) => agentsOn([task], [{ path: "/r" }], [{ cwd: "/r", status: "working", slug: "a", fixing }]).size;
   assert.equal(shown(true), 1);
   assert.equal(shown(false), 0);
 });

@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/pulls/checkouts.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -30,10 +30,35 @@ test("finds every worktree of the repos the folders are in, once", (t) => {
   const remotes = ["acme/shop", "me/shop"], from = join(repo, "src");
   assert.deepEqual(parseCheckouts(r.stdout), [
     { path: repo, branch: "main", from, remotes, upstream: null },
+    { path: join(dir, "detached"), branch: null, from, remotes, upstream: null },
     { path: join(dir, "fix"), branch: "fix/v1.2", from, remotes, upstream: { repo: "me/shop", ref: "refs/heads/fix/v1.2" } },
   ]);
   // By folder, also when another one already led to the repo, and in a detached worktree.
   assert.deepEqual(parseRepos(r.stdout), { [from]: remotes, [join(dir, "fix")]: remotes, [dir]: remotes, [join(dir, "missing")]: [] });
+});
+
+test("a rebase keeps a worktree's branch, and its agent off the repo around it", (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "rebase-")));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const tree = join(dir, "trees/export");
+  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=a", "-c", "user.email=a@b", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
+  const commit = (folder, text) => { writeFileSync(join(folder, "f"), text); git("-C", folder, "add", "f"); git("-C", folder, "commit", "-m", text); };
+  git("init", "-b", "main");
+  git("remote", "add", "origin", "https://github.com/acme/shop.git");
+  commit(dir, "a");
+  git("worktree", "add", "-b", "export", tree);
+  commit(dir, "b");
+  commit(tree, "c");
+  const agent = { address: "t1", cwd: tree, status: "working" };
+  for (const backend of ["--merge", "--apply"]) {
+    assert.throws(() => git("-C", tree, "rebase", backend, "main"), /conflict/i);
+    const found = parseCheckouts(spawnSync("sh", ["-c", CHECKOUTS, "sh", dir], { encoding: "utf8" }).stdout);
+    const own = checkoutOf(pull(), found);
+    assert.equal(own?.path, tree, backend);
+    assert.equal(agentIn(own, found, [agent]), agent);
+    assert.equal(agentIn(checkoutOf(pull({ branch: "main" }), found), found, [agent]), null);
+    git("-C", tree, "rebase", "--abort");
+  }
 });
 
 test("finds the repos directly inside a folder, but not inside the home folder", (t) => {

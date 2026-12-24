@@ -5,10 +5,11 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
 import { ago } from "../shared/ago.js";
+import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openUrl, startAgent } from "../shared/herdr.js";
 import { agentsOn, fixesCi, namedTask, question, startTab } from "./agents.js";
 import { CHANGES, diffTab, leadsBranch, parseChanges, wantsPr } from "./branch.js";
-import { SCRIPT, TRASH, byStatus, issueKeys, parseCheckouts, parseOutput, parseSource } from "./tasks.js";
+import { SCRIPT, TRASH, byStatus, issueKeys, parseOutput, parseSource } from "./tasks.js";
 import { shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;
@@ -92,7 +93,7 @@ export default class Tasks {
       this.output = output;
       this.message = note;
       this.tasks = byStatus(parseOutput(output));
-      this.checkouts = parseCheckouts(output);
+      this.checkouts = parseWorktrees(output);
       this.wantIssues();
       this.wantPrs();
       cx.notify();

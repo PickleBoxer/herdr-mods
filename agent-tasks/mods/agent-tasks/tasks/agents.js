@@ -2,10 +2,7 @@
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/agents.test.mjs` can run it.
 
 import { FIX_CI, agentArgv } from "../shared/agent.js";
-
-// The deepest checkout a folder is in, because a worktree can sit inside another.
-const checkoutOf = (checkouts, cwd) => checkouts.filter((c) => cwd === c || cwd?.startsWith(`${c}/`))
-  .sort((a, b) => b.length - a.length)[0];
+import { checkoutAt } from "../shared/checkouts.js";
 
 const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
@@ -30,7 +27,7 @@ export function fixesCi(terminal) {
 // task to done in its last turn, so a done task counts when it changed shortly before the agent finished.
 // It also counts for an agent that fixes its CI.
 export function agentsOn(tasks, checkouts, agents) {
-  const here = (agent) => { const c = checkoutOf(checkouts, agent.cwd); return tasks.filter((x) => x.checkout === c); };
+  const here = (agent) => { const c = checkoutAt(checkouts, agent.cwd)?.path; return tasks.filter((x) => x.checkout === c); };
   const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
     && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
   const active = agents.filter((a) => URGENCY.includes(a.status));

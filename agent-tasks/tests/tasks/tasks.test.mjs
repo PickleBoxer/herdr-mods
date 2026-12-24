@@ -126,6 +126,9 @@ test("reads every checkout: this one first, the branch's task first", (t) => {
   assert.equal(read(tree)[0].updated, 1_700_000_000_000);
   assert.deepEqual(read(main).map((x) => x.here), [true, false, false]);
   assert.equal(spawnSync("sh", ["-c", SCRIPT], { cwd: base }).status, 3);
+  // Stops at the failing command, with the worktree detached.
+  assert.throws(() => git("-C", tree, "rebase", "--root", "-x", "false"));
+  assert.deepEqual(read(tree).map((x) => [x.slug, x.branch]), [["eng-12-b", "feat/eng-12-b"], ["a-other", "feat/eng-12-b"], ["on-main", "main"]]);
 });
 
 test("in progress first, then open, then done", () => {
