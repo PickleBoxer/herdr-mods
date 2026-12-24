@@ -9,7 +9,7 @@ import { ago } from "../shared/ago.js";
 import { openUrl, startAgent } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { checkoutOf } from "../shared/pulls.js";
-import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
+import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf, workplaceOf } from "./checkouts.js";
 import { CHECKS, REVIEW, TABS, cut, facts, filtered, inRepos, inTab, listed, message, shownPull } from "./pulls.js";
 
 const POLL = 30_000;
@@ -137,7 +137,7 @@ export default class Pulls {
 
   details(t, x) {
     const linked = pullIssue(x, shared("status.linear")), checkout = checkoutOf(x, this.checkouts), all = agentsHere(), agent = agentOn(x, checkout, this.checkouts, all);
-    const jobs = checkout ? jobsFor(x, [agent, agentIn(checkout, this.checkouts, all)], checkout) : [];
+    const place = workplaceOf(x, this.checkouts), jobs = place ? jobsFor(x, [agent, agentIn(place, this.checkouts, all)], place) : [];
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
@@ -162,7 +162,7 @@ export default class Pulls {
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${agent.by === "label" ? "on this pull request" : "in this checkout"}: ${agent.status}`,
           () => run("agent.focus", { terminal: agent.address })))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
-          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, checkout, cx), true))))));
+          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, place, cx), true))))));
   }
 
   render(cx) {

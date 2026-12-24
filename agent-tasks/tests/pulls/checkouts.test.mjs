@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "../../mods/agent-tasks/pulls/checkouts.js";
+import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf, workplaceOf } from "../../mods/agent-tasks/pulls/checkouts.js";
 import { checkoutOf } from "../../mods/agent-tasks/shared/pulls.js";
 
 const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export", title: "Export orders",
@@ -109,6 +109,21 @@ test("what an agent can do for your own pull requests, while none works or waits
   for (const status of ["idle", "done"]) assert.equal(jobs(all, { status }).length, 3);
   for (const status of ["working", "blocked"]) assert.equal(jobs(all, { status }).length, 0);
   assert.equal(jobsFor(pull(all), [{ status: "idle" }, { status: "working" }]).length, 0);
+});
+
+test("a job for a branch that isn't checked out starts in the repo's main checkout, and switches first", () => {
+  const checkout = (path, branch, ...remotes) => ({ path, branch, rebasing: false, from: "/w", remotes, upstream: null });
+  const list = [checkout("/w", "main"), checkout("/w/back", "other", "acme/shop"), checkout("/w/back-2", "fix", "acme/shop"), checkout("/w/front", "main", "acme/web")];
+  assert.deepEqual(workplaceOf(pull(), list), { ...list[1], away: true });
+  assert.equal(workplaceOf(pull({ branch: "fix" }), list), list[2], "where it is checked out");
+  assert.equal(workplaceOf(pull({ repo: "acme/web", source: "me/web" }), list).path, "/w/front", "from a fork that isn't a remote here");
+  assert.equal(workplaceOf(pull({ repo: "acme/web", source: null }), list), null, "a deleted fork has no branch to push to");
+  assert.equal(workplaceOf(pull({ repo: "acme/api", source: "acme/api" }), list), null);
+  const known = [{ key: "claude", installed: true, run: ["claude"] }], [job] = jobsFor(pull(), []);
+  const tab = jobTab(job, pull(), workplaceOf(pull(), list), known, { prompts: { fixCi: "Go." } });
+  assert.equal(tab.folder, "/w/back");
+  assert.equal(tab.task, `Checks failed on ${pull().url}. Its branch isn't checked out in this folder. Before your first edit, switch to it with "gh pr checkout ${pull().url}". `
+    + "If uncommitted work is in the way, another agent may be working in this folder or another worktree has the branch, ask me first. Go.");
 });
 
 test("a new tab goes to a space with a pane in the checkout, else in its repo", () => {

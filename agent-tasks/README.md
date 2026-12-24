@@ -67,14 +67,16 @@ Click **PRs** at the top right. The panel lists your open pull requests, then th
 
 A pull request without checks is never in **Ready**.
 
-When the branch is checked out on this machine, the details also show the folder and these buttons:
+When the branch is checked out on this machine, the details also show its folder. These buttons show when the panel finds the repo here:
 
 - **Go to agent:** when an agent was started on this pull request, or runs in that checkout.
 - **Fix CI:** starts an agent on the failed checks of your own pull request, in a new tab.
 - **Address review:** the same, for requested changes. The agent checks each comment and tells you which ones it left out.
 - **Resolve conflicts:** the same, for conflicts. The agent first asks you whether to merge the base branch or rebase, with a recommendation.
 
-The last three hide while an agent works or waits on the pull request or in that checkout, and during a rebase there. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
+When the branch isn't checked out, the agent starts in the repo's main checkout. It is told to switch to the branch first, and to ask you if uncommitted work or another agent is in the way.
+
+The last three hide while an agent works or waits on the pull request or in the checkout where the new one would start, and during a rebase there. For reviews and conflicts, the agent is told not to push, and not to reply on GitHub, unless you [change the prompts](#change-the-agent-and-prompts).
 
 The panel finds checkouts through your open panes: every worktree of the repo a pane is in, and of the repos directly inside the pane's folder. It doesn't look inside your home folder. During a rebase, a checkout still counts for the branch you rebase.
 
