@@ -1,4 +1,0 @@
-{
-  "place": "none", "title": "Agent settings", "overlay": { "kind": "dialog", "width": 600 },
-  "palette": [{ "title": "Agent settings", "command": "mod.open", "args": { "name": "agent-settings" }, "words": "prompts tasks linear pull requests" }]
-}

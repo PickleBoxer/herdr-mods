@@ -13,7 +13,7 @@
 //   issueKeys      the Linear issue keys a task may be about
 //   parseTodo, parsePlan    one file each
 //
-// No Herdr imports, so `node --test agent-tasks/tests/agent-tasks/tasks.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/tasks/tasks.test.mjs` can run it.
 
 // Records start with \x1e and a letter: C current checkout, W checkout, B its branch, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`

@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PROMPTS, TABS, ago, filtered, inTab, shownIssue, sorted, startTab } from "../../mods/linear/issues.js";
+import { PROMPTS, TABS, ago, filtered, inTab, shownIssue, sorted, startTab } from "../../mods/agent-tasks/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);

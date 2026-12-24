@@ -1,11 +1,11 @@
-// node --test agent-tasks/tests/agent-tasks/visible.test.mjs
+// node --test agent-tasks/tests/tasks/visible.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { shownIn } from "../../mods/agent-tasks/visible.js";
+import { shownIn } from "../../mods/agent-tasks/tasks/visible.js";
 
 const block = (id, mod, more) => ({ id, type: "block", content: { mod }, ...more });
-const shown = (node) => shownIn(node, "agent-tasks");
+const shown = (node) => shownIn(node, "tasks");
 
 test("the tasks layout: only while its panel is open on Tasks", () => {
   const layout = JSON.parse(readFileSync(new URL("../../layouts/tasks.json", import.meta.url), "utf8"));
@@ -33,6 +33,12 @@ test("a stack without an active child shows its first", () => {
 
 test("one shown copy is enough", () => {
   assert.equal(shown({ type: "row", children: [block("a", "agent-tasks", { hidden: true }), block("b", "agent-tasks")] }), true);
+});
+
+test("another panel of the mod doesn't count, such as the status block that always shows", () => {
+  const status = { id: "s", type: "block", content: { mod: "agent-tasks", props: { panel: "status" } } };
+  assert.equal(shown(status), null);
+  assert.equal(shownIn(status, "status"), true);
 });
 
 test("a layout without the mod", () => {

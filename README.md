@@ -21,14 +21,14 @@
 
 ## The mods
 
-These mods come together in one layout, [`agent-tasks`](agent-tasks/README.md).
+These come together in one layout, [`agent-tasks`](agent-tasks/README.md). It has two mods: `agent-tabs`, and `agent-tasks` with all the rest.
 
-| | Mod&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | What it does |
+| | Part&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | What it does |
 |:-:|---|---|
 | <img src="assets/agent-tasks.svg" width="40" alt=""> | [`agent-tasks`](agent-tasks/README.md#use-the-panel) | Adds the **Tasks** panel, with the steps, notes, and agent of each task in the repo. |
 | <img src="assets/linear.svg" width="40" alt=""> | [`linear`](agent-tasks/README.md#set-up-linear) | Adds the **Linear** panel, with your open issues and a filter. |
 | <img src="assets/pulls.svg" width="40" alt=""> | [`pulls`](agent-tasks/README.md#see-your-pull-requests) | Adds the **PRs** panel, with the open pull requests and review requests of the repo you are in. |
-| <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/status) | Reads GitHub pull requests and Linear issues for the three panels. It has no panel of its own. |
+| <img src="assets/status.svg" width="40" alt=""> | [`status`](agent-tasks/mods/agent-tasks/status) | Reads GitHub pull requests and Linear issues for the three panels. It has no panel of its own. |
 | <img src="assets/agent-tabs.svg" width="40" alt=""> | [`agent-tabs`](agent-tasks/mods/agent-tabs) | Adds the **Tasks**, **Linear** and **PRs** buttons and a settings gear to Herdr's tab bar. |
 | <img src="assets/agent-settings.svg" width="40" alt=""> | [`agent-settings`](agent-tasks/README.md#change-the-agent-and-prompts) | Adds the settings dialog, where you pick the agent to start, its flags and what it is told. |
 

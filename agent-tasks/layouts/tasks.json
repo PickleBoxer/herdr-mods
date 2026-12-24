@@ -414,14 +414,20 @@
                           "id": "linear",
                           "type": "block",
                           "content": {
-                            "mod": "linear"
+                            "mod": "agent-tasks",
+                            "props": {
+                              "panel": "linear"
+                            }
                           }
                         },
                         {
                           "id": "pulls",
                           "type": "block",
                           "content": {
-                            "mod": "pulls"
+                            "mod": "agent-tasks",
+                            "props": {
+                              "panel": "pulls"
+                            }
                           }
                         }
                       ]
@@ -455,7 +461,10 @@
             "px": 8
           },
           "content": {
-            "mod": "status"
+            "mod": "agent-tasks",
+            "props": {
+              "panel": "status"
+            }
           }
         }
       ]

@@ -1,4 +1,4 @@
-// Clone of Herdr's sheet-tabs with Tasks, Linear and PRs buttons for the agent-tasks, linear and pulls panels, and a gear for agent-settings. Herdr updates don't reach it:
+// Clone of Herdr's sheet-tabs with Tasks, Linear and PRs buttons for the panels of agent-tasks, and a gear for its settings. Herdr updates don't reach it:
 // compare with `diff ~/.config/herdr-app/mods/sheet-tabs/main.js main.js` after one.
 
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
@@ -377,9 +377,9 @@ export default class Tabs extends View {
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
         .when(panelIcons, el => el.child(panelButton("tasks", "Tasks", "mods/agent-tasks/icons/tasks.svg")))
-        .when(panelIcons && linear, el => el.child(panelButton("linear", "Linear", "mods/linear/icons/linear.svg")))
-        .when(panelIcons, el => el.child(panelButton("pulls", "PRs", "mods/pulls/icons/pulls.svg")))
-        .when(panelIcons, el => el.child(button("agent-settings", svg("mods/workspace-chrome/settings.svg").size(14), "Agent settings", () => run("mod.open", { name: "agent-settings" }))))
+        .when(panelIcons && linear, el => el.child(panelButton("linear", "Linear", "mods/agent-tasks/icons/linear.svg")))
+        .when(panelIcons, el => el.child(panelButton("pulls", "PRs", "mods/agent-tasks/icons/pulls.svg")))
+        .when(panelIcons, el => el.child(button("agent-settings", svg("mods/workspace-chrome/settings.svg").size(14), "Agent settings", () => openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings" } }))))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

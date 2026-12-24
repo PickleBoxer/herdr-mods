@@ -12,8 +12,8 @@ agent-tasks/
 ├── task-folders.md  the instructions for agents that write task files
 ├── hooks/           an optional Claude Code hook
 ├── layouts/
-├── mods/<name>/     its images are in icons/
-└── tests/           one folder per mod, plus hooks/
+├── mods/<name>/     its images are in icons/, and agent-tasks has a folder per view
+└── tests/           one folder per view, plus hooks/
 ```
 
 The images in the main README are in `assets/`.

@@ -2,7 +2,7 @@
 // prompts (shared "linear.prompts" and others), and the status mod saves the changes (shared "status.settings.update").
 // With the prop start it is the dialog in start.js instead.
 
-import { View, div } from "gpui-kit";
+import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { checking, closeOverlay, home, knownAgents, props, setShared, shared, theme } from "herdr";
 import { changes, flagChanges, startedAgent } from "./prompts.js";
@@ -10,8 +10,8 @@ import { StartMessage } from "./start.js";
 
 const PROMPTS = ["agent-tasks.prompts", "linear.prompts", "pulls.prompts"];
 
-export default class AgentSettings extends View {
-  init(_props, cx) {
+export default class AgentSettings {
+  init(cx) {
     if (props()?.start) { this.message = new StartMessage(props()); return; }
     this.handle = cx.focus_handle();
     this.handle.focus();

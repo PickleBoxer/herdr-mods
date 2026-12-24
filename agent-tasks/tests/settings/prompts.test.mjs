@@ -1,7 +1,7 @@
-// node --test agent-tasks/tests/agent-settings/prompts.test.mjs
+// node --test agent-tasks/tests/settings/prompts.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changes, flagChanges, startedAgent } from "../../mods/agent-settings/prompts.js";
+import { changes, flagChanges, startedAgent } from "../../mods/agent-tasks/settings/prompts.js";
 
 const prompts = [{ id: "startIssue", text: "Read the issue." }, { id: "fixCi", text: "Fix it." }];
 

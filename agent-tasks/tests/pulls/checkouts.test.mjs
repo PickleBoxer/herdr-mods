@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "../../mods/pulls/checkouts.js";
+import { CHECKOUTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "../../mods/agent-tasks/pulls/checkouts.js";
 
 const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export", title: "Export orders",
   url: "https://github.com/acme/shop/pull/42", checks: "failed", requested: false, ...more });

@@ -22,8 +22,8 @@
 //   shared("status.refresh")   set to Date.now() by a mod to read everything again now.
 //   shared("status.refreshing")   whether that still runs.
 
-import { View, div } from "gpui-kit";
-import { appHome, checking, exec, focused, panes, readTextFile, setShared, shared, spaces, window, writeTextFile } from "herdr";
+import { div } from "gpui-kit";
+import { appHome, checking, closeOverlay, exec, focused, nextCommand, openOverlay, panes, readTextFile, setShared, shared, spaces, window, writeTextFile } from "herdr";
 import { PR, SEARCHES, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 import { parseSettings, patched } from "./settings.js";
@@ -46,8 +46,8 @@ function publish(key, value) {
   if (JSON.stringify(shared(key) ?? null) !== JSON.stringify(value)) setShared(key, value);
 }
 
-export default class Status extends View {
-  init(_props, cx) {
+export default class Status {
+  init(cx) {
     this.linear = new Map(); // { at, running, ids, value } by folder: folders can have different keys.
     this.prs = new Map(); // { at, running, read } by branch, with read from prAfter.
     this.pulls = new Map(); // { at, running, value } by folder: folders can have different gh accounts.
@@ -56,7 +56,20 @@ export default class Status extends View {
     this.settingsAt = shared("status.settings.update")?.at ?? 0; // The last update that ran, the same way.
     if (checking()) return;
     cx.timer.every(POLL, (cx) => this.refresh(cx));
+    this.openSettings(cx);
     this.refresh(cx);
+  }
+
+  // The command agent-tasks.settings, from the palette. Here, because this view always shows and mod.open can't pass props.
+  openSettings(cx) {
+    cx.spawn(async () => {
+      let open = null;
+      for (;;) {
+        if (await nextCommand() !== "settings") continue;
+        if (open) closeOverlay(open);
+        open = openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings" } });
+      }
+    });
   }
 
   refresh(cx) {

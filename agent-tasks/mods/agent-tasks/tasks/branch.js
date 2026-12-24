@@ -1,6 +1,6 @@
 // What the Tasks panel shows of a task's branch: its changes since the base and the diff.
 // main.js runs CHANGES every 30 s, only for unfolded tasks. The status mod reads the pull request.
-// No Herdr imports, so `node --test agent-tasks/tests/agent-tasks/branch.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/tasks/branch.test.mjs` can run it.
 
 // What a branch changed since its base, uncommitted and new files included, without .agents/. The base is where
 // it left the remote's default branch, else a local main or master, else only uncommitted work counts.

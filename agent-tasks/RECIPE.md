@@ -72,12 +72,13 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 ## Built from
 
-- `layouts/tasks.json`: `main`, but the `tabs` block uses `agent-tabs`, the `panel-body` stack also has the blocks `tasks`, with `agent-tasks`, `linear`, with `linear`, and `pulls`, with `pulls`, and the 8 px `work-bottom` row is a block with `status`.
-- `mods/agent-tasks`: no props, works as a layout block, a pane or an overlay. `main.js` is the view, `tasks.js` reads the task files, `branch.js` reads the changes, `agents.js` matches and starts agents, and `visible.js` tells whether the layout shows the mod.
-- `mods/status`: reads what several mods show and shares it, as `shared("status.linear")`, `shared("status.github")` and `shared("status.pulls")`. Mods ask for issues and branches in `status.linear.want` and `status.github.want`. Draws nothing. `linear.js` and `github.js` have the requests and their parsers.
-- `mods/linear`: the Linear panel. It reads `shared("status.linear")` and asks for a refresh.
-- `mods/pulls`: the PRs panel. It reads `shared("status.pulls")` and asks for a refresh. `pulls.js` filters the list, and `checkouts.js` finds checkouts and starts agents.
-- `mods/agent-settings`: the settings dialog, and in `start.js` the start dialog, which the panels open with the props `{ start, text }`. The panels share their default prompts, such as `shared("linear.prompts")`, because a mod can't import files of another one. It saves through `shared("status.settings.update")`, and `status` writes `agent-tasks.json` in Herdr's folder and shares it as `shared("status.settings")`.
+- `layouts/tasks.json`: `main`, but the `tabs` block uses `agent-tabs`, the `panel-body` stack also has the blocks `tasks`, `linear` and `pulls`, and the 8 px `work-bottom` row is a block too. These four use `agent-tasks`, the last three with the prop `panel`: `linear`, `pulls` and `status`.
+- `mods/agent-tasks`: one mod with several views, because a mod can't import files of another one. `main.js` picks the view by the prop `panel`, and each has a folder:
+  - `tasks/`, the default: the Tasks panel, also as a pane or an overlay. `panel.js` is the view, `tasks.js` reads the task files, `branch.js` reads the changes, `agents.js` matches and starts agents, and `visible.js` tells whether the layout shows the panel.
+  - `linear/`: the Linear panel. It reads `shared("status.linear")` and asks for a refresh.
+  - `pulls/`: the PRs panel. It reads `shared("status.pulls")` and asks for a refresh. `pulls.js` filters the list, and `checkouts.js` finds checkouts and starts agents.
+  - `settings/`: the settings dialog, and in `start.js` the start dialog, which the panels open with the props `{ panel: "settings", start, text }`. It reads the panels' default prompts from shared state, such as `shared("linear.prompts")`. It saves through `shared("status.settings.update")`.
+  - `status/`: reads what several views show and shares it, as `shared("status.linear")`, `shared("status.github")` and `shared("status.pulls")`. The views ask for issues and branches in `status.linear.want` and `status.github.want`. It writes `agent-tasks.json` in Herdr's folder and shares it as `shared("status.settings")`. Draws nothing. `linear.js` and `github.js` have the requests and their parsers. It also opens the settings for the palette's command `agent-tasks.settings`, because `mod.open` can't pass props.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks, Linear and PRs buttons, and the gear.
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
@@ -91,7 +92,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
 ## Watch out
 
-- **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `visible()` in `main.js`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads the icons of `agent-tasks`, `linear` and `pulls`.
+- **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `tasks/visible.js`, in `visible()` in `tasks/panel.js`, in every `openOverlay` and in the palette command in `mod.json`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads the icons of `agent-tasks`.
 - **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. It uses no network. `pulls` reads the git config and worktrees of the open panes' repos. `status` runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. **Move to Trash** is the only change it makes to the person's files.
 - **Hidden copies:** they keep their timers. Check the layout before reading.
 - **`stat`:** try `stat -c %Y` (GNU), then `stat -f %m` (BSD).
@@ -110,7 +111,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
 ## Done when
 
-- `herdr-app check` passes for all six mods, and `herdr-app status` shows no errors in the `tasks` layout.
+- `herdr-app check` passes for both mods, and `herdr-app status` shows no errors in the `tasks` layout.
 - A `todo.md` with one ticked and two open steps shows 1/3, and ticking another shows within about 5 seconds.
 - Tasks from a second worktree show with that worktree's branch.
 - A commit, an uncommitted edit and a new file all count, **Review diff** shows them, and `git status` stays the same.

@@ -2,7 +2,7 @@
 // repos directly inside it, and the details of the picked one. The status mod reads those of all repos (shared
 // "status.pulls").
 
-import { View, div, svg } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, home, knownAgents, notify, openOverlay, panes, run, setShared, shared, spaces, theme, window } from "herdr";
 import { CHECKOUTS, PROMPTS, agentIn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf } from "./checkouts.js";
@@ -27,8 +27,8 @@ function agentsHere() {
   });
 }
 
-export default class Pulls extends View {
-  init(_props, cx) {
+export default class Pulls {
+  init(cx) {
     this.tab = "all";
     this.picked = undefined; // A pull request's address. Undefined shows the first one's details, null none.
     this.input = InputState.new({ placeholder: "Filter pull requests" });
@@ -88,7 +88,7 @@ export default class Pulls extends View {
         if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
         else {
           const { text, ...args } = tab, start = { space, ...args };
-          if (settings.editBeforeStart) openOverlay({ mod: "agent-settings", kind: "dialog", width: 600, props: { start, text } });
+          if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings", start, text } });
           else run("tab.new", start);
         }
       } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }
@@ -117,7 +117,7 @@ export default class Pulls extends View {
       .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the pull requests again")
       .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
       .when(Boolean(at), (el) => el.child(ago(at)))
-      .child(svg("mods/status/icons/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
+      .child(svg("mods/agent-tasks/icons/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
   }
 
   tabs(t, pulls) {

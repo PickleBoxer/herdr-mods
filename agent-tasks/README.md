@@ -13,7 +13,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/Pic
 Then follow "Set up your agents" in its README.md. Ask me before you change my files.
 ```
 
-Or copy the files yourself. This replaces `layouts/tasks.json` and the mods `agent-settings`, `agent-tasks`, `agent-tabs`, `linear`, `pulls` and `status` if you have them:
+Or copy the files yourself. This replaces `layouts/tasks.json` and the mods `agent-tasks` and `agent-tabs` if you have them:
 
 ```sh
 git clone https://github.com/PickleBoxer/herdr-mods.git
@@ -22,6 +22,8 @@ herdr-app do layout.switch '{"name":"tasks"}'
 ```
 
 To update, run `git -C herdr-mods pull` and copy the files again. If an agent installed the layout, tell it to replace these files with the new versions, because by default it renames files instead of overwriting them.
+
+The mods `agent-settings`, `linear`, `pulls` and `status` are now part of `agent-tasks`. If you installed them before, delete those four folders from `~/.config/herdr-app/mods/`.
 
 Click **Tasks** at the top right to open the panel.
 
@@ -33,7 +35,7 @@ Copy `mods/agent-tasks`, then open the panel in one of these ways:
 - **Popup on a key:** add `"cmd-alt-t": "mod.open:agent-tasks"` to `global` in `~/.config/herdr-app/keys.json`
 - **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
 
-Pull requests, **Fix CI**, Linear states and the PRs panel also need `mods/status`. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "status" } }`.
+Pull requests, **Fix CI**, Linear states and the PRs panel also need the `status` view. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "agent-tasks", "props": { "panel": "status" } } }`. The Linear and PRs panels are blocks with `linear` and `pulls` as the `panel`.
 
 ## Set up Linear
 
@@ -48,7 +50,7 @@ Optional. The **Linear** button shows in folders with a Linear API key.
 
 Don't commit the key: keep the file with it out of git.
 
-The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Start agent** starts an agent on it in a new tab, in the focused pane's folder, so focus the right repo first. The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
+The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Start agent** starts an agent on it in a new tab, in the focused pane's folder, so focus the right repo first. The `status` view reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
 
 An unfolded task also shows the state of its issue, such as **In Review**. The issue comes from `Source:`, else from the task's folder name, else from the branch.
 
@@ -80,7 +82,7 @@ The panel finds checkouts through your open panes: every worktree of the repo a 
 - Requests to a team you are in don't show, only those to you.
 - It finds repos by their git remotes. A repo without a remote shows nothing.
 - It reads at most 50 of your own and 50 review requests, the last changed ones in all repos, and says so when there are more, because some of this repo can then be missing.
-- The `status` mod reads them every 3 minutes while the window shows, or when you click the refresh icon.
+- The `status` view reads them every 3 minutes while the window shows, or when you click the refresh icon.
 
 ## Change the agent and prompts
 
@@ -103,7 +105,7 @@ Each tab is what the panels tell an agent they start:
 
 The opening line, with the task, issue or pull request, always stays. `{url}` becomes the address of the issue or pull request. The defaults for reviews and conflicts also tell the agent not to push, so keep that in your text if you want it. **Reset to default** brings back the original text after you save.
 
-The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the mods keeps them. You can also edit that file yourself. The `status` mod reads and saves it.
+The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the mods keeps them. You can also edit that file yourself. The `status` view reads and saves it.
 
 ## Set up your agents
 
@@ -156,4 +158,4 @@ Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, a
 
 The panel starts Claude Code, or the installed agent you start most, unless you [pick another one](#change-the-agent-and-prompts).
 
-Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` mod asks GitHub every 3 minutes while the window shows, for the branches of the tasks last shown. A folded task shows **CI failed** when checks failed. The only change it makes to your files is moving a task to the Trash.
+Pull requests need the [GitHub CLI](https://cli.github.com) (`gh`), signed in. If [direnv](https://direnv.net) sets `GH_TOKEN` for the folder, the panel uses that account. The `status` view asks GitHub every 3 minutes while the window shows, for the branches of the tasks last shown. A folded task shows **CI failed** when checks failed. The only change it makes to your files is moving a task to the Trash.

@@ -1,1 +1,4 @@
-{ "place": "none", "title": "Tasks" }
+{
+  "place": "none", "title": "Tasks",
+  "palette": [{ "title": "Agent settings", "command": "agent-tasks.settings", "words": "prompts tasks linear pull requests" }]
+}

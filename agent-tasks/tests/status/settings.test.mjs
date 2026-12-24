@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/status/settings.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseSettings, patched, splitFlags } from "../../mods/status/settings.js";
+import { parseSettings, patched, splitFlags } from "../../mods/agent-tasks/status/settings.js";
 
 test("reads the changed prompts, also without a file", () => {
   assert.deepEqual(parseSettings(null), { prompts: {}, agent: null, flags: {}, editBeforeStart: false, args: {} });
