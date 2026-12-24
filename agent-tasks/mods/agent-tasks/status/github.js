@@ -8,37 +8,63 @@ import { REMOTES, configOf, hasBranch, remotesOf, upstreamOf } from "../shared/p
 const withDirenv = (gh) => `direnv exec . true 2>/dev/null && exec direnv exec . ${gh}
 exec ${gh}`;
 
-// Prints the repo's git config, then after each \x1e the pull requests that can be the one of branch $1: those from a
+// Prints a part for each repo that can have the pull request of branch $1, each after a \x1d: the folder's own repo, and
+// those directly inside it that know the branch, because a workspace folder can hold several. Not the ones inside when the
+// folder's own repo knows the branch, and not inside the home folder, as in pulls/checkouts.js.
+// A part is the repo's git config, then after each \x1e the pull requests that can be the branch's: those from a
 // branch with its name, and with the name it tracks when gh made it as owner/name. Not "gh pr view" without a number:
 // it has its own match, which changes with git's push.default, and it fails during a rebase.
 const BRANCH = String.raw`
 fields=number,url,state,statusCheckRollup,headRefName,headRepository,headRepositoryOwner
-${REMOTES}
-merge=$(git config "branch.$1.merge")
-case "$merge" in refs/pull/*/head)
-  number=${"$"}{merge#refs/pull/}
-  printf '\036'
-  exec gh pr view "${"$"}{number%/head}" --json $fields ;;
-esac
 list() { printf '\036'; gh pr list --head "$1" --state all --limit 20 --json $fields; }
-list "$1" || exit
-case "$1" in */"${"$"}{merge#refs/heads/}") list "${"$"}{merge#refs/heads/}" ;; esac`;
+knows() { [ -n "$(git -C "$1" for-each-ref --count=1 "refs/heads/$2" "refs/remotes/*/$2" 2>/dev/null)" ]; }
+ask() (
+  cd "$1" || exit
+  printf '\035'
+  ${REMOTES}
+  merge=$(git config "branch.$2.merge")
+  case "$merge" in refs/pull/*/head)
+    number=${"$"}{merge#refs/pull/}
+    printf '\036'
+    exec gh pr view "${"$"}{number%/head}" --json $fields ;;
+  esac
+  list "$2" || exit
+  case "$2" in */"${"$"}{merge#refs/heads/}") list "${"$"}{merge#refs/heads/}" ;; esac
+)
+if [ -n "$(git remote)" ]; then
+  ask . "$1" || exit
+  knows . "$1" && exit 0
+fi
+[ "$PWD" = "$HOME" ] && exit 0
+for git in */.git; do
+  repo=${"$"}{git%/.git}
+  [ -e "$git" ] && knows "$repo" "$1" || continue
+  ask "$repo" "$1" || exit
+done
+exit 0`;
 
 // The arguments of sh that read a branch's pull request in its checkout. Also works during a rebase, when git has no branch.
 export const branchArgs = (branch) => ["-c", withDirenv('sh -c "$1" sh "$2"'), "sh", BRANCH, branch];
 
 const PASSED = ["SUCCESS", "NEUTRAL", "SKIPPED"];
 
-// What branchArgs printed as the branch's pull request, or null: an open one first, else the newest. Throws without an answer.
+// What branchArgs printed as the branch's pull request, or null: an open one first, else the newest of the
+// first repo that has one. Throws without an answer.
 export function parseBranch(branch, output) {
-  const [lines, ...answers] = output.split("\x1e"), config = configOf(lines.split("\n"));
+  const own = output.split("\x1d").filter(Boolean).flatMap((part) => ownPulls(branch, part))
+    .sort((a, b) => (b.state === "OPEN") - (a.state === "OPEN"));
+  return own.length ? withState(own[0]) : null;
+}
+
+// The same for one repo: all that are the branch's, newest first. Numbers of different repos don't compare.
+function ownPulls(branch, part) {
+  const [lines, ...answers] = part.split("\x1e"), config = configOf(lines.split("\n"));
   if (!answers.length) throw new Error("gh didn't answer");
   const checkout = { branch, remotes: remotesOf(config), upstream: upstreamOf(config, branch) };
-  const own = answers.flatMap((x) => JSON.parse(x)).filter((x) => hasBranch(checkout, {
+  return answers.flatMap((x) => JSON.parse(x)).filter((x) => hasBranch(checkout, {
     number: x.number, branch: x.headRefName, repo: x.url.split("/").slice(3, 5).join("/"),
     source: x.headRepository?.name && x.headRepositoryOwner?.login ? `${x.headRepositoryOwner.login}/${x.headRepository.name}` : null,
-  })).sort((a, b) => (b.state === "OPEN") - (a.state === "OPEN") || b.number - a.number);
-  return own.length ? withState(own[0]) : null;
+  })).sort((a, b) => b.number - a.number);
 }
 
 // A pull request as { number, url, state }. State is merged or closed, else its checks: failed, running, passed,

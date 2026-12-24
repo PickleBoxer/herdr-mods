@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/status/github.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -16,6 +16,8 @@ test("gh gets the folder's account from direnv, else the active one", (t) => {
     assert.equal(r.status, 0, r.stderr);
     return r.stdout.trim();
   };
+  execFileSync("git", ["init", "-q"], { cwd: bin });
+  execFileSync("git", ["remote", "add", "origin", "https://github.com/acme/shop.git"], { cwd: bin });
   program("gh", 'echo "${GH_TOKEN:-active} $1 $2"');
   assert.equal(account(pullsArgs("x")), "active api graphql");
   program("direnv", "exit 1"); // The .envrc isn't allowed.
@@ -57,6 +59,49 @@ test("reads a branch's git config, and the pull requests that can be its own", (
   const failed = read("export", null, { FAIL: "1" }).r;
   assert.equal(failed.status, 1);
   assert.match(failed.stderr, /offline/);
+});
+
+test("a branch's pull request can be in a repo directly inside the folder", (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "workspace-"))), out = join(dir, "out");
+  t.after(() => rmSync(dir, { recursive: true }));
+  const git = (repo, ...args) => execFileSync("git", ["-C", join(dir, repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
+  const clone = (repo, ...branches) => {
+    mkdirSync(join(dir, repo), { recursive: true });
+    git(repo, "init", "-qb", "main");
+    git(repo, "commit", "-q", "--allow-empty", "-m", "one");
+    if (repo) git(repo, "remote", "add", "origin", `https://github.com/acme/${repo}.git`);
+    for (const branch of branches) git(repo, "branch", branch);
+  };
+  clone("");
+  clone("shop", "export", "both");
+  clone("web one", "both");
+  git("web one", "update-ref", "refs/remotes/origin/pushed", "main");
+  // Answers for the repo it runs in, named after its folder: number 1 in the shop, 2 in the others. MERGED makes the shop's merged.
+  writeFileSync(join(dir, "gh"), `#!/bin/sh
+repo=$(basename "$PWD"); echo "$repo: $4" >> "$OUT"
+[ "$FAIL" = "$repo" ] && exit 1
+number=2; state=OPEN; [ "$repo" = shop ] && number=1 && state=\${MERGED:-OPEN}
+printf '[{"number":%s,"url":"https://github.com/acme/%s/pull/1","state":"%s","headRefName":"%s","headRepository":{"name":"%s"},"headRepositoryOwner":{"login":"acme"}}]' $number "$repo" $state "$4" "$repo"
+`, { mode: 0o755 });
+  writeFileSync(join(dir, "direnv"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const read = (branch, env = {}) => {
+    writeFileSync(out, "");
+    const r = spawnSync("sh", branchArgs(branch), { cwd: dir, encoding: "utf8", env: { PATH: `${dir}:${process.env.PATH}`, HOME: "/nowhere", OUT: out, ...env } });
+    return { code: r.status, asked: readFileSync(out, "utf8").trim().split("\n").filter(Boolean), number: r.status === 0 ? parseBranch(branch, r.stdout)?.number ?? null : null };
+  };
+  assert.deepEqual(read("export"), { code: 0, asked: ["shop: export"], number: 1 }, "only the repo that has the branch");
+  assert.deepEqual(read("pushed"), { code: 0, asked: ["web one: pushed"], number: 2 }, "a branch that is only on the remote");
+  assert.deepEqual(read("not-yet"), { code: 0, asked: [], number: null }, "no repo has it: no pull request, not a failed read");
+  assert.deepEqual(read("both"), { code: 0, asked: ["shop: both", "web one: both"], number: 1 });
+  assert.equal(read("both", { MERGED: "MERGED" }).number, 2, "an open one first");
+  assert.equal(read("both", { FAIL: "web one" }).code, 1);
+  assert.deepEqual(read("export", { HOME: dir }).asked, [], "not inside the home folder");
+  // With a remote, the folder's own repo is asked too, and only that one when it has the branch.
+  git("", "remote", "add", "origin", "https://github.com/acme/workspace.git");
+  assert.equal(read("export").asked.length, 2);
+  git("", "branch", "export");
+  assert.equal(read("export").asked.length, 1);
+  assert.notEqual(read("export").asked[0], "shop: export");
 });
 
 test("a branch's pull request is one that the PRs panel would match with its checkout", () => {
