@@ -109,6 +109,7 @@ export const SEARCHES = {
 
 const QUERY = `query($q: String!) { search(type: ISSUE, first: 50, query: $q) { issueCount nodes {
   ... on PullRequest { number title url isDraft reviewDecision mergeable headRefName
+    latestOpinionatedReviews(first: 50, writersOnly: true) { nodes { state } }
     headRepository { nameWithOwner } repository { nameWithOwner } author { login }
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
 
@@ -117,11 +118,18 @@ export const pullsArgs = (search) => ["-c", withDirenv('gh api graphql -f query=
 
 const CHECKS = { SUCCESS: "passed", FAILURE: "failed", ERROR: "failed", PENDING: "running", EXPECTED: "running" };
 
+// GitHub's decision, which is null when the repo doesn't require reviews. Then the last review of each person with write
+// access decides: a request for changes first, then an approval.
+function reviewOf({ reviewDecision, latestOpinionatedReviews }) {
+  const states = latestOpinionatedReviews?.nodes.map((x) => x?.state) ?? [];
+  return reviewDecision ?? ["CHANGES_REQUESTED", "APPROVED"].find((x) => states.includes(x)) ?? null;
+}
+
 // Source is the repo the branch is in: a fork, or null when that was deleted.
 // Mergeable is UNKNOWN while GitHub works it out, so only CONFLICTING counts.
 const pull = (x) => ({
   repo: x.repository.nameWithOwner, source: x.headRepository?.nameWithOwner ?? null, number: x.number, title: x.title, url: x.url, author: x.author?.login ?? "ghost",
-  branch: x.headRefName, draft: x.isDraft, review: x.reviewDecision, conflicts: x.mergeable === "CONFLICTING",
+  branch: x.headRefName, draft: x.isDraft, review: reviewOf(x), conflicts: x.mergeable === "CONFLICTING",
   checks: CHECKS[x.commits.nodes[0]?.commit.statusCheckRollup?.state] ?? null,
 });
 

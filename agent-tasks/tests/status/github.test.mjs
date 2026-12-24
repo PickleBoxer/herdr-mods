@@ -176,6 +176,13 @@ test("a search's pull requests", () => {
   assert.deepEqual(["FAILURE", "ERROR", "PENDING", "EXPECTED"].map((state) => checks({ state })), ["failed", "failed", "running", "running"]);
   assert.equal(checks(null), null);
   assert.equal(pull({ reviewDecision: null }).review, null);
+  // Without required reviews GitHub decides nothing, so the last review of each person with write access counts.
+  const review = (reviewDecision, ...states) => pull({ reviewDecision, latestOpinionatedReviews: { nodes: states.map((state) => ({ state })) } }).review;
+  assert.equal(review(null), null);
+  assert.equal(review(null, "APPROVED"), "APPROVED");
+  assert.equal(review(null, "APPROVED", "CHANGES_REQUESTED"), "CHANGES_REQUESTED");
+  assert.equal(review(null, "DISMISSED"), null);
+  assert.equal(review("REVIEW_REQUIRED", "APPROVED"), "REVIEW_REQUIRED", "GitHub's decision wins, such as when two must approve");
   assert.equal(pull({ mergeable: "CONFLICTING" }).conflicts, true);
   assert.equal(pull({ mergeable: "UNKNOWN" }).conflicts, false); // GitHub still works it out.
   assert.equal(pull({ headRepository: null }).source, null); // A deleted fork.
