@@ -9,7 +9,6 @@ agent-tasks/
 ├── README.md        how to install and use it
 ├── RECIPE.md        the brief that an agent can rebuild it from
 ├── preview.png
-├── task-folders.md  the instructions for agents that write task files
 ├── hooks/           an optional Claude Code hook
 ├── layouts/
 ├── mods/<name>/     its images are in icons/, and agent-tasks has a folder per view

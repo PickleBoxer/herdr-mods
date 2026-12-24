@@ -50,7 +50,7 @@ Optional. The **Linear** button shows in folders with a Linear API key.
 
 Don't commit the key: keep the file with it out of git.
 
-The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Create task** makes a [task folder](task-folders.md) for it with its title, key, address and branch name, in the focused pane's repo, so focus the right one first. When the issue has a task, the button becomes **Start agent**, which starts an agent on that task in a new tab. The agent first reads the issue and writes the steps, and switches to the task's branch or creates it before it changes code. When an agent already works on the issue, **Go to agent** takes you there. The `status` view reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
+The panel lists the open issues assigned to you, at most 100, and says so when there are more. Click one to see its details at the bottom. **Open in Linear** opens it in the browser, and **Create task** makes a [task folder](#set-up-your-agents) for it with its title, key, address and branch name, in the focused pane's repo, so focus the right one first. When the issue has a task, the button becomes **Start agent**, which starts an agent on that task in a new tab. The agent first reads the issue and writes the steps, and switches to the task's branch or creates it before it changes code. When an agent already works on the issue, **Go to agent** takes you there. The `status` view reads them every 3 minutes while the window shows, or when you click the refresh icon, so keep its block in the layout. It never changes anything in Linear.
 
 An unfolded task also shows the state of its issue, such as **In Review**. The issue comes from `Source:`. A key from before the issue moved to another team also works.
 
@@ -108,10 +108,13 @@ The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the m
 
 ## Set up your agents
 
-The panel stays empty until your agents write task files. The [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code already tells them to. Without it, add [`task-folders.md`](task-folders.md) to your agent's instructions:
+The panel stays empty until your agents write task files. The [pickle](https://github.com/PickleBoxer/pickle) plugin for Claude Code already tells them to. Without it, add pickle's [`task-files.md`](https://github.com/PickleBoxer/pickle/blob/main/references/task-files.md), which defines the format, to your agent's instructions:
 
 ```sh
-cat herdr-mods/agent-tasks/task-folders.md >> ~/.claude/CLAUDE.md
+{
+  printf '\nKeep work that changes code in several steps in a task folder, as Task files describes.\n\n'
+  curl -fsSL https://raw.githubusercontent.com/PickleBoxer/pickle/main/references/task-files.md
+} >> ~/.claude/CLAUDE.md
 ```
 
 For one repo, add it to the repo's `CLAUDE.md` or `AGENTS.md` instead.

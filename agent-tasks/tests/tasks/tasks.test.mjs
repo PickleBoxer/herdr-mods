@@ -67,6 +67,36 @@ test("task blocks are done when all their checkboxes are", () => {
   assert.equal(todo.status, "in-progress");
 });
 
+test("slice blocks read like task blocks", () => {
+  const { steps } = parseTodo(`# Export
+## Slice 1: Add the endpoint
+Depends on: nothing
+- [x] a
+- [x] b
+## Slice 2: Add the button
+- [ ] a
+- [ ] b
+## Slices to come
+- [ ] Docs
+`);
+  assert.deepEqual(steps, [
+    { text: "Add the endpoint", state: "done" }, { text: "Add the button", state: "now" }, { text: "Docs", state: "todo" },
+  ]);
+});
+
+test("a date or name before a note's colon goes last", () => {
+  const { notes } = parseTodo(`## Notes
+- Decision 2026-12-24 (Ana): one try
+- Decision 2026-12-24: no flag
+- Assumption (slice 1): one supplier
+- Decision made later: a plain note
+`);
+  assert.deepEqual(notes, [
+    { kind: "decision", text: "one try (2026-12-24, Ana)" }, { kind: "decision", text: "no flag (2026-12-24)" },
+    { kind: "assumption", text: "one supplier (slice 1)" }, { kind: "note", text: "Decision made later: a plain note" },
+  ]);
+});
+
 test("a missing status follows the checkboxes", () => {
   assert.equal(parseTodo("- [ ] a\n- [ ] b").status, "open");
   assert.equal(parseTodo("- [x] a\n- [x] b").status, "done");
@@ -95,6 +125,12 @@ test("the plan's decisions, open questions and risks", () => {
   assert.deepEqual(notes, [
     { kind: "decision", text: "CSV, not XLSX" }, { kind: "question", text: "Who may export?" },
     { kind: "risk", text: "Slow query (High): Add an index" },
+  ]);
+});
+
+test("risks as bullets", () => {
+  assert.deepEqual(parsePlan("## Risks\n\n- **Slow query:** add\n  an index\n- [x] settled\n\n### Dashboards\n- Two alerts").notes, [
+    { kind: "risk", text: "Slow query: add an index" }, { kind: "risk", text: "Two alerts" },
   ]);
 });
 

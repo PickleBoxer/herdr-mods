@@ -91,8 +91,8 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
-- `todo.md`: a `# Title`, `Status:` (`open`, `in-progress`, `done`), an optional `Source:` and `Branch:`, and one top-level checkbox per step. A `## Task 1: ...` heading with checkboxes under it is also one step. Bullets under `## Notes` start with `Decision:`, `Assumption:` or `Not done:`.
-- `plan.md`, optional: `## Overview` (its first paragraph is the goal), `## Architecture Decisions`, `## Open Questions` and `## Risks` (a table).
+- `todo.md`: a `# Title`, `Status:` (`open`, `in-progress`, `done`), an optional `Source:` and `Branch:`, and one `## Task 1: ...` or `## Slice 1: ...` heading per step, with its criteria as checkboxes under it. A top-level checkbox outside such a heading is also one step. Bullets under `## Notes` start with `Decision:`, `Assumption:` or `Not done:`, also with a date or name before the colon, as in `Decision 2026-12-24 (Ana):`.
+- `plan.md`, optional: `## Overview` (its first paragraph is the goal), `## Architecture Decisions`, `## Open Questions` and `## Risks` (a table or bullets).
 
 ## Watch out
 
@@ -114,7 +114,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 - **`agent-tabs`:** compare it with `sheet-tabs` after a Herdr update.
 - **Hook:** it sets no label when the command doesn't contain the task's folder name, or when a shell command changes a `todo.md` in another repo.
 - **Limits:** the first 64 KB of each file. Windows needs WSL.
-- **Setup:** the panel stays empty until agents write task files, as `task-folders.md` tells them to.
+- **Setup:** the panel stays empty until agents write task files, as pickle's [`task-files.md`](https://github.com/PickleBoxer/pickle/blob/main/references/task-files.md) tells them to.
 
 ## Done when
 

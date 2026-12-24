@@ -1,6 +1,6 @@
-// Reads agents' task folders for the Tasks panel. Agents write them (pickle's references/task-folder.md
+// Reads agents' task folders for the Tasks panel. Agents write them (pickle's references/task-files.md
 // defines the format); the panels read them, can create one for a Linear issue and can move a done one to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
-//   todo.md    title, "Status:", "Source:", "Branch:", the steps (checkboxes or "## Task N" blocks), and "## Notes":
+//   todo.md    title, "Status:", "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
 //              "Decision:", "Assumption:" and "Not done:" lines
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Open Questions, Risks
 //
@@ -73,7 +73,7 @@ function lines(text) {
   });
 }
 
-// Two formats: a top-level checkbox per task, or a "## Task 1: ..." block whose checkboxes are its criteria.
+// Two formats: a "## Task 1: ..." or "## Slice 1: ..." block whose checkboxes are its criteria, or a top-level checkbox per task.
 export function parseTodo(text) {
   const all = lines(text);
   const todo = { title: null, status: null, source: null, branch: null, steps: [], notes: parseNotes(all) };
@@ -83,8 +83,8 @@ export function parseTodo(text) {
     if (heading) {
       const [, marks, mark, name] = heading;
       if (marks.length === 1 && !todo.title) { todo.title = plain(name); continue; }
-      if (/^(Task|Checkpoint)\b/i.test(name)) {
-        block = { text: plain(name.replace(/^Task\s+[\w.]+\s*[:.-]\s*/i, "")), level: marks.length, own: mark, boxes: [] };
+      if (/^(Task|Slice|Checkpoint)\b/i.test(name)) {
+        block = { text: plain(name.replace(/^(?:Task|Slice)\s+[\w.]+\s*[:.-]\s*/i, "")), level: marks.length, own: mark, boxes: [] };
         todo.steps.push(block);
         notes = false;
       } else if (!block || marks.length <= block.level) {
@@ -137,19 +137,23 @@ function bullets(all) {
   return items.filter((x) => !x.done).map((x) => plain(x.text));
 }
 
+// "Decision: ...", also with a date or name before the colon, "Decision 2026-12-24 (Ana): ...", which then goes last.
 const KINDS = { decision: "decision", assumption: "assumption", "not done": "undone" };
 function parseNotes(all) {
   return bullets(section(all, /^Notes$/i)).map((text) => {
-    const m = text.match(/^(Decision|Assumption|Not done):\s*(.+)$/i);
-    return m ? { kind: KINDS[m[1].toLowerCase()], text: m[2] } : { kind: "note", text };
+    const m = text.match(/^(Decision|Assumption|Not done)(?:\s+(\d{4}-\d\d-\d\d))?(?:\s*\(([^)]*)\))?:\s*(.+)$/i);
+    if (!m) return { kind: "note", text };
+    const about = [m[2], m[3]].filter(Boolean).join(", ");
+    return { kind: KINDS[m[1].toLowerCase()], text: m[4] + (about && ` (${about})`) };
   });
 }
 
-// Rows of "| Risk | Impact | Mitigation |", without the header.
+// Rows of "| Risk | Impact | Mitigation |", without the header, and bullets.
 function parseRisks(all) {
   const rows = all.filter((l) => /^\s*\|/.test(l)), rule = rows.findIndex((l) => /^[\s|:-]+$/.test(l));
-  return rows.slice(rule + 1).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map(plain)).filter((c) => c[0])
+  const table = rows.slice(rule + 1).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map(plain)).filter((c) => c[0])
     .map(([risk, impact, fix]) => `${risk}${impact ? ` (${impact})` : ""}${fix ? `: ${fix}` : ""}`);
+  return [...table, ...bullets(all)];
 }
 
 // The plan's goal (first paragraph of its overview), decisions, open questions and risks.
