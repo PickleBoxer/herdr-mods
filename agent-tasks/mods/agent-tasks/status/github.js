@@ -110,7 +110,7 @@ export const SEARCHES = {
 };
 
 const QUERY = `query($q: String!) { search(type: ISSUE, first: 50, query: $q) { issueCount nodes {
-  ... on PullRequest { number title url isDraft reviewDecision mergeable headRefName
+  ... on PullRequest { number title url isDraft reviewDecision mergeable headRefName changedFiles additions deletions updatedAt
     latestOpinionatedReviews(first: 50, writersOnly: true) { nodes { state } }
     headRepository { nameWithOwner } repository { nameWithOwner } author { login }
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
@@ -133,6 +133,7 @@ const pull = (x) => ({
   repo: x.repository.nameWithOwner, source: x.headRepository?.nameWithOwner ?? null, number: x.number, title: x.title, url: x.url, author: x.author?.login ?? "ghost",
   branch: x.headRefName, draft: x.isDraft, review: reviewOf(x), conflicts: x.mergeable === "CONFLICTING",
   checks: CHECKS[x.commits.nodes[0]?.commit.statusCheckRollup?.state] ?? null,
+  files: x.changedFiles, add: x.additions, del: x.deletions, updated: Date.parse(x.updatedAt),
 });
 
 // What pullsArgs printed as { pulls, count, error }. Count is how many the search found, also those that weren't read.

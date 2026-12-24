@@ -164,7 +164,7 @@ test("a failed read keeps the last pull request and its time, a branch without o
 const node = (more = {}) => ({
   number: 42, title: "Export orders", url: "https://github.com/acme/shop/pull/42", isDraft: false, reviewDecision: "APPROVED",
   mergeable: "MERGEABLE", headRefName: "export", headRepository: { nameWithOwner: "ann/shop" }, repository: { nameWithOwner: "acme/shop" }, author: { login: "ann" },
-  commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] }, ...more,
+  changedFiles: 4, additions: 106, deletions: 1, updatedAt: "2026-01-01T10:00:00Z", commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] }, ...more,
 });
 const found = (nodes, issueCount = nodes.length, more = {}) =>
   ({ code: 0, stdout: JSON.stringify({ data: { search: { issueCount, nodes } }, ...more }), stderr: "" });
@@ -173,7 +173,7 @@ const offline = { code: 1, stdout: "", stderr: "direnv: loading .envrc\nerror co
 test("a search's pull requests", () => {
   assert.deepEqual(parsePulls(found([node()], 73)), { count: 73, error: null, pulls: [{
     repo: "acme/shop", source: "ann/shop", number: 42, title: "Export orders", url: "https://github.com/acme/shop/pull/42", author: "ann", branch: "export",
-    draft: false, review: "APPROVED", conflicts: false, checks: "passed" }] });
+    draft: false, review: "APPROVED", conflicts: false, checks: "passed", files: 4, add: 106, del: 1, updated: Date.UTC(2026, 0, 1, 10) }] });
   const pull = (more) => parsePulls(found([node(more)])).pulls[0];
   const checks = (statusCheckRollup) => pull({ commits: { nodes: [{ commit: { statusCheckRollup } }] } }).checks;
   assert.deepEqual(["FAILURE", "ERROR", "PENDING", "EXPECTED"].map((state) => checks({ state })), ["failed", "failed", "running", "running"]);

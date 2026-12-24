@@ -170,6 +170,11 @@ export default class Pulls {
           .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch"))
             .child(div().id("pull-branch").min_w(0).truncate().tooltip(x.branch).child(x.branch))))
         .child(h_flex().flex_wrap().gap(5).children(states(x).map(chip)))
+        // Herdr keeps the last pull requests in a file, so after an update they can be without these until the next read.
+        .when(Boolean(x.updated), (el) => el.child(h_flex().gap(14).text_size(11.5).text_color(t.dim)
+          .child(h_flex().gap(5).items_center().child(icon("file-text")).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
+            .child(div().text_color(t.ansi2).child(`+${x.add}`)).child(div().text_color(t.ansi1).child(`−${x.del}`)))
+          .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub").child(icon("clock")).child(ago(x.updated)))))
         .when(taskLink || Boolean(linked), (el) => el.child(h_flex().flex_wrap().gap(6)
           .when(taskLink, (el) => el.child(this.link(t, "pull-task", "tasks", "Task", task.title, () => showPanel("tasks", task.dir))))
           .when(Boolean(linked), (el) => el.child(this.link(t, "pull-issue", "linear", linked.issue.id,
