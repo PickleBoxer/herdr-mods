@@ -3,12 +3,13 @@
 // "status.pulls").
 
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, Button, InputState, Input } from "gpui-base";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, checking, exec, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
 import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { checkoutOf } from "../shared/pulls.js";
+import { workTabs } from "../shared/tabs.js";
 import { agentsOn, fixesPull, namedTask } from "../tasks/agents.js";
 import { pullTask } from "../tasks/branch.js";
 import { FolderTasks } from "../tasks/folder.js";
@@ -144,17 +145,10 @@ export default class Pulls {
         .child(div().flex_none().text_color(t[color]).child(text)));
   }
 
-  // To the same work in another panel, with that panel's icon in the tab bar.
-  link(t, id, glyph, label, tooltip, click) {
-    return Button.new(id).flex().h(26).px(9).gap(6).flex_none().items_center().rounded(7).border_1().border_color(t.border).text_size(12).cursor_pointer()
-      .hover((s) => s.bg(t.hover)).tooltip(tooltip).on_click(click)
-      .child(svg(`mods/agent-tasks/icons/${glyph}.svg`).size(12).flex_none().text_color(t.dim)).child(label);
-  }
-
   details(t, x, name) {
     const linked = pullIssue(x, shared("status.linear")), checkout = checkoutOf(x, this.checkouts), all = agentsHere();
     const tasks = this.tasks.list() ?? [], task = pullTask(x, tasks), onTask = task && agentsOn(tasks, this.tasks.checkouts, all).get(task.dir);
-    const agent = agentOn(x, checkout, this.checkouts, all, onTask), taskLink = Boolean(task) && hasPanel("tasks");
+    const agent = agentOn(x, checkout, this.checkouts, all, onTask);
     const place = workplaceOf(x, this.checkouts), jobs = place ? jobsFor(x, [agent, onTask, agentIn(place, this.checkouts, all)], place) : [];
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
@@ -162,11 +156,16 @@ export default class Pulls {
     // Like "Needs you" in Herdr's agents list.
     const chip = ({ icon: glyph, color, text }) => h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(t[color] + "26").text_color(t[color])
       .text_size(10.5).font_semibold().child(icon(glyph).when(glyph === "spinner", (el) => el.spin(900))).child(text);
-    return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border)
-      .child(v_flex().px(14).py(12).gap(10)
+    const tabs = workTabs(t, [
+      task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
+      linked && { panel: "linear", label: linked.issue.id, click: () => openIssue(linked.issue.id, linked.issue.url),
+        tooltip: `${linked.issue.title} · ${linked.issue.state} (${{ attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" }[linked.by]})` },
+      { panel: "pulls", label: name },
+    ].filter(Boolean));
+    return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border).child(tabs)
+      .child(v_flex().px(14).pt(10).pb(12).gap(10)
         .child(v_flex().gap(4)
-          .child(h_flex().gap(8).items_start().line_height("18px").child(div().flex_1().min_w(0).font_medium().child(x.title))
-            .child(div().flex_none().text_size(11.5).text_color(t.dim).child(name)))
+          .child(div().line_height("18px").font_medium().child(x.title))
           .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch"))
             .child(div().id("pull-branch").min_w(0).truncate().tooltip(x.branch).child(x.branch))))
         .child(h_flex().flex_wrap().gap(5).children(states(x).map(chip)))
@@ -174,12 +173,7 @@ export default class Pulls {
         .when(Boolean(x.updated), (el) => el.child(h_flex().gap(14).text_size(11.5).text_color(t.dim)
           .child(h_flex().gap(5).items_center().child(icon("file-text")).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
             .child(div().text_color(t.ansi2).child(`+${x.add}`)).child(div().text_color(t.ansi1).child(`−${x.del}`)))
-          .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub").child(icon("clock")).child(ago(x.updated)))))
-        .when(taskLink || Boolean(linked), (el) => el.child(h_flex().flex_wrap().gap(6)
-          .when(taskLink, (el) => el.child(this.link(t, "pull-task", "tasks", "Task", task.title, () => showPanel("tasks", task.dir))))
-          .when(Boolean(linked), (el) => el.child(this.link(t, "pull-issue", "linear", linked.issue.id,
-            `${linked.issue.title} · ${linked.issue.state} (${{ attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" }[linked.by]})`,
-            () => openIssue(linked.issue.id, linked.issue.url)))))))
+          .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub").child(icon("clock")).child(ago(x.updated))))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}`,

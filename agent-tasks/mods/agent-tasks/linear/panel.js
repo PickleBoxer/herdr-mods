@@ -6,6 +6,7 @@ import { agents, checking, exec, notify, run, setShared, shared, spaces, termina
 import { listed } from "../pulls/pulls.js";
 import { ago } from "../shared/ago.js";
 import { hasPanel, openPull, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { workTabs } from "../shared/tabs.js";
 import { startTab } from "../tasks/agents.js";
 import { FolderTasks } from "../tasks/folder.js";
 import { CREATE, issueTask, newTask } from "../tasks/tasks.js";
@@ -117,12 +118,6 @@ export default class Linear {
       .when(Boolean(agent) && agent.status !== "idle", (el) => el.child(this.agentMark(t, issue, agent)));
   }
 
-  // To the same work in another panel, with that panel's icon in the tab bar, as in the PRs panel.
-  link(t, id, glyph, tooltip, click) {
-    return Button.new(id).flex().h(26).px(9).gap(6).flex_none().items_center().rounded(7).border_1().border_color(t.border).text_size(12).cursor_pointer()
-      .hover((s) => s.bg(t.hover)).tooltip(tooltip).on_click(click).child(svg(`mods/agent-tasks/icons/${glyph}.svg`).size(12).flex_none().text_color(t.dim));
-  }
-
   details(t, issue) {
     const agent = issueAgent(issue, labelledAgents()), tasks = this.tasks.list(), task = issueTask(issue, tasks ?? []);
     const pull = pullMark(issue, listed(shared("status.pulls")), this.data());
@@ -135,20 +130,19 @@ export default class Linear {
       .child(task ? "Start agent" : "Create task");
     const chip = (color, text) => h_flex().h(20).px(6).flex_none().items_center().rounded(5).bg(color + "26").text_color(color)
       .text_size(10.5).font_semibold().child(text);
-    const taskLink = Boolean(task) && hasPanel("tasks");
-    return v_flex().id("issue-details").flex_none().border_t(1).border_color(t.border)
-      .child(v_flex().px(14).py(12).gap(10)
+    const tabs = workTabs(t, [
+      task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
+      { panel: "linear", label: issue.id },
+      pull && { panel: "pulls", label: pull.number, tooltip: `Show ${pull.name}`, click: () => openPull(pull.url), status: pull.text, color: t[pull.color] },
+    ].filter(Boolean));
+    return v_flex().id("issue-details").flex_none().border_t(1).border_color(t.border).child(tabs)
+      .child(v_flex().px(14).pt(10).pb(12).gap(10)
         .child(v_flex().gap(4)
-          .child(h_flex().gap(8).items_start().line_height("18px").child(div().flex_1().min_w(0).font_medium().child(issue.title))
-            .child(div().flex_none().text_size(11.5).text_color(t.dim).child(issue.id)))
+          .child(div().line_height("18px").font_medium().child(issue.title))
           .when(Boolean(issue.branch), (el) => el.child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
             .child(div().id("issue-branch").min_w(0).truncate().tooltip(issue.branch).child(issue.branch)))))
         .child(h_flex().flex_wrap().gap(5).child(chip(stateColor(issue), issue.state))
-          .when(Boolean(PRIORITY[issue.priority]), (el) => el.child(chip(t[{ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted"], PRIORITY[issue.priority]))))
-        .when(taskLink || Boolean(pull), (el) => el.child(h_flex().flex_wrap().gap(6)
-          .when(taskLink, (el) => el.child(this.link(t, "issue-task", "tasks", task.title, () => showPanel("tasks", task.dir)).child("Task")))
-          .when(Boolean(pull), (el) => el.child(this.link(t, "issue-pull", "pulls", `Show ${pull.name}`, () => openPull(pull.url)).child(pull.number)
-            .when(Boolean(pull.text), (el) => el.child(div().text_size(11.5).text_color(t[pull.color]).child(pull.text))))))))
+          .when(Boolean(PRIORITY[issue.priority]), (el) => el.child(chip(t[{ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted"], PRIORITY[issue.priority])))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border)
         .child(h_flex().gap(8)
           .child(h_flex().id("issue-open").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
