@@ -127,6 +127,16 @@ test("the state of a branch's pull request", () => {
   assert.equal(pr([run("test", "TIMED_OUT"), run("lint")]).state, "failed");
   // Run again: only the last run counts, in any order.
   assert.equal(pr([run("test", "SUCCESS", "2026-01-01T11:00:00Z"), run("test", "FAILURE")]).state, "passed");
+  // Cancelled because a later run of the workflow took over, which names its matrix jobs. Actions puts the run in the address.
+  const of = (id, check) => ({ ...check, detailsUrl: `https://github.com/acme/shop/actions/runs/${id}/job/1` });
+  const cancelled = of(100, run("tests", "CANCELLED"));
+  assert.equal(pr([cancelled, of(101, run("tests (1)", "SUCCESS"))]).state, "passed");
+  assert.equal(pr([cancelled, of(101, run("tests (1)"))]).state, "running");
+  assert.equal(pr([cancelled, of(101, run("tests (1)", "FAILURE"))]).state, "failed");
+  assert.equal(pr([cancelled, of(100, run("lint", "SUCCESS"))]).state, "failed", "no later run");
+  assert.equal(pr([cancelled, of(99, run("lint", "SUCCESS"))]).state, "failed", "only an earlier run");
+  assert.equal(pr([cancelled, of(101, { ...run("lint", "SUCCESS"), workflowName: "docs" })]).state, "failed", "another workflow");
+  assert.equal(pr([of(100, run("tests", "FAILURE")), of(101, run("lint", "SUCCESS"))]).state, "failed", "only cancelled ones are replaced");
   // Commit statuses from other CI.
   assert.equal(pr([{ context: "ci/circle", state: "PENDING" }]).state, "running");
   assert.equal(pr([{ context: "ci/circle", state: "ERROR" }]).state, "failed");

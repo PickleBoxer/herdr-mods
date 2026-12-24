@@ -67,12 +67,20 @@ function ownPulls(branch, part) {
   })).sort((a, b) => b.number - a.number);
 }
 
+// The number of the Actions run a check is in, or null for other checks. Later runs have higher ones.
+const runOf = (check) => Number(check.detailsUrl?.match(/\/actions\/runs\/(\d+)/)?.[1]) || null;
+
+// Whether a check was cancelled and its workflow ran again later. The later run can have other names for its checks:
+// a matrix job that was cancelled before it started is "tests", and "tests (1)" after.
+const replaced = (check, checks) => check.conclusion === "CANCELLED" && Boolean(runOf(check))
+  && checks.some((x) => x.workflowName === check.workflowName && runOf(x) > runOf(check));
+
 // A pull request as { number, url, state }. State is merged or closed, else its checks: failed, running, passed,
-// or null without checks. A check that ran again counts once, with its last run.
+// or null without checks. A check that ran again counts once, with its last run, and a replaced one doesn't count.
 function withState({ number, url, state, statusCheckRollup }) {
   if (state !== "OPEN") return { number, url, state: state.toLowerCase() };
-  const last = new Map();
-  for (const check of statusCheckRollup ?? []) {
+  const last = new Map(), checks = statusCheckRollup ?? [];
+  for (const check of checks.filter((x) => !replaced(x, checks))) {
     const id = JSON.stringify([check.workflowName, check.name ?? check.context]), old = last.get(id);
     if (!old || (check.startedAt ?? "") >= (old.startedAt ?? "")) last.set(id, check);
   }
