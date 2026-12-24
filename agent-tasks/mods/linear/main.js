@@ -2,7 +2,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, knownAgents, notify, run, setShared, shared, spaces, theme } from "herdr";
+import { checking, exec, knownAgents, notify, run, setShared, shared, spaces, theme } from "herdr";
 import { TABS, ago, filtered, inTab, shownIssue, startTab } from "./issues.js";
 
 const OPEN_URL = 'open "$1" || xdg-open "$1"';
@@ -15,6 +15,7 @@ export default class Linear extends View {
     this.starting = false;
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
+    if (checking()) return;
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
   }
 

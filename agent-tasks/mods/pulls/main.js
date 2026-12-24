@@ -36,8 +36,8 @@ export default class Pulls extends View {
     this.checkouts = []; // Of the repos with an open pane, on the shown space's machine.
     this.repos = {}; // The repos of each folder's remotes, from parseRepos. Null when they can't be read.
     this.starting = false;
-    cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
     if (checking()) return;
+    cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
     // Polled: a checkout can switch branches at any time.
     cx.timer.every(POLL, (cx) => this.readCheckouts(cx));
   }
