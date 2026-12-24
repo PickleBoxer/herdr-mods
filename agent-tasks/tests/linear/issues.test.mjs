@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, filtered, inTab, issueAgent, shownIssue, sorted } from "../../mods/agent-tasks/linear/issues.js";
+import { filtered, grouped, issueAgent, kindOf, shownIssue, sorted, startsOpen } from "../../mods/agent-tasks/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -14,27 +14,41 @@ test("started first, backlog and unknown types last, states together, urgent bef
   ])), ["A-7", "A-8", "A-5", "A-4", "A-6", "A-3", "A-2", "A-1"]);
 });
 
-test("every issue is in All and in one other tab", () => {
-  const tabs = (type) => TABS.map(([id]) => id).filter((id) => inTab({ type }, id));
-  assert.deepEqual(["started", "unstarted", "triage", "backlog", "new"].map(tabs),
-    [["all", "started"], ["all", "unstarted"], ["all", "later"], ["all", "later"], ["all", "later"]]);
+test("in progress before in review before blocked, by the state's name, also when a blocked one is more urgent", () => {
+  assert.deepEqual(ids(sorted([issue("A-1", "Blocked", "started", 1), issue("A-2", "In Review", "started", 2), issue("A-3", "In Progress", "started")])),
+    ["A-3", "A-2", "A-1"]);
 });
 
-test("filters by tab and by words in the key, title or state", () => {
+test("only the state's type and, for started ones, its name decide the kind", () => {
+  const kinds = [["In Progress", "started"], ["Code review", "started"], ["Blocked by supplier", "started"], ["Todo", "unstarted"], ["Blocked", "backlog"], ["Triage", "triage"], ["Odd", "new"]];
+  assert.deepEqual(kinds.map(([state, type]) => kindOf({ state, type })), ["active", "review", "blocked", "todo", "later", "later", "later"]);
+  assert.deepEqual(kinds.map(([state, type]) => startsOpen({ state, type })), [true, true, false, true, false, false, false]);
+});
+
+test("filters by words in the key, title or state", () => {
   const list = [issue("ENG-1", "In Progress", "started", 0, "Export orders as CSV"), issue("ENG-2", "Todo", "unstarted", 0, "Export invoices")];
-  assert.deepEqual(ids(filtered(list, "all", "")), ["ENG-1", "ENG-2"]);
-  assert.deepEqual(ids(filtered(list, "all", " csv  EXPORT ")), ["ENG-1"]);
-  assert.deepEqual(ids(filtered(list, "all", "eng-2")), ["ENG-2"]);
-  assert.deepEqual(ids(filtered(list, "all", "progress")), ["ENG-1"]);
-  assert.deepEqual(ids(filtered(list, "unstarted", "export")), ["ENG-2"]);
+  assert.deepEqual(ids(filtered(list, "")), ["ENG-1", "ENG-2"]);
+  assert.deepEqual(ids(filtered(list, " csv  EXPORT ")), ["ENG-1"]);
+  assert.deepEqual(ids(filtered(list, "eng-2")), ["ENG-2"]);
+  assert.deepEqual(ids(filtered(list, "progress")), ["ENG-1"]);
 });
 
-test("shows the picked issue, else the first, and none when closed", () => {
-  const list = [issue("ENG-1"), issue("ENG-2")];
-  assert.equal(shownIssue(list, "u-ENG-2").id, "ENG-2");
-  assert.equal(shownIssue(list, undefined).id, "ENG-1");
-  assert.equal(shownIssue(list, "u-ENG-9").id, "ENG-1");
-  assert.equal(shownIssue(list, null), null);
+test("groups by state, unfolded as the person chose, else by kind, and all while filtering", () => {
+  const list = [issue("A-1", "In Progress", "started"), issue("A-2", "Blocked", "started"), issue("A-3", "Todo", "unstarted"), issue("A-4", "Todo", "unstarted")];
+  const shown = (...args) => grouped(list, ...args).map((g) => [g.state, g.open, ids(g.issues)]);
+  assert.deepEqual(shown(new Map(), ""), [["In Progress", true, ["A-1"]], ["Blocked", false, ["A-2"]], ["Todo", true, ["A-3", "A-4"]]]);
+  assert.deepEqual(shown(new Map([["Blocked", true], ["Todo", false]]), "").map((x) => x[1]), [true, true, false]);
+  assert.deepEqual(shown(new Map([["Todo", false]]), " a ").map((x) => x[1]), [true, true, true]);
+  assert.equal(shown(new Map(), "  ")[1][1], false);
+});
+
+test("shows the picked issue, also in a folded state, else the first unfolded one, and none when closed", () => {
+  const groups = [{ open: false, issues: [issue("ENG-1")] }, { open: true, issues: [issue("ENG-2"), issue("ENG-3")] }];
+  assert.equal(shownIssue(groups, "u-ENG-3").id, "ENG-3");
+  assert.equal(shownIssue(groups, "u-ENG-1").id, "ENG-1");
+  assert.equal(shownIssue(groups, undefined).id, "ENG-2");
+  assert.equal(shownIssue(groups, "u-ENG-9").id, "ENG-2");
+  assert.equal(shownIssue(groups, null), null);
   assert.equal(shownIssue([], undefined), null);
 });
 

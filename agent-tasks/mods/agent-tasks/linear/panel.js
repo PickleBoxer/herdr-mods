@@ -1,19 +1,21 @@
 // The Linear panel: your open issues, and the details of the picked one. The status mod reads them (shared "status.linear").
 
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { v_flex, h_flex, Button, InputState, Input } from "gpui-base";
 import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme } from "herdr";
-import { listed } from "../pulls/pulls.js";
+import { listed, status } from "../pulls/pulls.js";
 import { ago } from "../shared/ago.js";
 import { hasPanel, openPull, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { issuePull } from "../shared/issues.js";
 import { startTab } from "../tasks/agents.js";
 import { FolderTasks } from "../tasks/folder.js";
 import { CREATE, issueTask, newTask } from "../tasks/tasks.js";
-import { TABS, filtered, inTab, issueAgent, shownIssue } from "./issues.js";
+import { filtered, grouped, issueAgent, kindOf, shownIssue } from "./issues.js";
 
 const POLL = 10_000;
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
+const COLOR = { active: "working", review: "accent", blocked: "muted" }; // Of the started kinds, from kindOf.
+const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 
 // On every machine, because an issue belongs to none.
 function labelledAgents() {
@@ -23,7 +25,7 @@ function labelledAgents() {
 
 export default class Linear {
   init(cx) {
-    this.tab = "all";
+    this.folds = new Map(); // What the person folded (false) or unfolded (true), by state.
     this.picked = undefined; // An issue's UUID. Undefined shows the first issue's details, null none.
     this.starting = false;
     this.creating = false;
@@ -83,24 +85,38 @@ export default class Linear {
       .child(svg("mods/agent-tasks/icons/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
   }
 
-  tabs(t, issues) {
-    return h_flex().flex_none().px(8).py(6).gap(2).children(TABS.map(([id, label]) => h_flex().id(`linear-tab-${id}`).h(26).px(8).gap(5)
-      .items_center().rounded(7).text_size(12).cursor_pointer().text_color(this.tab === id ? t.foreground : t.muted)
-      .when(this.tab === id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { this.tab = id; cx.notify(); })
-      .child(label).child(div().text_size(11).text_color(t.dim).child(String(issues.filter((x) => inTab(x, id)).length)))));
+  // Like a section of Herdr's agents list. Doesn't fold while the filter has text, because that shows every match.
+  heading(t, { state, open, issues }) {
+    const color = COLOR[kindOf(issues[0])], dot = div().size(7).rounded_full(), folds = !this.input.value().trim();
+    return h_flex().id(`linear-state-${state}`).h(28).mt(4).px(8).gap(7).flex_none().items_center().rounded(7).text_size(12)
+      .when(folds, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.folds.set(state, !open); cx.notify(); }))
+      .child(h_flex().w(14).flex_none().justify_center().child(color ? dot.bg(t[color]) : dot.border(1.5).border_color(t.idle ?? t.dim)))
+      .child(div().min_w(0).truncate().font_medium().child(state)).child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(issues.length)))
+      .child(div().flex_1()).when(folds, (el) => el.child(icon(open ? "chevron-down" : "chevron-right").text_color(t.dim)));
   }
 
-  issue(t, issue, shown) {
-    const priority = PRIORITY[issue.priority];
-    return v_flex().id(`issue-${issue.id}`).h(46).px(8).gap(2).flex_none().justify_center().rounded(7).cursor_pointer()
+  // As in the Tasks panel.
+  agentMark(t, issue, agent) {
+    const mark = Button.new(`issue-agent-${issue.id}`).flex().h(18).flex_none().items_center().rounded(5).cursor_pointer().tooltip("Go to the agent")
+      .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); });
+    if (agent.status === "working") return mark.px(3).hover((s) => s.bg(t.hover)).child(icon("spinner").text_color(t.working).spin(900));
+    const color = agent.status === "blocked" ? t.blocked : t.done;
+    return mark.px(6).bg(color + "26").text_color(color).text_size(10.5).font_semibold().hover((s) => s.bg(color + "38"))
+      .child(agent.status === "blocked" ? "Needs you" : "Finished");
+  }
+
+  // The pull request's number has the color of its status in the PRs panel. Dim when that doesn't list it.
+  issue(t, issue, shown, pulls, all) {
+    const pull = issuePull(issue, pulls, this.data()), open = pulls.find((x) => x.url === pull?.url), agent = issueAgent(issue, all);
+    return h_flex().id(`issue-${issue.id}`).h(30).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer()
       .when(shown, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).tooltip(issue.title)
       .on_click((_e, cx) => { this.picked = shown ? null : issue.uuid; cx.notify(); })
-      .child(div().truncate().child(issue.title))
-      .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(issue.id).child("·")
-        .child(div().min_w(0).truncate().when(issue.type === "started", (el) => el.text_color(t.working)).child(issue.state))
-        .when(Boolean(priority), (el) => el.child("·")
-          .child(div().flex_none().when(issue.priority === 1, (el) => el.text_color(t.blocked)).child(priority))));
+      .child(div().w(66).flex_none().truncate().text_size(11.5).text_color(t.dim).child(issue.id))
+      .child(div().flex_1().min_w(0).truncate().child(issue.title))
+      .when([1, 2].includes(issue.priority), (el) => el.child(div().flex_none().text_size(11.5)
+        .when(issue.priority === 1, (el) => el.text_color(t.blocked)).child(PRIORITY[issue.priority])))
+      .when(Boolean(pull), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[open ? status(open)[1] : "dim"]).child(`#${pull.name.split("#")[1]}`)))
+      .when(Boolean(agent) && agent.status !== "idle", (el) => el.child(this.agentMark(t, issue, agent)));
   }
 
   details(t, issue) {
@@ -138,17 +154,23 @@ export default class Linear {
 
   render(cx) {
     this.tasks.follow(cx);
-    takePick(cx, "linear", (uuid) => { this.tab = "all"; this.input.set_value(""); this.picked = uuid; });
+    takePick(cx, "linear", (uuid) => {
+      const state = this.data()?.issues?.find((x) => x.uuid === uuid)?.state;
+      if (state) this.folds.set(state, true);
+      this.input.set_value("");
+      this.picked = uuid;
+    });
     const t = theme(), data = this.data(), issues = data?.issues ?? [];
-    const list = filtered(issues, this.tab, this.input.value()), shown = shownIssue(list, this.picked);
+    const text = this.input.value(), list = filtered(issues, text), groups = grouped(list, this.folds, text), shown = shownIssue(groups, this.picked);
+    const pulls = listed(shared("status.pulls")), all = labelledAgents();
     const message = !data ? "Loading issues…" : !data.key ? "No LINEAR_API_KEY in this folder"
       : data.error ? null : !issues.length ? "No open issues assigned to you" : !list.length ? "No matching issues" : null;
     return v_flex().id("linear").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .child(h_flex().flex_none().mx(8).mt(8).gap(4).items_center().child(this.filter(t)).child(this.refresh(t))).child(this.tabs(t, issues))
-      .child(v_flex().id("issue-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6).gap(2)
+      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(4).items_center().child(this.filter(t)).child(this.refresh(t)))
+      .child(v_flex().id("issue-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
         .when(Boolean(data?.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked).child(`Cannot read Linear: ${data.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message)))
-        .children(list.map((x) => this.issue(t, x, x === shown)))
+        .children(groups.flatMap((g) => [this.heading(t, g), ...(g.open ? g.issues.map((x) => this.issue(t, x, x === shown, pulls, all)) : [])]))
         // Also without a match: the issue can be among those left out.
         .when(Boolean(data?.more), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.dim)
           .child(`You have more open issues. Only ${issues.length} are read, and the filter only searches those.`))))

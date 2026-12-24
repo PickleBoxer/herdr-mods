@@ -4,30 +4,44 @@
 import { mostUrgent } from "../shared/agent.js";
 import { isIssue } from "../shared/issues.js";
 
-const TYPES = ["started", "unstarted", "triage", "backlog"];
-const rank = (type) => TYPES.includes(type) ? TYPES.indexOf(type) : TYPES.length;
+// What a state means here. Linear has no type for in review or blocked, so those go by the state's name.
+export function kindOf({ state, type }) {
+  if (type === "started") return /block/i.test(state) ? "blocked" : /review/i.test(state) ? "review" : "active";
+  return type === "unstarted" ? "todo" : "later";
+}
 
-export const TABS = [["all", "All"], ["started", "Active"], ["unstarted", "Todo"], ["later", "Later"]];
-// Later has every other type, so an unknown one still shows in a tab.
-export const inTab = ({ type }, tab) => tab === "all" || (tab === "later" ? !["started", "unstarted"].includes(type) : type === tab);
+// Those with something to do now start unfolded.
+export const startsOpen = (issue) => ["active", "review", "todo"].includes(kindOf(issue));
 
-// Started states first and backlog last, each state together, in each the most urgent first. Priority 0 is none.
+const KINDS = ["active", "review", "blocked", "todo", "later"], LATER = ["triage", "backlog"];
+const rank = (issue) => KINDS.indexOf(kindOf(issue)) * 10 + (LATER.includes(issue.type) ? LATER.indexOf(issue.type) : LATER.length);
+
+// By kind, with backlog and unknown types last, each state together, in each the most urgent first. Priority 0 is none.
 export function sorted(issues) {
   const states = new Map();
-  for (const issue of issues.toSorted((a, b) => rank(a.type) - rank(b.type) || (a.priority || 5) - (b.priority || 5)))
+  for (const issue of issues.toSorted((a, b) => rank(a) - rank(b) || (a.priority || 5) - (b.priority || 5)))
     states.set(issue.state, [...(states.get(issue.state) ?? []), issue]);
   return [...states.values()].flat();
 }
 
-// The tab's issues with every word of the text in their key, title or state.
-export function filtered(issues, tab, text) {
+// The issues with every word of the text in their key, title or state.
+export function filtered(issues, text) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return sorted(issues).filter((x) => inTab(x, tab)
-    && words.every((word) => `${x.id} ${x.title} ${x.state}`.toLowerCase().includes(word)));
+  return sorted(issues).filter((x) => words.every((word) => `${x.id} ${x.title} ${x.state}`.toLowerCase().includes(word)));
 }
 
-// The issue whose details show: the picked one, by its UUID, else the first. None when the person closed them (null).
-export const shownIssue = (list, picked) => picked === null ? null : list.find((x) => x.uuid === picked) ?? list[0] ?? null;
+// Sorted issues as { state, open, issues }, one for each state. Folds has the states that the person unfolded (true) or
+// folded (false). With a filter text all are open, so no match hides.
+export function grouped(list, folds, text) {
+  const groups = new Map();
+  for (const x of list) groups.set(x.state, [...(groups.get(x.state) ?? []), x]);
+  return [...groups].map(([state, issues]) => ({ state, open: Boolean(text.trim()) || (folds.get(state) ?? startsOpen(issues[0])), issues }));
+}
+
+// The issue whose details show: the picked one, by its UUID, else the first unfolded one. None when the person closed them
+// (null).
+export const shownIssue = (groups, picked) => picked === null ? null
+  : groups.flatMap((g) => g.issues).find((x) => x.uuid === picked) ?? groups.find((g) => g.open)?.issues[0] ?? null;
 
 // The agent on an issue, or null. Agents are { address, status, since, issue }, with issue the terminal's "issue" label:
 // a UUID, or a key when it started before the UUID.
