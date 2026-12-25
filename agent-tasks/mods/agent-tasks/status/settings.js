@@ -1,19 +1,19 @@
-// Reads and changes the settings file, agent-tasks.json. It has only what the person changed, so new defaults still
-// reach the rest. No Herdr imports, so node can test it.
+// Reads and changes the settings file, agent-tasks.json.
+// No Herdr imports, so node can test it.
 //
+// The file has only what the person changed, so new defaults still reach the rest:
 //   { "prompts": { "<id>": "..." }, "agent": "<key>", "flags": { "<key>": "--a b" }, "editBeforeStart": true }
 
 const isObject = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const texts = (x) => Object.fromEntries(Object.entries(isObject(x) ? x : {}).filter(([, text]) => typeof text === "string"));
 
-// The whole file, also what this version doesn't know. Throws when it's broken, so nobody overwrites it.
+// Keeps what this version doesn't know. Throws when the file is broken, so nobody overwrites it.
 function read(text) {
   const file = text === null ? {} : JSON.parse(text);
   if (!isObject(file)) throw new Error("The settings file must have a JSON object");
   return file;
 }
 
-// Splits flags at spaces, but not inside quotes. No other shell syntax, because no shell runs them.
 export function splitFlags(text) {
   const found = [];
   let word = null, quote = null;
@@ -34,8 +34,8 @@ export function parseSettings(text) {
     args: Object.fromEntries(Object.entries(all).map(([key, x]) => [key, splitFlags(x)])) };
 }
 
-// The file's new text with this change: { prompts, agent, flags, editBeforeStart }, each optional. Null removes an
-// agent, a prompt or an agent's flags. Throws when the result can't be used.
+// Returns the file's new text. Each part of the change is optional, and null removes an agent, a prompt or an agent's
+// flags. Throws when the result can't be used.
 export function patched(text, { prompts, agent, flags, editBeforeStart }) {
   const file = read(text);
   const merged = (old, change) => Object.fromEntries(Object.entries({ ...(isObject(old) ? old : {}), ...change }).filter(([, x]) => x !== null));

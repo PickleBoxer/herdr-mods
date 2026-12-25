@@ -108,11 +108,13 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 - **Age text:** redraw once a minute even when the files are the same.
 - **Code fences:** skip them when parsing. They can hold example checkboxes.
 - **New files in the diff:** add them with `--intent-to-add` to a copy of the index (`GIT_INDEX_FILE`), never to the repo's own.
-- **`gh` account:** mods don't run in a shell, so they miss a `GH_TOKEN` that direnv sets per folder. Run `gh` through `direnv exec .` when that works, else plain.
+- **`gh` account and Linear key:** mods don't run in a shell, so they miss a `GH_TOKEN` or `LINEAR_API_KEY` that direnv sets per folder. Run `gh` and the Linear request through `direnv exec .` when that works, else plain.
 - **Mergeable:** GitHub answers `UNKNOWN` while it works that out. Only `CONFLICTING` is a conflict.
 - **`status`:** a mod only runs in a layout that shows it. Without its block, no pull requests or Linear button show, and the PRs panel keeps loading.
 - **Linear key:** pass it to `curl` through stdin, because other users can see a program's arguments. Never put it in shared state, which Herdr saves to a file.
 - **Linear filters:** an issue filter with both keys and attachment addresses takes Linear more than 30 seconds. Read the attachments on their own.
+- **Linear issues by key:** read them with a filter. One unknown key in `issue(id:)` fails the whole request.
+- **Other folders' issue keys:** don't send them with the focused folder's Linear key, because they can belong to another Linear workspace.
 - **`agent-tabs`:** compare it with `sheet-tabs` after a Herdr update.
 - **Hook:** it sets no label when the command doesn't contain the task's folder name, or when a shell command changes a `todo.md` in another repo.
 - **Limits:** the first 64 KB of each file. Windows needs WSL.

@@ -1,5 +1,4 @@
 // Reads what several views show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
-// It only runs while a layout shows it: layouts/tasks.json has it in the bottom row.
 //
 //   shared("status.linear")   { key, issues, named, attached, more, error, at, cwd, on }: Linear issues, read with the key of the
 //                             focused folder, cwd on machine on. At is when Linear last
@@ -33,7 +32,6 @@ import { parseSettings, patched } from "./settings.js";
 
 const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000, PULLS_POLL = 180_000;
 
-// What the last refresh was for: the focused folder and what views want.
 const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.linear.want.pulls"), shared("status.github.want"), shared("status.refresh"), shared("status.settings.update")?.at]); };
 
 // Setting a shared value redraws every mod, so only when it changed.
@@ -55,7 +53,6 @@ export default class Status {
     this.refresh(cx);
   }
 
-  // The command agent-tasks.settings, from the palette. Here, because this view always shows and mod.open can't pass props.
   openSettings(cx) {
     cx.spawn(async () => {
       let open = null;
@@ -80,8 +77,7 @@ export default class Status {
     this.showProgress();
   }
 
-  // Saves the dialog's update when there is a new one, then shares what the file has. Also on every poll, because the
-  // person can edit the file.
+  // Also runs on every poll, because the person can edit the file.
   syncSettings(cx) {
     if (this.syncing) return;
     this.syncing = true;
@@ -132,7 +128,6 @@ export default class Status {
     if (!cwd) return;
     const id = JSON.stringify([on, cwd]), last = this.linear.get(id);
     publish("status.linear", last?.value ?? null);
-    // Another folder's keys can belong to another Linear workspace, so they aren't sent.
     const wants = [shared("status.linear.want"), shared("status.linear.want.pulls")].filter((x) => x?.at === id);
     const all = (name) => wants.some((x) => x[name]) ? [...new Set(wants.flatMap((x) => x[name] ?? []))] : last?.[name] ?? [];
     const ids = all("ids"), urls = all("urls");
@@ -143,7 +138,6 @@ export default class Status {
     cx.spawn(async () => {
       const r = await exec("sh", linearArgs(ids, urls), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
       const value = parseLinear(r);
-      // After an error, the last issues are still useful.
       next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [],
         attached: value.attached ?? next.value?.attached ?? [], more: value.more ?? next.value?.more ?? false, at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
       next.running = false;
@@ -172,8 +166,7 @@ export default class Status {
     });
   }
 
-  // Also runs when the focus moves or a view wants more. The issues must follow the focus at once, because agents
-  // start in their folder.
+  // The issues must follow the focus at once, because agents start in their folder.
   render(cx) {
     if (!checking() && window()?.visible !== false && wanted() !== this.shown) cx.spawn(async (cx) => this.refresh(cx));
     return div();
