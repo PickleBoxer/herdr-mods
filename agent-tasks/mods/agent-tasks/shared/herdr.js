@@ -23,6 +23,12 @@ export function visible(panel) {
   return shownIn(layout(), panel) ?? false;
 }
 
+// Calls run(cx) every ms milliseconds while the panel shows. With null for the panel it always does, for the status view,
+// which never shows. Starts nothing during herdr-app check, which warns about timers that still run.
+export function every(cx, panel, ms, run) {
+  if (!checking()) cx.timer.every(ms, (cx) => { if (panel === null || visible(panel)) run(cx); });
+}
+
 export const openUrl = (url) => exec("sh", ["-c", 'open "$1" || xdg-open "$1"', "sh", url]);
 
 // What a link asks another panel to pick, as { panel, pick }. That panel clears it.

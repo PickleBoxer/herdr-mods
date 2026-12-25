@@ -7,7 +7,7 @@ import { v_flex, h_flex, InputState } from "gpui-base";
 import { agents, checking, exec, panes, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick, visible } from "../shared/herdr.js";
+import { every, hasPanel, openIssue, openUrl, showPanel, startAgent, takePick, visible } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { inTab, listed, status } from "../shared/pulls.js";
 import { isDue } from "../shared/show.js";
@@ -49,10 +49,9 @@ export default class Pulls {
     this.tasks = new FolderTasks("pulls", POLL, () => shared("status.pulls"));
     this.readAt = 0; // When the last read of the checkouts started.
     this.starting = false;
-    if (checking()) return;
-    cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
+    every(cx, "pulls", 60_000, (cx) => cx.notify()); // "5m ago" moves on.
     // Polled: a checkout can switch branches at any time.
-    cx.timer.every(POLL, (cx) => { this.readCheckouts(cx); this.tasks.read(cx); });
+    every(cx, "pulls", POLL, (cx) => { this.readCheckouts(cx); this.tasks.read(cx); });
   }
 
   // What the last read was for: another machine or folder needs a new one.
