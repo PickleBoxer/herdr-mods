@@ -1,7 +1,7 @@
 // Whether a panel of this mod shows and must read, and how to get to another one.
 // No Herdr imports, so node can test it.
 
-// The commands, as [name, args], that make a layout tree show a panel. Null when the layout doesn't have it.
+// Returns the commands to run as [name, args], or null when the layout doesn't have the panel.
 export function stepsTo(node, panel) {
   if (!node) return null;
   const own = node.hidden ? [["layout.show", { id: node.id }]] : [];
@@ -15,8 +15,8 @@ export function stepsTo(node, panel) {
   return null;
 }
 
-// Whether a layout tree shows a panel of this mod: true, false (hidden, or behind another child of a stack),
-// or null when the layout doesn't have it (it's a pane or an overlay then). Without the prop it is the Tasks panel.
+// False when the panel is hidden or behind another child of a stack. Null when the layout doesn't have it: it's a pane
+// or an overlay then.
 export function shownIn(node, panel) {
   if (!node) return null;
   const active = node.type === "stack" ? node.active ?? node.children?.[0]?.id : null;
@@ -28,6 +28,5 @@ export function shownIn(node, panel) {
   return found.length ? !node.hidden && found.includes(true) : null;
 }
 
-// Whether a panel that shows must read what it wants: when the last read was for something else, or started longer than
-// the poll ago, as after the panel was hidden. At is when it started, so a read that fails isn't due again at once.
+// At is when the last read started, so a read that fails isn't due again at once.
 export const isDue = (want, read, at, poll, now = Date.now()) => want !== read || now - at > poll;

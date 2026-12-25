@@ -10,9 +10,7 @@ const LAST_TURN = 30 * 60_000;
 const started = (terminal) => terminal?.argv?.join(" ")
   .match(/(Continue|Fix CI for|Address review for|Resolve conflicts for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
 
-// The task an agent's terminal names, as { slug, checkout }, or null. It is in its "task" label, the task's full
-// folder, set by the Claude Code hook (hooks/herdr-task.sh) or by the agent, else in the message that startTab or the
-// PRs panel started it with. Checkout is null when that has only the folder's name.
+// Returns { slug, checkout }, or null. Checkout is null when the terminal names only the task's folder name.
 export function namedTask(terminal) {
   const label = terminal?.labels?.task;
   if (label) {
@@ -23,24 +21,20 @@ export function namedTask(terminal) {
   return slug ? { slug, checkout: checkout ?? null } : null;
 }
 
-// Whether the PRs panel started the agent on the task's pull request, and it is still on that task.
+// Whether the PRs panel started the agent on its task's pull request, and it is still on that task.
 export function fixesPull(terminal) {
   const [, kind, , slug] = started(terminal) ?? [];
   return Boolean(kind) && kind !== "Continue" && slug === namedTask(terminal).slug;
 }
 
-// The tasks in an agent's checkout: the one its label names, else the one its folder is in.
 function tasksAt(tasks, checkouts, agent) {
   const checkout = agent.checkout ?? checkoutAt(checkouts, agent.cwd)?.path;
   return tasks.filter((x) => x.checkout === checkout);
 }
 
-// The agent to show on each task, by the task's folder. Agents are
-// { cwd, status, since, fixing, ... } with what namedTask gives, and fixing from fixesPull. An agent is on the task it
-// names, in the checkout its label names, else in the one its folder is in. Without one it is on the task in progress
-// there that changed last, but not on one that another agent names. A finished agent often set its task to done in its
-// last turn, so a done task counts when it changed shortly before the agent finished. It also counts for an agent that
-// works on its pull request.
+// Returns a Map of agents by the task's folder. Agents are { cwd, status, since, fixing, ... } with what namedTask
+// gives, and fixing from fixesPull. A done task can count, because an agent often sets its task to done in its last
+// turn.
 export function agentsOn(tasks, checkouts, agents) {
   const here = (agent) => tasksAt(tasks, checkouts, agent);
   const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
@@ -60,7 +54,6 @@ export function agentsOn(tasks, checkouts, agents) {
   return found;
 }
 
-// The idle agent to go back to on each task, by the task's folder: the last one that changed. Takes what agentsOn takes.
 // Only agents that name the task, because an idle one in the same checkout is often on something else.
 export function idleOn(tasks, checkouts, agents) {
   const found = new Map();
@@ -71,14 +64,12 @@ export function idleOn(tasks, checkouts, agents) {
   return found;
 }
 
-// The messages the settings dialog can change, by id. The opening line stays, because namedTask finds the task in it.
 export const PROMPTS = [
   { id: "continueTask", name: "Continue task", opening: "Continue the task in .agents/tasks/, with its folder",
     text: "Read its todo.md first, and plan.md if there is one." },
 ];
 
-// What a new agent must know of a task's state: that it has no steps yet, and that its branch isn't checked out. Not a
-// part of the text that the person can change, because the task needs it.
+// Kept apart from the text that the person can change, because the task needs it.
 function setup({ steps, source, branch, onBranch }) {
   const plan = `The task has no steps yet, so write them in its todo.md before you change code.${source ? ` First read its issue, ${source}. If you can't read it, ask me what it says.` : ""} `;
   const change = `Work on the branch ${branch}. Before your first edit, switch to it, or create it from the default branch if it doesn't exist. `
@@ -86,9 +77,8 @@ function setup({ steps, source, branch, onBranch }) {
   return (steps?.length === 0 ? plan : "") + (branch && !onBranch ? change : "");
 }
 
-// The tab.new arguments that start an agent on a task. Null without an agent. `known` is Herdr's knownAgents(), `settings`
-// what the status view shares: { prompts, agent, args }, and issue the task's one in Linear, if known. Text, the end of
-// task that the person can edit first, and labels, the terminal's labels, are not arguments.
+// Returns the arguments of tab.new, and also labels and text, the end of task that the person can edit. Null without an
+// agent. Known is Herdr's knownAgents(), settings is { prompts, agent, args }, and issue is the task's one in Linear.
 export function startTab(task, known, settings = {}, issue = null) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;

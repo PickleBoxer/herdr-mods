@@ -1,13 +1,12 @@
-// Reads the checkouts of a repo and finds the one a folder is in, for every view that matches by checkout.
+// Reads the checkouts of a repo and finds the one a folder is in.
 // No Herdr imports, so node can test it.
 //
 // A checkout is { path, branch, rebasing }: a worktree of a repo, the main one included. Branch is null when it is
-// detached, except during a rebase: then it is the branch being rebased.
+// detached, but during a rebase it is the branch being rebased.
 
-// Defines the shell function worktrees, which prints the checkouts of the repo that folder $1 is in, for
-// parseWorktrees. Records start with \x1e and a letter: W a checkout, then B its branch if it has one, and G when a
-// rebase runs there. During a rebase git detaches the checkout and keeps the branch's name in a file. Without bare
-// repos, and without worktrees whose folder is gone.
+// The shell function worktrees prints the checkouts of the repo that folder $1 is in. Records start with \x1e and a
+// letter: W a checkout, then B its branch if it has one, and G when a rebase runs there. Skips bare repos and
+// worktrees whose folder is gone.
 export const WORKTREES = String.raw`
 worktrees() {
   git -C "$1" worktree list --porcelain | while IFS= read -r line; do
@@ -30,7 +29,7 @@ worktrees() {
   done
 }`;
 
-// The checkouts in a script's output, which can have other records too.
+// The output can have other records too.
 export function parseWorktrees(output) {
   const found = [];
   for (const record of output.split("\x1e").slice(1)) {
@@ -42,6 +41,6 @@ export function parseWorktrees(output) {
   return found;
 }
 
-// The checkout a folder is in, or null: the deepest one, because a worktree can sit inside another.
+// The deepest one, because a worktree can sit inside another.
 export const checkoutAt = (checkouts, cwd) => checkouts.filter(({ path }) => cwd === path || cwd?.startsWith(`${path}/`))
   .sort((a, b) => b.path.length - a.path.length)[0] ?? null;

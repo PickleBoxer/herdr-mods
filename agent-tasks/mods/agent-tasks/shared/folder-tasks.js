@@ -7,13 +7,12 @@ import { isDue } from "./show.js";
 import { SCRIPT, byStatus, parseOutput } from "./task-files.js";
 
 export class FolderTasks {
-  // Panel is the one that reads them, every poll milliseconds while it shows. Where gives the folder and its machine, as
-  // { cwd, on }, or null.
+  // Poll is in milliseconds. Where gives the folder and its machine, as { cwd, on }, or null.
   constructor(panel, poll, where) {
     this.panel = panel;
     this.poll = poll;
     this.where = where;
-    this.checkouts = []; // Of that repo.
+    this.checkouts = [];
     this.readAt = 0;
   }
 
@@ -22,7 +21,7 @@ export class FolderTasks {
   // Null until they are read, and outside a git repo.
   list() { return this.shown === this.folder() ? this.tasks ?? null : null; }
 
-  // For a panel's render: reads them when the focus moved, or when they got old while the panel was hidden.
+  // For a panel's render.
   follow(cx) { if (visible(this.panel) && isDue(this.folder(), this.shown, this.readAt, this.poll)) this.read(cx); }
 
   read(cx) {

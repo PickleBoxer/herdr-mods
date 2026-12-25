@@ -5,7 +5,7 @@ import { listedIssue } from "./issues.js";
 import { listed } from "./pulls.js";
 import { shownIn, stepsTo } from "./show.js";
 
-// The focused pane's folder and machine, as in the changes mod.
+// The same as in Herdr's changes mod.
 export function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
@@ -13,7 +13,6 @@ export function location() {
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 
-// Whether this copy of a panel shows. It can sit in the layout, in an overlay or in a pane. Hidden copies don't read.
 // Panes() doesn't say which panel a pane has, so any pane of this mod in the shown tab counts.
 export function visible(panel) {
   if (window()?.visible === false) return false;
@@ -31,12 +30,10 @@ export const redrawAges = (cx, panel) => everyWhileVisible(cx, panel, 60_000, (c
 
 export const openUrl = (url) => exec("sh", ["-c", 'open "$1" || xdg-open "$1"', "sh", url]);
 
-// What a link asks another panel to pick, as { panel, pick }. That panel clears it.
 const SHOW = "agent-tasks.show";
 
 export const hasPanel = (panel) => stepsTo(layout(), panel) !== null;
 
-// Shows a panel with something picked, or returns false when the layout doesn't have that panel.
 export function showPanel(panel, pick) {
   const steps = stepsTo(layout(), panel);
   if (!steps) return false;
@@ -45,19 +42,16 @@ export function showPanel(panel, pick) {
   return true;
 }
 
-// Shows the issue with a key in the Linear panel, or opens its address when that doesn't list it.
 export function openIssue(key, url) {
   const issue = listedIssue(shared("status.linear"), key);
   if (!issue || !showPanel("linear", issue.uuid)) openUrl(url);
 }
 
-// Shows a pull request in the PRs panel, or opens it in the browser when that doesn't list it: it has only open ones, and
-// none of others that don't request the person's review.
 export function openPull(url) {
   if (!listed(shared("status.pulls")).some((x) => x.url === url) || !showPanel("pulls", url)) openUrl(url);
 }
 
-// For a panel's render: calls picked with what a link asked it to pick.
+// For a panel's render. Picked gets what a link asked the panel to pick.
 export function takePick(cx, panel, picked) {
   if (checking() || shared(SHOW)?.panel !== panel) return;
   cx.spawn(async (cx) => {
@@ -69,11 +63,9 @@ export function takePick(cx, panel, picked) {
   });
 }
 
-// Through herdr-app, because run() in a mod doesn't say which terminal the new tab has.
 const OPEN_TAB = 'command -v herdr-app >/dev/null || exit 127; HERDR_APP_HOME="$1" exec herdr-app do tab.new "$2"';
 
-// Opens a tab with an agent and labels its terminal, so the views know what it works on. Takes the tab.new arguments and
-// labels, { name: value }. Throws when the tab can't open. Without herdr-app the tab opens without labels.
+// Takes the arguments of tab.new, and labels as { name: value }. Throws when the tab can't open.
 export async function openAgentTab({ labels, ...tab }) {
   const r = await exec("sh", ["-c", OPEN_TAB, "sh", appHome(), JSON.stringify(tab)]);
   if (r.code === 127) return void run("tab.new", tab);
@@ -86,9 +78,8 @@ export async function openAgentTab({ labels, ...tab }) {
   if (set.code !== 0) notify({ title: "The agent started without labels", body: set.stderr.trim(), level: "error" });
 }
 
-// Starts an agent in a new tab of a space, on machine on, or shows its message first when the person wants that.
-// tabFor gets the known agents and the settings, and returns what openAgentTab takes with text, the end of task that
-// the person can edit, or null without an agent. One at a time per view.
+// TabFor gets the known agents and the settings. It returns what openAgentTab takes and text, the end of task that the
+// person can edit, or null without an agent.
 export function startAgent(view, cx, { space, on }, tabFor) {
   if (view.starting) return;
   view.starting = true;

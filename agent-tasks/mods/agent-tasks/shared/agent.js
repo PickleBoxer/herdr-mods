@@ -1,14 +1,13 @@
 // Which agent the panels start, and the one to go to.
 // No Herdr imports, so node can test it.
 
-// The agent that starts, from Herdr's knownAgents(): the picked one when it's installed, else Claude Code, else the
-// agent started most. Null without one.
+// Known is Herdr's knownAgents(), which has the agent started most first.
 export function agentToStart(known, picked) {
   const installed = known.filter((a) => a.installed);
   return installed.find((a) => a.key === picked) ?? installed.find((a) => a.key === "claude") ?? installed[0] ?? null;
 }
 
-// Its argv with the person's flags, or null without an agent. Args has the flags by agent.
+// Args has the person's flags by agent.
 export function agentArgv(known, { agent, args = {} }) {
   const pick = agentToStart(known, agent);
   return pick && [...pick.run, ...(args[pick.key] ?? [])];
@@ -16,6 +15,5 @@ export function agentArgv(known, { agent, args = {} }) {
 
 const URGENCY = ["blocked", "done", "working", "idle"];
 
-// The agent to go to when several match: the most urgent, then the last one that changed. Null without one.
 export const mostUrgent = (agents) => agents.toSorted((a, b) =>
   URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status) || (b.since ?? 0) - (a.since ?? 0))[0] ?? null;

@@ -16,7 +16,8 @@
 
 import { WORKTREES, parseWorktrees } from "./checkouts.js";
 
-// Records start with \x1e and a letter: C current checkout, W, B and G a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
+// Records start with \x1e and a letter: C the current checkout, W, B and G a checkout as in checkouts.js, T a todo.md,
+// M when it was last changed, and P its plan.md.
 export const SCRIPT = String.raw`${WORKTREES}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
 printf '\036C%s\n' "$top"
@@ -37,7 +38,6 @@ exit 0`;
 
 const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|`/g, "").trim();
 
-// Lines outside fenced code: a fence can hold example headings and checkboxes.
 function lines(text) {
   let fenced = false;
   return text.split(/\r?\n/).filter((line) => {
@@ -46,8 +46,6 @@ function lines(text) {
   });
 }
 
-// Two formats: a "## Task 1: ..." or "## Slice 1: ..." block whose checkboxes are its criteria, or a top-level checkbox per task.
-// The status is open without a ticked checkbox, done when every step is, else in-progress.
 export function parseTodo(text) {
   const all = lines(text);
   const todo = { title: null, source: null, branch: null, steps: [], notes: parseNotes(all) };
@@ -88,7 +86,6 @@ export function parseTodo(text) {
   return todo;
 }
 
-// The lines under a heading, up to the next heading of its level or above.
 function section(all, name) {
   const at = all.findIndex((l) => /^#{2,6}\s/.test(l) && name.test(l.replace(/^#+\s+/, "").trim()));
   if (at < 0) return [];
@@ -97,7 +94,7 @@ function section(all, name) {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-// Top-level bullets, with wrapped lines joined and nested bullets left out. A ticked one is settled.
+// Joins wrapped lines and skips nested bullets. A ticked one is settled, so it's left out.
 function bullets(all) {
   const items = [];
   let open = false;
@@ -110,7 +107,7 @@ function bullets(all) {
   return items.filter((x) => !x.done).map((x) => plain(x.text));
 }
 
-// "Decision: ...", also with a date or name before the colon, "Decision 2026-12-24 (Ana): ...", which then goes last.
+// A note can have a date or name before the colon: "Decision 2026-12-24 (Ana): ...".
 const KINDS = { decision: "decision", deviation: "deviation", assumption: "assumption", "not done": "undone" };
 function parseNotes(all) {
   return bullets(section(all, /^Notes$/i)).map((text) => {
@@ -121,7 +118,7 @@ function parseNotes(all) {
   });
 }
 
-// Rows of "| Risk | Impact | Mitigation |", without the header, and bullets.
+// Rows of "| Risk | Impact | Mitigation |", and bullets.
 function parseRisks(all) {
   const rows = all.filter((l) => /^\s*\|/.test(l)), rule = rows.findIndex((l) => /^[\s|:-]+$/.test(l));
   const table = rows.slice(rule + 1).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map(plain)).filter((c) => c[0])
@@ -129,7 +126,6 @@ function parseRisks(all) {
   return [...table, ...bullets(all)];
 }
 
-// The plan's goal (first paragraph of its overview), and the sections to review. Its facts aren't shown.
 export function parsePlan(text) {
   const all = lines(text), overview = section(all, /^Overview$/i).join("\n").trim().split(/\n\s*\n|\n#/)[0];
   const as = (kind) => (text) => ({ kind, text });
@@ -147,8 +143,6 @@ export function parsePlan(text) {
   };
 }
 
-// SCRIPT's output as tasks: this checkout's first, and in each checkout the branch's own task first. A task's branch is
-// the one in its todo.md, else the checked-out one, and onBranch is whether that one is checked out.
 export function parseOutput(output) {
   const checkouts = parseWorktrees(output);
   let current = null, checkout = null, task = null;
@@ -181,19 +175,18 @@ export function parseOutput(output) {
 
 const STATUSES = ["in-progress", "open", "done"];
 
-// Tasks in progress first, then open, then done, each in the order they had.
 export function byStatus(tasks) {
   return tasks.toSorted((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status));
 }
 
-// "ENG-123 (https://...)", "[ENG-123](https://...)" or only an address, as { label, url }. Only web addresses count.
+// Source is "ENG-123 (https://...)", "[ENG-123](https://...)" or only an address.
 export function parseSource(source) {
   const url = source?.match(/https?:\/\/[^\s)>]+/i)?.[0] ?? null;
   const label = source && plain(source).replace(/\s*\(https?:[^)]*\)$/i, "");
   return { label: label || null, url };
 }
 
-// The key of the Linear issue in a "Source:" value, such as ENG-123, or null. Another tracker's address has none.
+// The key of a Linear issue, such as ENG-123. Another tracker's address has none.
 export function sourceKey(source) {
   const { label, url } = parseSource(source);
   if (url && !/^https?:\/\/linear\.app\//i.test(url)) return null;
