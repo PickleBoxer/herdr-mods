@@ -5,7 +5,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
 import { checking, closeOverlay, home, knownAgents, props, setShared, shared, theme } from "herdr";
-import { PROMPTS as PULLS } from "../pulls/checkouts.js";
+import { PROMPTS as PULLS } from "../pulls/jobs.js";
 import { agentToStart } from "../shared/agent.js";
 import { PROMPTS as TASKS } from "../shared/task-agents.js";
 import { changes, flagChanges } from "./prompts.js";

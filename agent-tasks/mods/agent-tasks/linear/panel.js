@@ -10,7 +10,7 @@ import { listed } from "../shared/pulls.js";
 import { workTabs } from "../shared/tabs.js";
 import { startTab } from "../shared/task-agents.js";
 import { CREATE, issueTask, newTask } from "./create-task.js";
-import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor } from "./issues.js";
+import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor } from "./list.js";
 
 const POLL = 10_000;
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };

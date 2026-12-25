@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openingOf, withText } from "../../mods/agent-tasks/settings/message.js";
 import { startTab } from "../../mods/agent-tasks/shared/task-agents.js";
-import { jobTab, jobsFor } from "../../mods/agent-tasks/pulls/checkouts.js";
+import { jobTab, jobsFor } from "../../mods/agent-tasks/pulls/jobs.js";
 
 const known = [{ key: "claude", installed: true, run: ["claude"] }];
 const url = "https://github.com/acme/shop/pull/42", x = { url, title: "A", checks: "failed", review: "CHANGES_REQUESTED", conflicts: true };

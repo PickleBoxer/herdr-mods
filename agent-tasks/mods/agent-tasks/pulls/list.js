@@ -1,5 +1,5 @@
 // Lists and filters pull requests for the PRs panel, from the status view's data (shared "status.pulls").
-// No Herdr imports, so `node --test agent-tasks/tests/pulls/pulls.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/pulls/list.test.mjs` can run it.
 
 import { inTab, listed } from "../shared/pulls.js";
 

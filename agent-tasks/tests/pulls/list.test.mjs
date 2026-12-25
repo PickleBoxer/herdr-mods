@@ -1,7 +1,7 @@
-// node --test agent-tasks/tests/pulls/pulls.test.mjs
+// node --test agent-tasks/tests/pulls/list.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "../../mods/agent-tasks/pulls/pulls.js";
+import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "../../mods/agent-tasks/pulls/list.js";
 import { inTab } from "../../mods/agent-tasks/shared/pulls.js";
 
 const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });

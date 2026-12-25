@@ -1,7 +1,7 @@
-// node --test agent-tasks/tests/linear/issues.test.mjs
+// node --test agent-tasks/tests/linear/list.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filtered, grouped, issueAgent, issuePull, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor } from "../../mods/agent-tasks/linear/issues.js";
+import { filtered, grouped, issueAgent, issuePull, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor } from "../../mods/agent-tasks/linear/list.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);

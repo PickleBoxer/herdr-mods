@@ -12,8 +12,9 @@ import { keysIn, pullIssue } from "../shared/issues.js";
 import { inTab, listed, status } from "../shared/pulls.js";
 import { workTabs } from "../shared/tabs.js";
 import { agentsOn, fixesPull, namedTask } from "../shared/task-agents.js";
-import { CHECKOUTS, agentIn, agentOn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./checkouts.js";
-import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "./pulls.js";
+import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./checkouts.js";
+import { jobTab, jobsFor } from "./jobs.js";
+import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "./list.js";
 
 const POLL = 30_000;
 const icon = (name, size = 11) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
@@ -60,7 +61,7 @@ export default class Pulls {
     return JSON.stringify([on, [...new Set([...folders.map((f) => f.cwd), ...(data?.on === on ? [data.cwd] : [])])].sort()]);
   }
 
-  // The repos to show pull requests of, as message in pulls.js expects them. None when the focused terminal is on
+  // The repos to show pull requests of, as message in list.js expects them. None when the focused terminal is on
   // another machine than its space.
   reposHere(data) { return !data || data.on === here().on ? this.repos && this.repos[data?.cwd] : []; }
 
