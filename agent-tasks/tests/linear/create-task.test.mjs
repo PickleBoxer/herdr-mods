@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/linear/create-task.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";

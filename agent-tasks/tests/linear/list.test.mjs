@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/linear/list.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { filtered, grouped, issueAgent, issuePull, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor } from "../../mods/agent-tasks/linear/list.js";

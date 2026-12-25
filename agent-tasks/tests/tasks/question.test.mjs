@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/tasks/question.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { question } from "../../mods/agent-tasks/tasks/question.js";

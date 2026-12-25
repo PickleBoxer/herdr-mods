@@ -1,5 +1,5 @@
 // Where the rows of the Tasks panel are.
-// No Herdr imports, so `node --test agent-tasks/tests/tasks/reveal.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 // The child of the task list to scroll to, to show the unfolded task in a folder, or null without that task. An unfolded
 // task is two children, its row and its body, a folded one only a row. It is the body, because scrolling stops as soon as

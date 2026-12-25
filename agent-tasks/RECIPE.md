@@ -6,7 +6,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 ## What you see
 
-- **Window:** `main` unchanged: a 268 px sidebar, a 46 px tab bar, the panes, and a side panel of 368 px (280 to 900) that starts hidden. All colors come from `theme()`.
+- **Window:** `main` unchanged: a 268 px sidebar, a 46 px tab bar, the panes, and a side panel of 368 px (280 to 900) that starts hidden. All colors come from `theme()`, except those of Linear's states.
 - **Tab bar:** a **Tasks** button with a checklist icon after Files and Changes, on `selected` while the panel shows Tasks.
 - **Linear button:** the same, after Tasks, only when the focused folder has a Linear key or the panel is open.
 - **PRs button:** the same, after Linear, always there.
@@ -78,17 +78,17 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 ## Built from
 
 - `layouts/tasks.json`: `main`, but the `tabs` block uses `agent-tabs`, the `panel-body` stack also has the blocks `tasks`, `linear` and `pulls`, and the 8 px `work-bottom` row is a block too. These four use `agent-tasks`, the last three with the prop `panel`: `linear`, `pulls` and `status`.
-- `mods/agent-tasks`: one mod with several views, because a mod can't import files of another one. `main.js` picks the view by the prop `panel`, and each has a folder:
-  - `tasks/`, the default: the Tasks panel, also as a pane or an overlay. `panel.js` is the view, `branch.js` reads the changes, `question.js` finds what a waiting agent asks, `trash.js` moves a task to the Trash, and `reveal.js` finds the row to scroll to.
-  - `linear/`: the Linear panel. It reads `shared("status.linear")` and asks for a refresh. `list.js` sorts and filters the list and finds an issue's pull request and agent, and `create-task.js` creates an issue's task and finds the one it has.
-  - `pulls/`: the PRs panel. It reads `shared("status.pulls")` and asks for a refresh. `list.js` filters the list, `checkouts.js` reads the checkouts and finds a pull request's checkout, task and agent, and `jobs.js` has the jobs for new agents, such as **Fix CI**, with their default prompts.
-  - `settings/`: the settings dialog, and in `start.js` the start dialog, which the panels open with the props `{ panel: "settings", start, text }`. It imports the panels' default prompts and saves through `shared("status.settings.update")`.
-  - `shared/`: what several views use. `agent.js` picks the agent, `task-files.js` reads the task files, `task-agents.js` matches agents with tasks and starts them, `folder-tasks.js` reads the tasks for the Linear and PRs panels, `issues.js` finds the Linear issue of a key, a label or a pull request, `pulls.js` lists the pull requests, gives their identity and status, and matches them with checkouts, `ago.js` writes times, `ui.js` draws what the panels share: the icons, the filter field, the refresh button, the agent chip and the tabs above the details, `checkouts.js` reads a repo's worktrees and finds the one a folder is in, `show.js` tells whether the layout shows a panel and whether it must read, and finds the commands that show one, and `herdr.js` finds the focused folder, tells whether a panel shows anywhere, starts and labels agents, and shows a panel with something picked, which it passes in `shared("agent-tasks.show")`.
-  - `status/`: reads what several views show and shares it, as `shared("status.linear")`, `shared("status.github")` and `shared("status.pulls")`. The views ask for issues and branches in `status.linear.want`, `status.linear.want.pulls` and `status.github.want`. It writes `agent-tasks.json` in Herdr's folder and shares it as `shared("status.settings")`. Draws nothing. `linear.js` and `github.js` have the requests and their parsers. It also opens the settings for the palette's command `agent-tasks.settings`, because `mod.open` can't pass props.
+- `mods/agent-tasks`: one mod with several views, because a mod can't import files of another one. `main.js` picks the view by the prop `panel`, and each has a folder. Every `.js` file in this mod starts with a comment on what it does. The `status.` names below are keys of `shared()`:
+  - `tasks/`, the default: the Tasks panel, also as a pane or an overlay. It reads `status.linear` and `status.github`, and asks for issues in `status.linear.want` and for branches in `status.github.want`.
+  - `linear/`, prop `linear`: the Linear panel. It reads `status.linear`, and `status.pulls` for the pull requests of issues.
+  - `pulls/`, prop `pulls`: the PRs panel. It reads `status.pulls` and `status.linear`, and asks for issues in `status.linear.want.pulls`.
+  - `settings/`, prop `settings`: the settings dialog, and the start dialog, which the panels open with the props `{ panel: "settings", start, text }`. It imports the panels' default prompts, reads `status.settings` and saves through `status.settings.update`.
+  - `status/`, prop `status`: draws nothing. It reads what several views show, so that each doesn't ask on its own, and shares it as `status.linear`, `status.github` and `status.pulls`. It writes `agent-tasks.json` in Herdr's folder and shares it as `status.settings`. It also opens the settings for the palette's command `agent-tasks.settings`, because it always runs in this layout and `mod.open` can't pass props. The comment in `status.js` has the fields of each key.
+  - `shared/`, not a view: what several views use. The three panels ask for a refresh in `status.refresh` and read `status.settings` when they start an agent. A link to another panel passes what to pick in `shared("agent-tasks.show")`.
 - `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks, Linear and PRs buttons, and the gear.
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
-- From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `hc`, `knownAgents`, `notify`, `shared`, `setShared`, `run("agent.focus")`, `run("tab.new")`, `run("layout.show")`, `run("layout.select")`.
+- From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `hc`, `knownAgents`, `notify`, `shared`, `setShared`, `openOverlay`, `closeOverlay`, `nextCommand`, `readTextFile`, `writeTextFile`, `appHome`, `home`, `run("agent.focus")`, `run("tab.new")`, `run("layout.show")`, `run("layout.select")`.
 - Programs: `sh`, `herdr-app`, `git`, `mktemp`, `awk`, `curl`, `gh` and `direnv` (optional), `open` or `xdg-open`, `trash` or `gio`. The hook uses `bash`, `jq`, `git` and `hc`.
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:

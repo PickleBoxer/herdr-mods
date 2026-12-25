@@ -1,5 +1,5 @@
 // Which agent is on each task, and how the panels start one.
-// No Herdr imports, so `node --test agent-tasks/tests/shared/task-agents.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { agentArgv } from "./agent.js";
 import { checkoutAt } from "./checkouts.js";

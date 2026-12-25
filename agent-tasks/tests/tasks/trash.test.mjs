@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/tasks/trash.test.mjs
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

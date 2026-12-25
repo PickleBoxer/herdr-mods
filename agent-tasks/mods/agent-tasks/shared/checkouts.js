@@ -1,5 +1,5 @@
 // Reads the checkouts of a repo and finds the one a folder is in, for every view that matches by checkout.
-// No Herdr imports, so `node --test agent-tasks/tests/shared/checkouts.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 //
 // A checkout is { path, branch, rebasing }: a worktree of a repo, the main one included. Branch is null when it is
 // detached, except during a rebase: then it is the branch being rebased.

@@ -1,5 +1,5 @@
 // Whether a panel of this mod shows and must read, and how to get to another one.
-// No Herdr imports, so `node --test agent-tasks/tests/shared/show.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 // The commands, as [name, args], that make a layout tree show a panel. Null when the layout doesn't have it.
 export function stepsTo(node, panel) {

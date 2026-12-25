@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/shared/checkouts.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";

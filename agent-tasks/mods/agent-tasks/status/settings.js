@@ -1,5 +1,5 @@
 // Reads and changes the settings file, agent-tasks.json. It has only what the person changed, so new defaults still
-// reach the rest. No Herdr imports, so `node --test agent-tasks/tests/status/settings.test.mjs` can run it.
+// reach the rest. No Herdr imports, so node can test it.
 //
 //   { "prompts": { "<id>": "..." }, "agent": "<key>", "flags": { "<key>": "--a b" }, "editBeforeStart": true }
 

@@ -1,5 +1,5 @@
 // Sorts and filters Linear issues for the Linear panel, and finds the pull request and the agent of one.
-// No Herdr imports, so `node --test agent-tasks/tests/linear/list.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { mostUrgent } from "../shared/agent.js";
 import { isIssue, pullIssue } from "../shared/issues.js";

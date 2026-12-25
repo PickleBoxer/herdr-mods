@@ -1,6 +1,6 @@
 // Finds the Linear issue that a key, a label or a pull request is about. An issue's identity is its uuid. Its key, id,
 // changes when it moves to another team, and previous has the keys it had before. Data is shared("status.linear").
-// No Herdr imports, so `node --test agent-tasks/tests/shared/issues.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { pullId } from "./pulls.js";
 

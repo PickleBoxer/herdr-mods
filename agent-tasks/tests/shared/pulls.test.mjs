@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/shared/pulls.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkoutOf } from "../../mods/agent-tasks/pulls/checkouts.js";

@@ -1,6 +1,6 @@
 // What the Tasks panel shows of a task's branch: its changes since the base and the diff.
 // panel.js runs CHANGES every 30 s, only for unfolded tasks. The status view reads the pull request.
-// No Herdr imports, so `node --test agent-tasks/tests/tasks/branch.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { WORKTREES } from "../shared/checkouts.js";
 

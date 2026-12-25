@@ -1,6 +1,6 @@
 // What several views need of pull requests: the list, their identity and status, and whether a checkout has their
 // branch. The panels must agree on this, so it is only here.
-// No Herdr imports, so `node --test agent-tasks/tests/shared/pulls.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 // A pull request's identity, owner/repo#number, from its address. Also the "pull" label of an agent started on it.
 export function pullId(url) {

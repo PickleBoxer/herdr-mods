@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/status/settings.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseSettings, patched, splitFlags } from "../../mods/agent-tasks/status/settings.js";

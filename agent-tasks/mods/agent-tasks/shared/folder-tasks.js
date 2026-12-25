@@ -1,4 +1,4 @@
-// The tasks of the focused folder's repo, for the panels that link to them.
+// The tasks of the focused folder's repo, for the Linear and PRs panels, which link to them.
 
 import { checking, exec } from "herdr";
 import { parseWorktrees } from "./checkouts.js";

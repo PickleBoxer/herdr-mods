@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/shared/agent.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agentArgv, agentToStart, mostUrgent } from "../../mods/agent-tasks/shared/agent.js";

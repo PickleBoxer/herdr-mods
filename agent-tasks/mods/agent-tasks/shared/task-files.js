@@ -12,7 +12,7 @@
 //   sourceKey      the Linear issue key in a "Source:" value
 //   parseTodo, parsePlan    one file each
 //
-// No Herdr imports, so `node --test agent-tasks/tests/shared/task-files.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { WORKTREES, parseWorktrees } from "./checkouts.js";
 

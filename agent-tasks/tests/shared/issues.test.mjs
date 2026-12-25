@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/shared/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isIssue, keysIn, listedIssue, pullIssue } from "../../mods/agent-tasks/shared/issues.js";

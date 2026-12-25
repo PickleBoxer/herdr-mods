@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/shared/task-agents.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agentsOn, fixesPull, idleOn, namedTask, startTab } from "../../mods/agent-tasks/shared/task-agents.js";

@@ -1,5 +1,5 @@
 // Creates the task of a Linear issue for the Linear panel, and finds the one it has.
-// No Herdr imports, so `node --test agent-tasks/tests/linear/create-task.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { isIssue } from "../shared/issues.js";
 import { sourceKey } from "../shared/task-files.js";

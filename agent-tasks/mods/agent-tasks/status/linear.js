@@ -1,5 +1,5 @@
 // Reads Linear issues for the status view: your open ones, the ones named by key, and those linked to pull requests.
-// No Herdr imports, so `node --test agent-tasks/tests/status/linear.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { pullId } from "../shared/pulls.js";
 

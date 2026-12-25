@@ -1,5 +1,5 @@
 // Which agent the panels start, and the one to go to.
-// No Herdr imports, so `node --test agent-tasks/tests/shared/agent.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 // The agent that starts, from Herdr's knownAgents(): the picked one when it's installed, else Claude Code, else the
 // agent started most. Null without one.

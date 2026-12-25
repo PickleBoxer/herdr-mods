@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/pulls/jobs.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { jobTab, jobsFor } from "../../mods/agent-tasks/pulls/jobs.js";

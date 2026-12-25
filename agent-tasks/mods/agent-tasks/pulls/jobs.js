@@ -1,5 +1,6 @@
-// The jobs an agent can do for a pull request in the PRs panel, such as Fix CI, and the tab that starts one.
-// No Herdr imports, so `node --test agent-tasks/tests/pulls/jobs.test.mjs` can run it.
+// The jobs an agent can do for a pull request in the PRs panel, such as Fix CI, with their default prompts, and the
+// tab that starts one.
+// No Herdr imports, so node can test it.
 
 import { agentArgv } from "../shared/agent.js";
 import { pullId } from "../shared/pulls.js";

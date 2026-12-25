@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/pulls/list.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "../../mods/agent-tasks/pulls/list.js";

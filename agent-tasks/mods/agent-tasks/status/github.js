@@ -1,5 +1,5 @@
 // Reads pull requests for the status view: a branch's one with its checks, and your open ones from all repos.
-// No Herdr imports, so `node --test agent-tasks/tests/status/github.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { REMOTES, configOf, hasBranch, remotesOf, upstreamOf } from "../shared/pulls.js";
 

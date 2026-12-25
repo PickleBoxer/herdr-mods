@@ -1,6 +1,6 @@
 // Reads the checkouts for the PRs panel. Finds a pull request's checkout, task and agent, and where a new agent can work
 // on it.
-// No Herdr imports, so `node --test agent-tasks/tests/pulls/checkouts.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 import { mostUrgent } from "../shared/agent.js";
 import { WORKTREES, checkoutAt, parseWorktrees } from "../shared/checkouts.js";

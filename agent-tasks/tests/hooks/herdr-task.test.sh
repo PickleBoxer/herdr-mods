@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run: agent-tasks/tests/hooks/herdr-task.test.sh
 # Uses a stand-in hc that prints its arguments to a file, so no real terminal is labelled.
 
 hook="$(cd "$(dirname "$0")/../../hooks" && pwd)/herdr-task.sh"

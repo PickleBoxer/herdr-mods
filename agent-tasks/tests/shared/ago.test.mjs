@@ -1,4 +1,3 @@
-// node --test agent-tasks/tests/shared/ago.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ago } from "../../mods/agent-tasks/shared/ago.js";

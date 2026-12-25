@@ -1,5 +1,5 @@
 // Moves a task's folder to the Trash for the Tasks panel.
-// No Herdr imports, so `node --test agent-tasks/tests/tasks/trash.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 // Shell script that moves the folder $1 to the Trash (macOS, or gio on Linux).
 export const TRASH = `

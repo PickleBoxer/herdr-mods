@@ -1,5 +1,5 @@
 // What the Tasks panel shows of a waiting agent's screen.
-// No Herdr imports, so `node --test agent-tasks/tests/tasks/question.test.mjs` can run it.
+// No Herdr imports, so node can test it.
 
 // What a waiting agent asks, from its screen: the text above its last list of numbered options with a cursor, as
 // Claude Code draws them. "Do you want to proceed?" says nothing on its own, so then what it wants to run. Else null.
