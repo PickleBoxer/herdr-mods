@@ -26,7 +26,7 @@
 
 import { div } from "gpui-kit";
 import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window, writeTextFile } from "herdr";
-import { every, location } from "../shared/herdr.js";
+import { everyWhileVisible, location } from "../shared/herdr.js";
 import { SEARCHES, branchArgs, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 import { parseSettings, patched } from "./settings.js";
@@ -50,7 +50,7 @@ export default class Status {
     this.byHand = false;
     this.settingsAt = shared("status.settings.update")?.at ?? 0; // The last update that ran, the same way.
     if (checking()) return;
-    every(cx, null, POLL, (cx) => this.refresh(cx));
+    everyWhileVisible(cx, "status", POLL, (cx) => this.refresh(cx));
     this.openSettings(cx);
     this.refresh(cx);
   }

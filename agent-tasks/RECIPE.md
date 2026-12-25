@@ -102,7 +102,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 - **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. Its `pulls` view reads the git config and worktrees of the open panes' repos. Its `status` view runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. It changes the person's files in three places: **Create task** writes a `todo.md`, **Move to Trash** moves a task folder, and the settings dialog writes `agent-tasks.json` in Herdr's folder.
 - **Rebase:** git detaches the worktree, and `git worktree list` shows no branch. The name is in `rebase-merge/head-name`, or in `rebase-apply/head-name` with `--apply`, in the worktree's own git folder.
 - **Closed dialogs:** Herdr cancels the pending calls of a mod copy that closes. The start dialog closes after the labels are set.
-- **Hidden copies:** Herdr keeps their timers running. Start timers with `every()` in `shared/herdr.js`, which skips the ticks while the panel is hidden, and read what is due in the first render after.
+- **Hidden copies:** Herdr keeps their timers running. Start timers with `everyWhileVisible()` in `shared/herdr.js`, which skips the ticks while the panel is hidden, and read what is due in the first render after.
 - **`stat`:** try `stat -c %Y` (GNU), then `stat -f %m` (BSD).
 - **Zoom:** `on_size_change` reports sizes after zoom. Divide by `settings().zoom`.
 - **Age text:** redraw once a minute even when the files are the same.

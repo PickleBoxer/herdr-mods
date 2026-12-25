@@ -6,7 +6,7 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { every, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
+import { everyWhileVisible, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
 import { isDue } from "../shared/show.js";
@@ -64,8 +64,8 @@ export default class Tasks {
     this.width = null;
     this.readAt = 0;
     this.starting = false;
-    // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
-    every(cx, "tasks", POLL, (cx) => { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); });
+    // Polled: watchFolder can't watch other machines' folders.
+    everyWhileVisible(cx, "tasks", POLL, (cx) => { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); });
   }
 
   refresh(cx) {

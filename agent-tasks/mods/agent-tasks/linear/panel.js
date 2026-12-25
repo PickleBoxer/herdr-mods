@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, Button, InputState } from "gpui-base";
 import { agents, exec, notify, run, shared, spaces, terminals, theme } from "herdr";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { every, hasPanel, openPull, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { everyWhileVisible, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { listed } from "../shared/pulls.js";
 import { startTab } from "../shared/task-agents.js";
 import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
@@ -29,8 +29,8 @@ export default class Linear {
     this.tasks = new FolderTasks("linear", POLL, () => this.data()); // In the focused folder, which the issues' key belongs to too.
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
-    every(cx, "linear", 60_000, (cx) => cx.notify()); // "5m ago" moves on.
-    every(cx, "linear", POLL, (cx) => this.tasks.read(cx));
+    redrawAges(cx, "linear");
+    everyWhileVisible(cx, "linear", POLL, (cx) => this.tasks.read(cx));
   }
 
   data() { return shared("status.linear"); }
