@@ -26,7 +26,7 @@ export default class Linear {
     this.picked = undefined; // An issue's UUID. Undefined shows the first issue's details, null none.
     this.starting = false;
     this.creating = false;
-    this.tasks = new FolderTasks(() => this.data()); // In the focused folder, which the issues' key belongs to too.
+    this.tasks = new FolderTasks("linear", POLL, () => this.data()); // In the focused folder, which the issues' key belongs to too.
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
     if (checking()) return;

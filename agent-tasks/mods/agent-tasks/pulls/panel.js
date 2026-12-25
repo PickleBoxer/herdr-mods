@@ -4,12 +4,13 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState } from "gpui-base";
-import { agents, checking, exec, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
+import { agents, checking, exec, panes, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick, visible } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { inTab, listed, status } from "../shared/pulls.js";
+import { isDue } from "../shared/show.js";
 import { agentsOn, fixesPull, namedTask } from "../shared/task-agents.js";
 import { filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
 import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./checkouts.js";
@@ -45,7 +46,8 @@ export default class Pulls {
     this.input.on("change", (_e, cx) => cx.notify());
     this.checkouts = []; // Of the repos with an open pane, on the shown space's machine.
     this.repos = {}; // The repos of each folder's remotes, from parseRepos. Null when they can't be read.
-    this.tasks = new FolderTasks(() => shared("status.pulls"));
+    this.tasks = new FolderTasks("pulls", POLL, () => shared("status.pulls"));
+    this.readAt = 0; // When the last read of the checkouts started.
     this.starting = false;
     if (checking()) return;
     cx.timer.every(60_000, (cx) => cx.notify()); // "5m ago" moves on.
@@ -65,11 +67,12 @@ export default class Pulls {
   reposHere(data) { return !data || data.on === here().on ? this.repos && this.repos[data?.cwd] : []; }
 
   readCheckouts(cx) {
-    if (checking() || window()?.visible === false || !listed(shared("status.pulls")).length) return;
+    if (checking() || !visible("pulls") || !listed(shared("status.pulls")).length) return;
     const want = this.wanted(), [on, folders] = JSON.parse(want);
     if (this.reading === want) return;
     if (on !== this.on) { this.on = on; this.checkouts = []; this.repos = {}; }
     this.reading = this.read = want;
+    this.readAt = Date.now();
     cx.spawn(async (cx) => {
       // Runs in the home folder, because a pane's folder can be gone.
       const r = folders.length ? await exec("sh", ["-c", CHECKOUTS, "sh", ...folders], { on }).catch(() => null) : { code: 0, stdout: "" };
@@ -158,7 +161,7 @@ export default class Pulls {
   }
 
   render(cx) {
-    if (this.wanted() !== this.read) this.readCheckouts(cx);
+    if (visible("pulls") && isDue(this.wanted(), this.read, this.readAt, POLL)) this.readCheckouts(cx);
     this.tasks.follow(cx);
     const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), folder = JSON.stringify([data?.on, data?.cwd]);
     takePick(cx, "pulls", (url) => { this.tab = "all"; this.input.set_value(""); this.picked = url; this.linked = { url, folder }; });

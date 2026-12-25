@@ -1,9 +1,9 @@
 // What several views do through Herdr.
 
-import { appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, run, setShared, shared, spaces } from "herdr";
+import { appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
 import { listedIssue } from "./issues.js";
 import { listed } from "./pulls.js";
-import { stepsTo } from "./show.js";
+import { shownIn, stepsTo } from "./show.js";
 
 // The focused pane's folder and machine, as in the changes mod.
 export function location() {
@@ -11,6 +11,16 @@ export function location() {
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+}
+
+// Whether this copy of a panel shows. It can sit in the layout, in an overlay or in a pane. Hidden copies don't read.
+// Panes() doesn't say which panel a pane has, so any pane of this mod in the shown tab counts.
+export function visible(panel) {
+  if (window()?.visible === false) return false;
+  if (props()?.overlay) return true;
+  const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active)?.id;
+  if (panes().some((p) => p.tab === tab && p.mod === "agent-tasks")) return true;
+  return shownIn(layout(), panel) ?? false;
 }
 
 export const openUrl = (url) => exec("sh", ["-c", 'open "$1" || xdg-open "$1"', "sh", url]);

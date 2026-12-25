@@ -1,14 +1,20 @@
 // The tasks of the focused folder's repo, for the panels that link to them.
 
-import { checking, exec, window } from "herdr";
+import { checking, exec } from "herdr";
 import { parseWorktrees } from "./checkouts.js";
+import { visible } from "./herdr.js";
+import { isDue } from "./show.js";
 import { SCRIPT, byStatus, parseOutput } from "./task-files.js";
 
 export class FolderTasks {
-  // Where gives the folder and its machine, as { cwd, on }, or null.
-  constructor(where) {
+  // Panel is the one that reads them, every poll milliseconds while it shows. Where gives the folder and its machine, as
+  // { cwd, on }, or null.
+  constructor(panel, poll, where) {
+    this.panel = panel;
+    this.poll = poll;
     this.where = where;
     this.checkouts = []; // Of that repo.
+    this.readAt = 0;
   }
 
   folder() { const { cwd, on } = this.where() ?? {}; return cwd ? JSON.stringify([on, cwd]) : null; }
@@ -16,14 +22,15 @@ export class FolderTasks {
   // Null until they are read, and outside a git repo.
   list() { return this.shown === this.folder() ? this.tasks ?? null : null; }
 
-  // For a panel's render: reads them when the focus moved.
-  follow(cx) { if (this.folder() !== this.shown) this.read(cx); }
+  // For a panel's render: reads them when the focus moved, or when they got old while the panel was hidden.
+  follow(cx) { if (visible(this.panel) && isDue(this.folder(), this.shown, this.readAt, this.poll)) this.read(cx); }
 
   read(cx) {
     const at = this.folder();
-    if (checking() || window()?.visible === false || !at || this.reading === at) return;
+    if (checking() || !visible(this.panel) || !at || this.reading === at) return;
     if (at !== this.shown) { this.shown = at; this.tasks = null; this.checkouts = []; }
     this.reading = at;
+    this.readAt = Date.now();
     const [on, cwd] = JSON.parse(at);
     cx.spawn(async (cx) => {
       const r = await exec("sh", ["-c", SCRIPT], { cwd, on }).catch(() => null);

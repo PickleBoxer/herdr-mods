@@ -3,19 +3,20 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme, window, layout, props } from "herdr";
+import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { location, openIssue, openPull, startAgent, takePick } from "../shared/herdr.js";
+import { location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
+import { isDue } from "../shared/show.js";
 import { agentsOn, fixesPull, idleOn, namedTask, startTab } from "../shared/task-agents.js";
 import { SCRIPT, byStatus, parseOutput, parseSource, sourceKey } from "../shared/task-files.js";
 import { agentChip, icon, refreshButton } from "../shared/ui.js";
 import { changesArgs, diffTab, parseChanges, prAlert } from "./branch.js";
 import { question } from "./question.js";
+import { childToReveal } from "./reveal.js";
 import { TRASH } from "./trash.js";
-import { childToReveal, shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;
 // VS Code when it's installed, else the default text editor (macOS) or app (Linux).
@@ -47,15 +48,6 @@ function agentsHere() {
       cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
 }
 
-// A copy can sit in the layout, in an overlay or in a pane. Hidden copies don't read.
-function visible() {
-  if (window()?.visible === false) return false;
-  if (props()?.overlay) return true;
-  const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active)?.id;
-  if (panes().some((p) => p.tab === tab && p.mod === "agent-tasks")) return true;
-  return shownIn(layout(), "tasks") ?? false;
-}
-
 export default class Tasks {
   init(cx) {
     this.tasks = [];
@@ -74,7 +66,7 @@ export default class Tasks {
     this.starting = false;
     if (checking()) return;
     // Polled, not watched: worktrees come and go, and other machines' folders can't be watched.
-    cx.timer.every(POLL, (cx) => { if (visible()) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); } });
+    cx.timer.every(POLL, (cx) => { if (visible("tasks")) { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); } });
   }
 
   refresh(cx) {
@@ -318,8 +310,8 @@ export default class Tasks {
 
   render(cx) {
     takePick(cx, "tasks", (dir) => { this.folds.set(`task-${dir}`, true); this.reveal = dir; });
-    if (visible() && (key() !== this.shown || Date.now() - this.readAt > POLL)) this.refresh(cx);
-    if (visible()) this.refreshBranches(cx);
+    if (visible("tasks") && isDue(key(), this.shown, this.readAt, POLL)) this.refresh(cx);
+    if (visible("tasks")) this.refreshBranches(cx);
     this.scrollToAsked();
     this.renderedAt = Date.now();
     const t = theme(), refresh = this.refreshButton(t);
@@ -327,7 +319,7 @@ export default class Tasks {
     this.waiting = [...marks.values()].filter((a) => a.status === "blocked").map((a) => a.address);
     for (const address of this.questions.keys()) if (!this.waiting.includes(address)) this.questions.delete(address);
     const unread = this.waiting.filter((a) => !this.questions.has(a));
-    if (visible() && !checking() && unread.length) {
+    if (visible("tasks") && !checking() && unread.length) {
       for (const address of unread) this.questions.set(address, null);
       this.readQuestions(cx, unread);
     }
