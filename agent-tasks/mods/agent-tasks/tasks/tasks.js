@@ -5,7 +5,7 @@
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
 //              older plans also have Deviations, Assumptions and Not done
 //
-//   SCRIPT         shell script that prints the files of every worktree, run by main.js every 5 s while shown
+//   SCRIPT         shell script that prints the files of every worktree, run by panel.js every 5 s while shown, and by folder.js
 //   CREATE         shell script that makes the folder $1 with a todo.md that holds $2
 //   newTask        those two for a Linear issue
 //   TRASH          shell script that moves the folder $1 to the Trash (macOS, or gio on Linux)
@@ -188,7 +188,7 @@ export function parseOutput(output) {
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
       const todo = parseTodo(body), branch = todo.branch ?? checkout.branch, onBranch = branch === checkout.branch;
-      task = { dir, slug, checkout: checkout.path, rebasing: checkout.rebasing, updated: null, overview: null, ...todo, branch, onBranch };
+      task = { dir, slug, checkout: checkout.path, updated: null, overview: null, ...todo, branch, onBranch };
       if (todo.branch && onBranch) own.add(task);
       tasks.push(task);
     } else if (kind === "M") {

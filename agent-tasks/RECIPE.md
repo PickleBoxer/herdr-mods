@@ -99,7 +99,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 ## Watch out
 
 - **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `tasks/visible.js`, in `visible()` in `tasks/panel.js`, in every `openOverlay` and in the palette command in `mod.json`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads the icons of `agent-tasks`.
-- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. It uses no network. `pulls` reads the git config and worktrees of the open panes' repos. `status` runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. **Move to Trash** is the only change it makes to the person's files.
+- **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. Its `pulls` view reads the git config and worktrees of the open panes' repos. Its `status` view runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. It changes the person's files in three places: **Create task** writes a `todo.md`, **Move to Trash** moves a task folder, and the settings dialog writes `agent-tasks.json` in Herdr's folder.
 - **Rebase:** git detaches the worktree, and `git worktree list` shows no branch. The name is in `rebase-merge/head-name`, or in `rebase-apply/head-name` with `--apply`, in the worktree's own git folder.
 - **Closed dialogs:** Herdr cancels the pending calls of a mod copy that closes. The start dialog closes after the labels are set.
 - **Hidden copies:** they keep their timers. Check the layout before reading.

@@ -1,17 +1,17 @@
-// Reads what several mods show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
+// Reads what several views show and shares it, so each of them doesn't ask on its own. Draws nothing yet.
 // It only runs while a layout shows it: layouts/tasks.json has it in the bottom row.
 //
 //   shared("status.linear")   { key, issues, named, attached, more, error, at, cwd, on }: Linear issues, read with the key of the
 //                             focused folder, cwd on machine on. At is when Linear last
 //                             answered. Null until the first read there. See parseLinear in linear.js.
-//   shared("status.linear.want")   { at, ids }: set by a mod to get the issues with these keys in named. At is
+//   shared("status.linear.want")   { at, ids }: set by a view to get the issues with these keys in named. At is
 //                             the folder they are for, as JSON.stringify([machine, folder]).
 //   shared("status.linear.want.pulls")   { at, ids, urls }: the same, set by the PRs panel, with the addresses of the
 //                             pull requests to get the linked issues of in attached. Those of your open issues are always there.
 //   shared("status.github")   the pull requests by branch, each { number, url, state, conflicts, folder } or null. A branch is
 //                             JSON.stringify([machine, checkout, branch]). See parseBranch in github.js.
 //   shared("status.github.at")   when gh last answered, by branch.
-//   shared("status.github.want")   the branches to read, set by the mod that shows them.
+//   shared("status.github.want")   the branches to read, set by the view that shows them.
 //   shared("status.pulls")   { mine, reviews, error, at, cwd, on }: your open pull requests and those that request your
 //                             review, from all repos, read with the gh account of the focused folder. Null until
 //                             the first read there. See pullsAfter in github.js.
@@ -21,7 +21,7 @@
 //                             error, the rest are the last good ones. See parseSettings in settings.js.
 //   shared("status.settings.update")   { at, prompts, agent, flags, editBeforeStart }: set by the dialog to save. See
 //                             patched there.
-//   shared("status.refresh")   set to Date.now() by a mod to read everything again now.
+//   shared("status.refresh")   set to Date.now() by a view to read everything again now.
 //   shared("status.refreshing")   whether that still runs.
 
 import { div } from "gpui-kit";
@@ -33,7 +33,7 @@ import { parseSettings, patched } from "./settings.js";
 
 const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000, PULLS_POLL = 180_000;
 
-// What the last refresh was for: the focused folder and what mods want.
+// What the last refresh was for: the focused folder and what views want.
 const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.linear.want.pulls"), shared("status.github.want"), shared("status.refresh"), shared("status.settings.update")?.at]); };
 
 // Setting a shared value redraws every mod, so only when it changed.
@@ -172,7 +172,7 @@ export default class Status {
     });
   }
 
-  // Also runs when the focus moves or a mod wants more. The issues must follow the focus at once, because agents
+  // Also runs when the focus moves or a view wants more. The issues must follow the focus at once, because agents
   // start in their folder.
   render(cx) {
     if (!checking() && window()?.visible !== false && wanted() !== this.shown) cx.spawn(async (cx) => this.refresh(cx));

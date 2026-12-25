@@ -1,5 +1,5 @@
 // The PRs panel: your open pull requests and the ones that request your review, in the focused folder's repo and the
-// repos directly inside it, and the details of the picked one. The status mod reads those of all repos (shared
+// repos directly inside it, and the details of the picked one. The status view reads those of all repos (shared
 // "status.pulls").
 
 import { div, svg } from "gpui-kit";
@@ -87,7 +87,7 @@ export default class Pulls {
     });
   }
 
-  // Asks the status mod for the issues of these pull requests. Without a Linear key, none show.
+  // Asks the status view for the issues of these pull requests. Without a Linear key, none show.
   wantIssues(cx, pulls, data) {
     if (checking() || !data || !shared("status.linear")?.key) return;
     // Branches first, so the limit drops keys from titles before them.

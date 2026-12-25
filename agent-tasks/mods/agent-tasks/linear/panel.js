@@ -1,4 +1,4 @@
-// The Linear panel: your open issues, and the details of the picked one. The status mod reads them (shared "status.linear").
+// The Linear panel: your open issues, and the details of the picked one. The status view reads them (shared "status.linear").
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Button, InputState, Input } from "gpui-base";

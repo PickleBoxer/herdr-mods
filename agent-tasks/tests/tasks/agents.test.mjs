@@ -33,23 +33,22 @@ test("a label with the task's folder wins over the folder the agent is in", () =
   const checkouts = [{ path: "/r" }, { path: "/r/trees/a" }];
   const task = (checkout, slug, status) => ({ dir: `${checkout}/.agents/tasks/${slug}`, slug, checkout, status });
   const main = task("/r", "x", "in-progress"), tree = task("/r/trees/a", "x", "open"), next = task("/r/trees/a", "y", "in-progress"), old = task("/r/trees/a", "z", "done");
-  const on = (label, cwd = "/r") => [...agentsOn([main, tree, next, old], checkouts, [{ cwd, status: "working", ...namedTask({ labels: { task: label } }) }])]
-    .map(([dir, a]) => [dir, a.by]);
-  assert.deepEqual(on(tree.dir), [[tree.dir, "label"]]);
-  assert.deepEqual(on(main.dir, "/r/trees/a"), [[main.dir, "label"]]);
-  assert.deepEqual(on(old.dir), [[next.dir, "folder"]], "done long ago, so a guess, but in the checkout it was in");
+  const on = (label, cwd = "/r") => [...agentsOn([main, tree, next, old], checkouts, [{ cwd, status: "working", ...namedTask({ labels: { task: label } }) }]).keys()];
+  assert.deepEqual(on(tree.dir), [tree.dir]);
+  assert.deepEqual(on(main.dir, "/r/trees/a"), [main.dir]);
+  assert.deepEqual(on(old.dir), [next.dir], "done long ago, so a guess, but in the checkout it was in");
   assert.deepEqual(on("/other/.agents/tasks/x"), [], "a task in another repo");
   // Only a folder name, as older hooks set it: in the checkout the agent is in.
-  assert.deepEqual(on("x"), [[main.dir, "label"]]);
-  assert.deepEqual(on("x", "/r/trees/a/src"), [[tree.dir, "label"]]);
-  assert.deepEqual(on(undefined), [[main.dir, "folder"]]);
+  assert.deepEqual(on("x"), [main.dir]);
+  assert.deepEqual(on("x", "/r/trees/a/src"), [tree.dir]);
+  assert.deepEqual(on(undefined), [main.dir]);
 });
 
 test("the task a terminal names: its label, else its start message", () => {
   const started = { argv: ["claude", startTab({ title: "A", slug: "eng-1-a", checkout: "/r" }, [{ key: "claude", installed: true, run: ["claude"] }]).task] };
-  assert.deepEqual(namedTask(started), { slug: "eng-1-a", checkout: null, by: "message" });
-  assert.deepEqual(namedTask({ ...started, labels: { task: "eng-2-b" } }), { slug: "eng-2-b", checkout: null, by: "label" });
-  assert.deepEqual(namedTask({ ...started, labels: { task: "/my r/.agents/tasks/eng-2-b/" } }), { slug: "eng-2-b", checkout: "/my r", by: "label" });
+  assert.deepEqual(namedTask(started), { slug: "eng-1-a", checkout: null });
+  assert.deepEqual(namedTask({ ...started, labels: { task: "eng-2-b" } }), { slug: "eng-2-b", checkout: null });
+  assert.deepEqual(namedTask({ ...started, labels: { task: "/my r/.agents/tasks/eng-2-b/" } }), { slug: "eng-2-b", checkout: "/my r" });
   assert.equal(namedTask({ argv: ["claude"], labels: { where: "x" } }), null);
   assert.equal(namedTask(undefined), null);
 });
@@ -90,7 +89,7 @@ test("an agent that the PRs panel started for a task", () => {
   const task = { title: "A", slug: "a", dir: "/my r/.agents/tasks/a", checkout: "/my r", status: "done", updated: 0 };
   for (const job of ["Fix CI", "Address review", "Resolve conflicts"]) {
     const terminal = { argv: ["claude", `${job} for the task in ${task.dir}/. Read its todo.md first. Also see .agents/tasks/other/.`] };
-    assert.deepEqual(namedTask(terminal), { slug: "a", checkout: "/my r", by: "message" });
+    assert.deepEqual(namedTask(terminal), { slug: "a", checkout: "/my r" });
     assert.equal(fixesPull(terminal), true);
     assert.equal(fixesPull({ ...terminal, labels: { task: "a" } }), true);
     assert.equal(fixesPull({ ...terminal, labels: { task: task.dir } }), true);

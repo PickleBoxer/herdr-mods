@@ -117,7 +117,7 @@ export const spaceOf = (checkout, checkouts, folders) => (folders.find((f) => ch
   ?? folders.find((f) => f.cwd === checkout.from))?.space ?? null;
 
 // The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),
-// `settings` what the status mod shares: { prompts, agent, args }, issue the pull request's one in Linear and task its
+// `settings` what the status view shares: { prompts, agent, args }, issue the pull request's one in Linear and task its
 // one here, if known. Checkout is workplaceOf's. The names of the jobs also are in started in tasks/agents.js.
 // Text is the end of task that the person can edit first, and labels are the terminal's labels. Neither is an argument.
 export function jobTab(job, pull, checkout, known, settings = {}, issue = null, task = null) {

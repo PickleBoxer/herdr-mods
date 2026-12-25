@@ -1,4 +1,4 @@
-// Lists and filters pull requests for the PRs panel, from the status mod's data (shared "status.pulls").
+// Lists and filters pull requests for the PRs panel, from the status view's data (shared "status.pulls").
 // No Herdr imports, so `node --test agent-tasks/tests/pulls/pulls.test.mjs` can run it.
 
 // Your own pull requests, then the ones that request your review, which have requested set.

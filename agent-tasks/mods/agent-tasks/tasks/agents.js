@@ -7,17 +7,17 @@ import { checkoutAt } from "../shared/checkouts.js";
 const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
-// The task an agent's terminal names, as { slug, checkout, by }, or null. By is how: "label" for its "task" label, the
-// task's full folder, set by the Claude Code hook (hooks/herdr-task.sh) or by the agent, else "message" for the one
-// startTab or the PRs panel started it with. Checkout is null when that has only the folder's name.
+// The task an agent's terminal names, as { slug, checkout }, or null. It is in its "task" label, the task's full
+// folder, set by the Claude Code hook (hooks/herdr-task.sh) or by the agent, else in the message that startTab or the
+// PRs panel started it with. Checkout is null when that has only the folder's name.
 export function namedTask(terminal) {
   const label = terminal?.labels?.task;
   if (label) {
     const [, checkout = null, slug = label] = label.match(/^(.*)\/\.agents\/tasks\/([^/]+)\/?$/) ?? [];
-    return { slug, checkout, by: "label" };
+    return { slug, checkout };
   }
   const [, , checkout, slug] = started(terminal) ?? [];
-  return slug ? { slug, checkout: checkout ?? null, by: "message" } : null;
+  return slug ? { slug, checkout: checkout ?? null } : null;
 }
 const started = (terminal) => terminal?.argv?.join(" ")
   .match(/(Continue|Fix CI for|Address review for|Resolve conflicts for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
@@ -34,7 +34,7 @@ function tasksAt(tasks, checkouts, agent) {
   return tasks.filter((x) => x.checkout === checkout);
 }
 
-// The agent to show on each task, by the task's folder, with by: "label", "message", or "folder" for a guess. Agents are
+// The agent to show on each task, by the task's folder. Agents are
 // { cwd, status, since, fixing, ... } with what namedTask gives, and fixing from fixesPull. An agent is on the task it
 // names, in the checkout its label names, else in the one its folder is in. Without one it is on the task in progress
 // there that changed last, but not on one that another agent names. A finished agent often set its task to done in its
@@ -53,8 +53,8 @@ export function agentsOn(tasks, checkouts, agents) {
   };
   const found = new Map();
   for (const agent of active.toSorted((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status))) {
-    const own = named.get(agent), task = own || guess(agent);
-    if (task && !found.has(task.dir)) found.set(task.dir, { ...agent, by: own ? agent.by : "folder" });
+    const task = named.get(agent) || guess(agent);
+    if (task && !found.has(task.dir)) found.set(task.dir, agent);
   }
   return found;
 }
@@ -86,7 +86,7 @@ function setup({ steps, source, branch, onBranch }) {
 }
 
 // The tab.new arguments that start an agent on a task. Null without an agent. `known` is Herdr's knownAgents(), `settings`
-// what the status mod shares: { prompts, agent, args }, and issue the task's one in Linear, if known. Text, the end of
+// what the status view shares: { prompts, agent, args }, and issue the task's one in Linear, if known. Text, the end of
 // task that the person can edit first, and labels, the terminal's labels, are not arguments.
 export function startTab(task, known, settings = {}, issue = null) {
   const argv = agentArgv(known, settings);

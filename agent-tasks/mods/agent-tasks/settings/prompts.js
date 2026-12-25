@@ -1,4 +1,4 @@
-// What the settings dialog saves, as patched in the status mod's settings.js expects it.
+// What the settings dialog saves, as patched in the status view's settings.js expects it.
 // No Herdr imports, so `node --test agent-tasks/tests/settings/prompts.test.mjs` can run it.
 
 // The prompts to save, by id, from the fields' texts. Null for one that goes back to its default: its text is the

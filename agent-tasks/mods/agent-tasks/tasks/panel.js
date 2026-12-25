@@ -31,7 +31,7 @@ const key = () => JSON.stringify(location());
 // Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
 // So is the repo with its pull request, because several can have the branch.
 const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch, prFolder(task)]);
-// As the status mod names pull requests.
+// As the status view names pull requests.
 const prKey = (task) => JSON.stringify([location().on, task.checkout, task.branch]);
 const prFolder = (task) => shared("status.github")?.[prKey(task)]?.folder ?? null;
 
@@ -118,8 +118,8 @@ export default class Tasks {
     }
   }
 
-  // Asks the status mod for the tasks' Linear issues, also those that aren't the person's: a new agent's label needs the
-  // UUID, and the link the address when "Source:" has only a key. Without that mod or a Linear key, there are none.
+  // Asks the status view for the tasks' Linear issues, also those that aren't the person's: a new agent's label needs the
+  // UUID, and the link the address when "Source:" has only a key. Without that view or a Linear key, there are none.
   wantIssues() {
     if (this.shown !== key() || !shared("status.linear")?.key) return;
     const { cwd, on } = location();
@@ -127,7 +127,7 @@ export default class Tasks {
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
-  // Asks the status mod for the pull requests of the tasks' branches. Without that mod or gh, none show.
+  // Asks the status view for the pull requests of the tasks' branches. Without that view or gh, none show.
   wantPrs() {
     if (this.shown !== key() || this.output === null) return;
     const branches = this.tasks.filter(wantsPr);
@@ -172,7 +172,7 @@ export default class Tasks {
   // Not while an agent works on the task or waits there.
   canStart(agent) { return (!agent || agent.status === "done") && this.canOpenTab(); }
 
-  // How old the oldest pull request here is, and a button to read them again now. Only with the status mod.
+  // How old the oldest pull request here is, and a button to read them again now. Only with the status view.
   refreshButton(t) {
     const busy = shared("status.refreshing"), read = shared("status.github.at") ?? {};
     if (typeof busy !== "boolean") return null;

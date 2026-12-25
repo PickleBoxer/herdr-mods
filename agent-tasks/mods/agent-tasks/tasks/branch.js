@@ -1,5 +1,5 @@
 // What the Tasks panel shows of a task's branch: its changes since the base and the diff.
-// main.js runs CHANGES every 30 s, only for unfolded tasks. The status mod reads the pull request.
+// panel.js runs CHANGES every 30 s, only for unfolded tasks. The status view reads the pull request.
 // No Herdr imports, so `node --test agent-tasks/tests/tasks/branch.test.mjs` can run it.
 
 import { WORKTREES } from "../shared/checkouts.js";
@@ -61,7 +61,7 @@ const DIFF = `${BRANCH}
 git diff "$base" $to -- . ':(exclude).agents'`;
 
 // The arguments of sh that run CHANGES or DIFF for a task's branch, in its checkout. Folder is the one its pull request
-// was found in, as the status mod shares it, or null.
+// was found in, as the status view shares it, or null.
 const argsOf = (script, { branch, onBranch }, folder) => ["-c", script, "sh", onBranch ? "" : branch ?? "", folder ?? ""];
 export const changesArgs = (task, folder = null) => argsOf(CHANGES, task, folder);
 
@@ -81,7 +81,7 @@ export function wantsPr({ branch }) {
   return Boolean(branch) && !["main", "master"].includes(branch);
 }
 
-// Why a task's pull request (as the status mod shares it) needs work, or null.
+// Why a task's pull request (as the status view shares it) needs work, or null.
 export function prAlert(pr) {
   if (pr?.state === "failed") return `Checks failed on #${pr.number}${pr.conflicts ? ", and it has conflicts with its base branch" : ""}`;
   return pr?.conflicts ? `#${pr.number} has conflicts with its base branch` : null;
