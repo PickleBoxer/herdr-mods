@@ -2,22 +2,21 @@
 // repos directly inside it, and the details of the picked one. The status view reads those of all repos (shared
 // "status.pulls").
 
-import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { div } from "gpui-kit";
+import { v_flex, h_flex, InputState } from "gpui-base";
 import { agents, checking, exec, panes, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
 import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { inTab, listed, status } from "../shared/pulls.js";
-import { workTabs } from "../shared/tabs.js";
 import { agentsOn, fixesPull, namedTask } from "../shared/task-agents.js";
+import { filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
 import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./checkouts.js";
 import { jobTab, jobsFor } from "./jobs.js";
 import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "./list.js";
 
 const POLL = 30_000;
-const icon = (name, size = 11) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 
 // The shown space's machine, and the panes there with their folder and space.
 function here() {
@@ -102,30 +101,6 @@ export default class Pulls {
     startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings, pullIssue(x, shared("status.linear"))?.issue, task));
   }
 
-  // Looks like the command palette's field. Escape clears it and gives the keyboard back.
-  filter(t) {
-    return h_flex().id("pulls-filter").h(28).px(9).gap(8).flex_1().min_w(0).items_center().rounded(7).bg(t.hover).text_color(t.dim)
-      .on_key_down((e, cx) => {
-        if (e.key !== "escape") return;
-        this.input.set_value("");
-        this.input.blur();
-        cx.stop_propagation();
-        cx.notify();
-      })
-      .child(svg("mods/workspace-chrome/search.svg").size(13).flex_none())
-      .child(Input.new(this.input).flex_1().h_full().text_size(12.5).text_color(t.foreground));
-  }
-
-  // When GitHub last answered, and a button to read it again now.
-  refresh(t, at) {
-    const busy = shared("status.refreshing");
-    return h_flex().id("pulls-refresh").h(28).px(7).gap(5).flex_none().items_center().rounded(7).text_size(11.5).text_color(t.dim)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the pull requests again")
-      .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
-      .when(Boolean(at), (el) => el.child(ago(at)))
-      .child(svg("mods/agent-tasks/icons/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
-  }
-
   tabs(t, pulls) {
     return h_flex().flex_none().px(8).py(6).gap(2).children(TABS.map(([id, label]) => h_flex().id(`pulls-tab-${id}`).h(26).px(8).gap(5)
       .items_center().rounded(7).text_size(12).cursor_pointer().text_color(this.tab === id ? t.foreground : t.muted)
@@ -155,7 +130,7 @@ export default class Pulls {
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
     // Like "Needs you" in Herdr's agents list.
     const chip = ({ icon: glyph, color, text }) => h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(t[color] + "26").text_color(t[color])
-      .text_size(10.5).font_semibold().child(icon(glyph).when(glyph === "spinner", (el) => el.spin(900))).child(text);
+      .text_size(10.5).font_semibold().child(icon(glyph, 11).when(glyph === "spinner", (el) => el.spin(900))).child(text);
     const tabs = workTabs(t, [
       task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
       linked && { panel: "linear", label: linked.issue.id, click: () => openIssue(linked.issue.id, linked.issue.url),
@@ -166,14 +141,14 @@ export default class Pulls {
       .child(v_flex().px(14).pt(10).pb(12).gap(10)
         .child(v_flex().gap(4)
           .child(div().line_height("18px").font_medium().child(x.title))
-          .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch"))
+          .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
             .child(div().id("pull-branch").min_w(0).truncate().tooltip(x.branch).child(x.branch))))
         .child(h_flex().flex_wrap().gap(5).children(states(x).map(chip)))
         // Herdr keeps the last pull requests in a file, so after an update they can be without these until the next read.
         .when(Boolean(x.updated), (el) => el.child(h_flex().gap(14).text_size(11.5).text_color(t.dim)
-          .child(h_flex().gap(5).items_center().child(icon("file-text")).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
+          .child(h_flex().gap(5).items_center().child(icon("file-text", 11)).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
             .child(div().text_color(t.ansi2).child(`+${x.add}`)).child(div().text_color(t.ansi1).child(`−${x.del}`)))
-          .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub").child(icon("clock")).child(ago(x.updated))))))
+          .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub").child(icon("clock", 11)).child(ago(x.updated))))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}`,
@@ -193,7 +168,8 @@ export default class Pulls {
     const empty = !pulls.length ? message(data, repos) : !list.length ? "No matching pull requests" : null;
     const note = (text) => div().p(8).flex_none().text_size(12).text_color(t.dim).child(text);
     return v_flex().id("pulls").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .child(h_flex().flex_none().mx(8).mt(8).gap(4).items_center().child(this.filter(t)).child(this.refresh(t, data?.at)))
+      .child(h_flex().flex_none().mx(8).mt(8).gap(4).items_center()
+        .child(filterField(t, "pulls-filter", this.input)).child(refreshButton(t, "pulls-refresh", "Read the pull requests again", data?.at)))
       .child(this.tabs(t, pulls))
       .child(v_flex().id("pull-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6).gap(2)
         .when(Boolean(data?.error), (el) => el.child(note(`Cannot read GitHub: ${data.error}`).text_color(t.blocked)))

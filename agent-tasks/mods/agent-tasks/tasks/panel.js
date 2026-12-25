@@ -11,6 +11,7 @@ import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
 import { agentsOn, fixesPull, idleOn, namedTask, startTab } from "../shared/task-agents.js";
 import { SCRIPT, byStatus, parseOutput, parseSource, sourceKey } from "../shared/task-files.js";
+import { agentChip, icon, refreshButton } from "../shared/ui.js";
 import { changesArgs, diffTab, parseChanges, prAlert } from "./branch.js";
 import { question } from "./question.js";
 import { TRASH } from "./trash.js";
@@ -27,7 +28,6 @@ const NOTE = {
 
 const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.stdout; };
 
-const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const chevron = (open) => icon(open ? "chevron-down" : "chevron-right", 12);
 
 const key = () => JSON.stringify(location());
@@ -177,14 +177,10 @@ export default class Tasks {
 
   // How old the oldest pull request here is, and a button to read them again now. Only with the status view.
   refreshButton(t) {
-    const busy = shared("status.refreshing"), read = shared("status.github.at") ?? {};
-    if (typeof busy !== "boolean") return null;
+    if (typeof shared("status.refreshing") !== "boolean") return null;
+    const read = shared("status.github.at") ?? {};
     const times = this.tasks.map((x) => read[prKey(x)]).filter(Boolean);
-    return h_flex().id("tasks-refresh").h(24).px(6).gap(5).flex_none().items_center().rounded(6).text_size(11.5).text_color(t.dim)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the pull requests again")
-      .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
-      .when(times.length > 0, (el) => el.child(ago(Math.min(...times))))
-      .child(svg("mods/agent-tasks/icons/refresh.svg").size(12).when(busy, (el) => el.spin(900)));
+    return refreshButton(t, "tasks-refresh", "Read the pull requests again", times.length ? Math.min(...times) : null).h(24).px(6).rounded(6);
   }
 
   // A 28 px row that folds what is below it.
@@ -217,14 +213,8 @@ export default class Tasks {
       .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(glyph);
   }
 
-  // As in Herdr's agents list, but "Finished" is a chip too: a dot says too little beside a progress bar.
   agentMark(t, task, agent) {
-    const mark = h_flex().id(`agent-${task.dir}`).h(18).flex_none().items_center().rounded(5).tooltip(this.questions.get(agent.address) ?? "Go to the agent")
-      .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); });
-    if (agent.status === "working") return mark.px(3).hover((s) => s.bg(t.hover)).child(icon("spinner", 12).text_color(t.working).spin(900));
-    const color = agent.status === "blocked" ? t.blocked : t.done;
-    return mark.px(6).bg(color + "26").text_color(color).text_size(10.5).font_semibold().hover((s) => s.bg(color + "38"))
-      .child(agent.status === "blocked" ? "Needs you" : "Finished");
+    return agentChip(t, h_flex().id(`agent-${task.dir}`).tooltip(this.questions.get(agent.address) ?? "Go to the agent"), agent);
   }
 
   taskRow(t, task, key, open, agent, idle) {

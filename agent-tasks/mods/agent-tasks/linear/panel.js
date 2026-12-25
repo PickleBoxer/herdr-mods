@@ -1,20 +1,18 @@
 // The Linear panel: your open issues, and the details of the picked one. The status view reads them (shared "status.linear").
 
-import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, Button, InputState, Input } from "gpui-base";
-import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme } from "herdr";
-import { ago } from "../shared/ago.js";
+import { div } from "gpui-kit";
+import { v_flex, h_flex, Button, InputState } from "gpui-base";
+import { agents, checking, exec, notify, run, shared, spaces, terminals, theme } from "herdr";
 import { FolderTasks } from "../shared/folder-tasks.js";
 import { hasPanel, openPull, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { listed } from "../shared/pulls.js";
-import { workTabs } from "../shared/tabs.js";
 import { startTab } from "../shared/task-agents.js";
+import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
 import { CREATE, issueTask, newTask } from "./create-task.js";
 import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor } from "./list.js";
 
 const POLL = 10_000;
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
-const icon = (name, size = 12) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 
 // On every machine, because an issue belongs to none.
 function labelledAgents() {
@@ -60,30 +58,6 @@ export default class Linear {
     startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: this.data().on }, (known, settings) => startTab(task, known, settings, issue));
   }
 
-  // Looks like the command palette's field. Escape clears it and gives the keyboard back.
-  filter(t) {
-    return h_flex().id("linear-filter").h(28).px(9).gap(8).flex_1().min_w(0).items_center().rounded(7).bg(t.hover).text_color(t.dim)
-      .on_key_down((e, cx) => {
-        if (e.key !== "escape") return;
-        this.input.set_value("");
-        this.input.blur();
-        cx.stop_propagation();
-        cx.notify();
-      })
-      .child(svg("mods/workspace-chrome/search.svg").size(13).flex_none())
-      .child(Input.new(this.input).flex_1().h_full().text_size(12.5).text_color(t.foreground));
-  }
-
-  // When Linear last answered, and a button to read it again now.
-  refresh(t) {
-    const at = this.data()?.at, busy = shared("status.refreshing");
-    return h_flex().id("linear-refresh").h(28).px(7).gap(5).flex_none().items_center().rounded(7).text_size(11.5).text_color(t.dim)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Read the issues again")
-      .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
-      .when(Boolean(at), (el) => el.child(ago(at)))
-      .child(svg("mods/agent-tasks/icons/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
-  }
-
   // Like a section of Herdr's agents list. Doesn't fold while the filter has text, because that shows every match.
   heading(t, { state, open, issues }) {
     const color = stateColor(issues[0]), dot = div().size(7).rounded_full(), folds = !this.input.value().trim();
@@ -91,17 +65,11 @@ export default class Linear {
       .when(folds, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.folds.set(state, !open); cx.notify(); }))
       .child(h_flex().w(14).flex_none().justify_center().child(issues[0].type === "started" ? dot.bg(color) : dot.border(1.5).border_color(color)))
       .child(div().min_w(0).truncate().font_medium().child(state)).child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(issues.length)))
-      .child(div().flex_1()).when(folds, (el) => el.child(icon(open ? "chevron-down" : "chevron-right").text_color(t.dim)));
+      .child(div().flex_1()).when(folds, (el) => el.child(icon(open ? "chevron-down" : "chevron-right", 12).text_color(t.dim)));
   }
 
-  // As in the Tasks panel.
   agentMark(t, issue, agent) {
-    const mark = Button.new(`issue-agent-${issue.id}`).flex().h(18).flex_none().items_center().rounded(5).cursor_pointer().tooltip("Go to the agent")
-      .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); });
-    if (agent.status === "working") return mark.px(3).hover((s) => s.bg(t.hover)).child(icon("spinner").text_color(t.working).spin(900));
-    const color = agent.status === "blocked" ? t.blocked : t.done;
-    return mark.px(6).bg(color + "26").text_color(color).text_size(10.5).font_semibold().hover((s) => s.bg(color + "38"))
-      .child(agent.status === "blocked" ? "Needs you" : "Finished");
+    return agentChip(t, Button.new(`issue-agent-${issue.id}`).flex().cursor_pointer().tooltip("Go to the agent"), agent);
   }
 
   // The pull request's number has the color of its status in the PRs panel. Dim when that doesn't list it.
@@ -168,7 +136,8 @@ export default class Linear {
     const message = !data ? "Loading issues…" : !data.key ? "No LINEAR_API_KEY in this folder"
       : data.error ? null : !issues.length ? "No open issues assigned to you" : !list.length ? "No matching issues" : null;
     return v_flex().id("linear").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(4).items_center().child(this.filter(t)).child(this.refresh(t)))
+      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(4).items_center()
+        .child(filterField(t, "linear-filter", this.input)).child(refreshButton(t, "linear-refresh", "Read the issues again", data?.at)))
       .child(v_flex().id("issue-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
         .when(Boolean(data?.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked).child(`Cannot read Linear: ${data.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message)))
