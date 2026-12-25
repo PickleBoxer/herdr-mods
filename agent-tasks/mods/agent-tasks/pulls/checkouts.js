@@ -1,9 +1,9 @@
-// Reads the checkouts for the PRs panel, finds the agents in them, and starts one on a pull request.
+// Reads the checkouts for the PRs panel, finds a pull request's checkout, task and agent, and starts an agent on one.
 // No Herdr imports, so `node --test agent-tasks/tests/pulls/checkouts.test.mjs` can run it.
 
-import { agentArgv, mostUrgent, pullId } from "../shared/agent.js";
+import { agentArgv, mostUrgent } from "../shared/agent.js";
 import { WORKTREES, checkoutAt, parseWorktrees } from "../shared/checkouts.js";
-import { REMOTES, checkoutOf, configOf, remotesOf, upstreamOf } from "../shared/pulls.js";
+import { REMOTES, configOf, hasBranch, pullId, remotesOf, upstreamOf, wantsPr } from "../shared/pulls.js";
 
 // A checkout here also has { from, remotes, upstream }: from is the folder it was found through, remotes are the repos
 // (owner/name, lowercase) of its git remotes, and upstream is { repo, ref } of what the branch tracks, or null.
@@ -53,6 +53,15 @@ export function parseCheckouts(output) {
     const config = configOf(lines), remotes = remotesOf(config);
     return parseWorktrees(repo).map((x) => ({ ...x, from, remotes, upstream: upstreamOf(config, x.branch) }));
   });
+}
+
+// The checkout that has a pull request's branch, or null.
+export const checkoutOf = (pull, checkouts) => checkouts.find((x) => hasBranch(x, pull)) ?? null;
+
+// A pull request's task, or null: the first unfinished one on its branch, else the done one that changed last.
+export function pullTask({ branch }, tasks) {
+  const same = (tasks ?? []).filter((x) => wantsPr(x) && x.branch === branch);
+  return same.find((x) => x.status !== "done") ?? same.toSorted((a, b) => (b.updated ?? 0) - (a.updated ?? 0))[0] ?? null;
 }
 
 // The agent in a checkout, or null, as mostUrgent picks it. Agents are { address, cwd, status, since, pull }, with pull

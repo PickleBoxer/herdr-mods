@@ -8,10 +8,12 @@ import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
 import { location, openIssue, openPull, startAgent, takePick } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
+import { wantsPr } from "../shared/pulls.js";
 import { agentsOn, fixesPull, idleOn, namedTask, startTab } from "../shared/task-agents.js";
-import { SCRIPT, TRASH, byStatus, parseOutput, parseSource, sourceKey } from "../shared/task-files.js";
-import { changesArgs, diffTab, parseChanges, prAlert, wantsPr } from "./branch.js";
+import { SCRIPT, byStatus, parseOutput, parseSource, sourceKey } from "../shared/task-files.js";
+import { changesArgs, diffTab, parseChanges, prAlert } from "./branch.js";
 import { question } from "./question.js";
+import { TRASH } from "./trash.js";
 import { childToReveal, shownIn } from "./visible.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;

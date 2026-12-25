@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/shared/agent.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentArgv, agentToStart, mostUrgent, pullId } from "../../mods/agent-tasks/shared/agent.js";
+import { agentArgv, agentToStart, mostUrgent } from "../../mods/agent-tasks/shared/agent.js";
 
 const known = ["pi", "claude", "codex"].map((key) => ({ key, installed: key !== "codex", run: [key] }));
 
@@ -17,12 +17,6 @@ test("its flags go after its command", () => {
   assert.deepEqual(agentArgv(known, { agent: "pi", args }), ["pi"]);
   assert.deepEqual(agentArgv(known, {}), ["claude"]);
   assert.equal(agentArgv([], {}), null);
-});
-
-test("a pull request's identity, from its address", () => {
-  assert.equal(pullId("https://github.com/Acme/Shop/pull/42"), "acme/shop#42");
-  assert.equal(pullId("https://github.com/acme/shop/pull/42/files"), "acme/shop#42");
-  assert.equal(pullId("https://github.com/acme/shop"), null);
 });
 
 test("the most urgent agent, then the last one that changed", () => {

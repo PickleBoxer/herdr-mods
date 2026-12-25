@@ -1,8 +1,8 @@
 // What several views do through Herdr.
 
 import { appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, run, setShared, shared, spaces } from "herdr";
-import { listed } from "../pulls/pulls.js";
 import { listedIssue } from "./issues.js";
+import { listed } from "./pulls.js";
 import { stepsTo } from "./show.js";
 
 // The focused pane's folder and machine, as in the changes mod.

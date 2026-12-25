@@ -1,16 +1,11 @@
 // node --test agent-tasks/tests/pulls/pulls.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, cut, filtered, inRepos, inTab, listed, message, nameOf, shownPull, states, status } from "../../mods/agent-tasks/pulls/pulls.js";
+import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "../../mods/agent-tasks/pulls/pulls.js";
+import { inTab } from "../../mods/agent-tasks/shared/pulls.js";
 
 const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });
 const data = (mine, reviews, error = null) => ({ mine, reviews, error, at: 1 });
-
-test("lists your own pull requests, then the ones that request your review", () => {
-  assert.deepEqual(listed(data(half([1, 2]), half([3]))), [
-    { number: 1, requested: false }, { number: 2, requested: false }, { number: 3, requested: true }]);
-  assert.deepEqual(listed(null), []);
-});
 
 test("says when a search has more results than were read", () => {
   assert.deepEqual(cut(data(half([1]), half([2]))), []);
@@ -85,23 +80,6 @@ test("a row names the repo only when the panel has several", () => {
   const one = pull(), other = pull({ repo: "acme/api", number: 7 });
   assert.equal(nameOf(one, [one, pull({ number: 7 })]), "#42");
   assert.equal(nameOf(one, [one, other]), "shop#42");
-});
-
-test("a row has one status: the first problem, else what the pull request waits for", () => {
-  const text = (more) => status(pull(more))[0];
-  assert.equal(text({ checks: "failed" }), "Checks failed");
-  assert.equal(text({ review: "CHANGES_REQUESTED", conflicts: true, checks: "passed" }), "Changes requested +1");
-  assert.equal(text({ draft: true, conflicts: true, review: "CHANGES_REQUESTED", checks: "failed" }), "Checks failed +2");
-  assert.equal(text({ draft: true, checks: "running" }), "Draft");
-  assert.equal(text({ review: "APPROVED", checks: "passed" }), "Ready to merge");
-  assert.equal(text({ review: "APPROVED", checks: "running" }), "Checks running");
-  assert.equal(text({ review: "APPROVED" }), "Approved");
-  assert.equal(text({ review: "REVIEW_REQUIRED", checks: "passed" }), "Waiting for review");
-  // The repo doesn't require a review.
-  assert.equal(text({ checks: "passed" }), "Checks passed");
-  assert.equal(text(), "No review");
-  // Someone else's: its problems are theirs.
-  assert.equal(text({ requested: true, checks: "failed", conflicts: true }), "Review");
 });
 
 test("the footer has every state", () => {

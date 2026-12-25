@@ -9,12 +9,11 @@ import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
 import { hasPanel, openIssue, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
-import { checkoutOf } from "../shared/pulls.js";
+import { inTab, listed, status } from "../shared/pulls.js";
 import { workTabs } from "../shared/tabs.js";
 import { agentsOn, fixesPull, namedTask } from "../shared/task-agents.js";
-import { pullTask } from "../tasks/branch.js";
-import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf, workplaceOf } from "./checkouts.js";
-import { TABS, cut, filtered, inRepos, inTab, listed, message, nameOf, shownPull, states, status } from "./pulls.js";
+import { CHECKOUTS, agentIn, agentOn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./checkouts.js";
+import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "./pulls.js";
 
 const POLL = 30_000;
 const icon = (name, size = 11) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();

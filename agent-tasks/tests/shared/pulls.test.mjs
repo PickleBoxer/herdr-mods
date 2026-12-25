@@ -1,9 +1,11 @@
 // node --test agent-tasks/tests/shared/pulls.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkoutOf, hasBranch } from "../../mods/agent-tasks/shared/pulls.js";
+import { checkoutOf } from "../../mods/agent-tasks/pulls/checkouts.js";
+import { hasBranch, listed, pullId, status, wantsPr } from "../../mods/agent-tasks/shared/pulls.js";
 
-const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export", ...more });
+const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export",
+  draft: false, review: null, conflicts: false, checks: null, requested: false, ...more });
 const checkout = (branch, upstream = null, remotes = ["acme/shop"]) =>
   ({ path: `/r/${branch}`, branch, from: "/r", remotes, upstream: upstream && { repo: upstream[0], ref: upstream[1] } });
 const matches = (c, more) => checkoutOf(pull(more), [c]) === c && hasBranch(c, pull(more));
@@ -39,4 +41,42 @@ test("pull requests from forks", () => {
 test("a detached checkout has no pull request's branch", () => {
   assert.equal(hasBranch(checkout(null), pull()), false);
   assert.equal(checkoutOf(pull(), [checkout(null), checkout("other")]), null);
+});
+
+test("a pull request's identity, from its address", () => {
+  assert.equal(pullId("https://github.com/Acme/Shop/pull/42"), "acme/shop#42");
+  assert.equal(pullId("https://github.com/acme/shop/pull/42/files"), "acme/shop#42");
+  assert.equal(pullId("https://github.com/acme/shop"), null);
+});
+
+const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });
+const data = (mine, reviews, error = null) => ({ mine, reviews, error, at: 1 });
+
+test("lists your own pull requests, then the ones that request your review", () => {
+  assert.deepEqual(listed(data(half([1, 2]), half([3]))), [
+    { number: 1, requested: false }, { number: 2, requested: false }, { number: 3, requested: true }]);
+  assert.deepEqual(listed(null), []);
+});
+
+test("pull requests are read for every branch but the main one", () => {
+  assert.equal(wantsPr({ branch: "feat/export" }), true);
+  assert.equal(wantsPr({ branch: "main" }), false);
+  assert.equal(wantsPr({ branch: null }), false);
+});
+
+test("a row has one status: the first problem, else what the pull request waits for", () => {
+  const text = (more) => status(pull(more))[0];
+  assert.equal(text({ checks: "failed" }), "Checks failed");
+  assert.equal(text({ review: "CHANGES_REQUESTED", conflicts: true, checks: "passed" }), "Changes requested +1");
+  assert.equal(text({ draft: true, conflicts: true, review: "CHANGES_REQUESTED", checks: "failed" }), "Checks failed +2");
+  assert.equal(text({ draft: true, checks: "running" }), "Draft");
+  assert.equal(text({ review: "APPROVED", checks: "passed" }), "Ready to merge");
+  assert.equal(text({ review: "APPROVED", checks: "running" }), "Checks running");
+  assert.equal(text({ review: "APPROVED" }), "Approved");
+  assert.equal(text({ review: "REVIEW_REQUIRED", checks: "passed" }), "Waiting for review");
+  // The repo doesn't require a review.
+  assert.equal(text({ checks: "passed" }), "Checks passed");
+  assert.equal(text(), "No review");
+  // Someone else's: its problems are theirs.
+  assert.equal(text({ requested: true, checks: "failed", conflicts: true }), "Review");
 });

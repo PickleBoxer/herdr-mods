@@ -1,7 +1,7 @@
 // node --test agent-tasks/tests/linear/issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filtered, grouped, issueAgent, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor } from "../../mods/agent-tasks/linear/issues.js";
+import { filtered, grouped, issueAgent, issuePull, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor } from "../../mods/agent-tasks/linear/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -54,6 +54,25 @@ test("shows the picked issue, also in a folded state, else the first unfolded on
   assert.equal(shownIssue(groups, "u-ENG-9").id, "ENG-2");
   assert.equal(shownIssue(groups, null), null);
   assert.equal(shownIssue([], undefined), null);
+});
+
+test("an issue's pull request: an open one linked in Linear, else an open one with its key, else any linked one", () => {
+  const issue = (id, uuid, previous = []) => ({ id, uuid, previous });
+  const moved = issue("OPS-7", "u-moved", ["ENG-1"]), other = issue("ENG-2", "u-other"), third = issue("ENG-3", "u-third");
+  const linear = (more = {}) => ({ issues: [], named: [moved, other, third], attached: [], ...more });
+  const pull = (number, branch) => ({ url: `https://github.com/Acme/Shop/pull/${number}`, repo: "Acme/Shop", number, branch, title: "Export" });
+  const link = (issue, number) => ({ pull: `acme/shop#${number}`, url: pull(number).url, issue });
+  const on = (issue, pulls, attached = []) => issuePull(issue, pulls, linear({ attached }))?.name ?? null;
+  const byKey = pull(1, "eng-2-export"), plain = pull(2, "export");
+  assert.equal(on(other, [byKey, plain], [link(other, 2)]), "Acme/Shop#2");
+  assert.equal(on(other, [plain, byKey], [link(other, 9)]), "Acme/Shop#1", "9 isn't open or isn't yours");
+  assert.equal(on(other, [plain], [link(other, 9)]), "acme/shop#9");
+  assert.equal(on(moved, [pull(3, "eng-1-export")]), "Acme/Shop#3", "a key from before it moved");
+  assert.equal(on(third, [plain], [link(other, 2), link(third, 2)]), "Acme/Shop#2", "one pull request for two issues");
+  assert.equal(on(other, [byKey], [link(third, 1)]), null, "Linear links it to another issue");
+  assert.equal(on(other, [plain]), null);
+  assert.equal(issuePull(other, [plain], null), null);
+  assert.equal(issuePull(other, [], linear({ attached: [link(other, 9)] })).url, pull(9).url);
 });
 
 test("an issue's pull request has the PRs panel's status, and none when that doesn't list it", () => {

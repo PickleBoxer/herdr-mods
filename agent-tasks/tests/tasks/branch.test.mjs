@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHANGES, changesArgs, diffTab, parseChanges, prAlert, pullTask, wantsPr } from "../../mods/agent-tasks/tasks/branch.js";
+import { CHANGES, changesArgs, diffTab, parseChanges, prAlert } from "../../mods/agent-tasks/tasks/branch.js";
 
 test("what a branch changed since its base", (t) => {
   const base = mkdtempSync(join(tmpdir(), "changes-"));
@@ -81,12 +81,6 @@ test("the changes of a branch that isn't checked out in the task's folder", (t) 
   assert.deepEqual(read("own"), { commits: 1, files: 1, add: 1, del: 0 });
 });
 
-test("pull requests are read for every branch but the main one", () => {
-  assert.equal(wantsPr({ branch: "feat/export" }), true);
-  assert.equal(wantsPr({ branch: "main" }), false);
-  assert.equal(wantsPr({ branch: null }), false);
-});
-
 test("why a pull request needs work", () => {
   const alert = (state, conflicts) => prAlert({ number: 42, state, conflicts });
   assert.equal(alert("failed", false), "Checks failed on #42");
@@ -94,16 +88,4 @@ test("why a pull request needs work", () => {
   assert.equal(alert("failed", true), "Checks failed on #42, and it has conflicts with its base branch");
   assert.equal(alert("passed", false), null);
   assert.equal(prAlert(null), null);
-});
-
-test("a pull request's task: the first unfinished one on its branch, else the done one that changed last", () => {
-  const task = (branch, status, updated) => ({ branch, status, updated });
-  const finished = task("feat", "done", 3), first = task("feat", "in-progress", 1), second = task("feat", "open", 2);
-  const old = task("fix", "done", 1), latest = task("fix", "done", 2), main = task("main", "open", 1);
-  const tasks = [finished, first, second, old, latest, main], on = (branch) => pullTask({ branch }, tasks);
-  assert.equal(on("feat"), first);
-  assert.equal(on("fix"), latest);
-  assert.equal(on("other"), null);
-  assert.equal(on("main"), null, "a fork's main is not this one");
-  assert.equal(pullTask({ branch: "feat" }, null), null);
 });

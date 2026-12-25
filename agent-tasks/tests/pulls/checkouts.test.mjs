@@ -5,8 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CHECKOUTS, agentIn, agentOn, jobTab, jobsFor, parseCheckouts, parseRepos, spaceOf, workplaceOf } from "../../mods/agent-tasks/pulls/checkouts.js";
-import { checkoutOf } from "../../mods/agent-tasks/shared/pulls.js";
+import { CHECKOUTS, agentIn, agentOn, checkoutOf, jobTab, jobsFor, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "../../mods/agent-tasks/pulls/checkouts.js";
 
 const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export", title: "Export orders",
   url: "https://github.com/acme/shop/pull/42", checks: "failed", requested: false, ...more });
@@ -191,4 +190,16 @@ test("the agent on a pull request's task comes after one that names it, and befo
   assert.deepEqual(on([inside, onTask, named], onTask), ["named", "label"]);
   assert.deepEqual(on([inside, onTask], onTask), ["task", "task"]);
   assert.deepEqual(on([inside, onTask], null), ["in", "folder"]);
+});
+
+test("a pull request's task: the first unfinished one on its branch, else the done one that changed last", () => {
+  const task = (branch, status, updated) => ({ branch, status, updated });
+  const finished = task("feat", "done", 3), first = task("feat", "in-progress", 1), second = task("feat", "open", 2);
+  const old = task("fix", "done", 1), latest = task("fix", "done", 2), main = task("main", "open", 1);
+  const tasks = [finished, first, second, old, latest, main], on = (branch) => pullTask({ branch }, tasks);
+  assert.equal(on("feat"), first);
+  assert.equal(on("fix"), latest);
+  assert.equal(on("other"), null);
+  assert.equal(on("main"), null, "a fork's main is not this one");
+  assert.equal(pullTask({ branch: "feat" }, null), null);
 });

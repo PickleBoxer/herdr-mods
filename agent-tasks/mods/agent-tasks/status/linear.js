@@ -1,7 +1,7 @@
 // Reads Linear issues for the status view: your open ones, the ones named by key, and those linked to pull requests.
 // No Herdr imports, so `node --test agent-tasks/tests/status/linear.test.mjs` can run it.
 
-import { pullId } from "../shared/agent.js";
+import { pullId } from "../shared/pulls.js";
 
 // Named issues come from a filter, not issue(id:), because one unknown key there fails the whole request. The filter
 // also finds an issue by a key it had before. Linked ones are read from the attachments, because an issue filter with

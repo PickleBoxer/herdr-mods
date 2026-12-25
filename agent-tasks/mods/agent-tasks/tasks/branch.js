@@ -76,19 +76,8 @@ export function diffTab(task, folder = null) {
   return { name: `Diff: ${task.branch ?? "detached"}`, folder: task.checkout, argv: ["sh", ...argsOf(DIFF, task, folder)] };
 }
 
-// Whether to read a task's pull request. Done tasks count too: agents often open it after they finish.
-export function wantsPr({ branch }) {
-  return Boolean(branch) && !["main", "master"].includes(branch);
-}
-
 // Why a task's pull request (as the status view shares it) needs work, or null.
 export function prAlert(pr) {
   if (pr?.state === "failed") return `Checks failed on #${pr.number}${pr.conflicts ? ", and it has conflicts with its base branch" : ""}`;
   return pr?.conflicts ? `#${pr.number} has conflicts with its base branch` : null;
-}
-
-// A pull request's task, or null: the first unfinished one on its branch, else the done one that changed last.
-export function pullTask({ branch }, tasks) {
-  const same = (tasks ?? []).filter((x) => wantsPr(x) && x.branch === branch);
-  return same.find((x) => x.status !== "done") ?? same.toSorted((a, b) => (b.updated ?? 0) - (a.updated ?? 0))[0] ?? null;
 }

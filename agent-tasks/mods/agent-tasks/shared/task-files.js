@@ -1,25 +1,20 @@
 // Reads agents' task folders for the Tasks panel. Agents write them (pickle's
-// skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one for a Linear issue and can move a done one to the Trash. They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
+// skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one for a Linear issue (linear/create-task.js) and can move a done one to the Trash (tasks/trash.js). They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
 //   todo.md    title, "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
 //              "Decision:", "Deviation:", "Assumption:" and "Not done:" lines
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
 //              older plans also have Deviations, Assumptions and Not done
 //
 //   SCRIPT         shell script that prints the files of every worktree, run by tasks/panel.js every 5 s while shown, and by folder-tasks.js
-//   CREATE         shell script that makes the folder $1 with a todo.md that holds $2
-//   newTask        those two for a Linear issue
-//   TRASH          shell script that moves the folder $1 to the Trash (macOS, or gio on Linux)
 //   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others
 //   byStatus       tasks in progress first, then open, then done
 //   parseSource    a "Source:" value as its name and web address
 //   sourceKey      the Linear issue key in a "Source:" value
-//   issueTask      the task of a Linear issue
 //   parseTodo, parsePlan    one file each
 //
 // No Herdr imports, so `node --test agent-tasks/tests/shared/task-files.test.mjs` can run it.
 
 import { WORKTREES, parseWorktrees } from "./checkouts.js";
-import { isIssue } from "./issues.js";
 
 // Records start with \x1e and a letter: C current checkout, W, B and G a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`${WORKTREES}
@@ -39,29 +34,6 @@ worktrees . | while IFS= read -r line; do
   done
 done
 exit 0`;
-
-// Exits with 3 outside a git repo, and with 4 when the folder exists, because that can be other work.
-export const CREATE = `
-top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
-dir="$top/.agents/tasks"
-mkdir -p "$dir" || exit 1
-git -C "$top" check-ignore -q ".agents/tasks/$1/todo.md" || printf '*\\n' > "$dir/.gitignore" || exit 1
-[ -e "$dir/$1" ] && exit 4
-mkdir "$dir/$1" && printf '%s' "$2" > "$dir/$1/todo.md"`;
-
-// A Linear issue's task as { slug, text }. Linear's branch name is copied, because it changes with the issue's title.
-export function newTask({ id, title, url, branch }) {
-  const slug = branch.split("/").at(-1).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return {
-    slug: slug || id.toLowerCase(),
-    text: `# ${title.replace(/\s+/g, " ").trim()}\n\nSource: ${id} (${url})\nBranch: ${branch}\n`,
-  };
-}
-
-export const TRASH = `
-if command -v trash >/dev/null; then trash "$1"
-elif command -v gio >/dev/null; then gio trash "$1"
-else echo "Needs the trash or gio command" >&2; exit 1; fi`;
 
 const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|`/g, "").trim();
 
@@ -228,6 +200,3 @@ export function sourceKey(source) {
   const key = url?.match(/\/issue\/([a-z][a-z0-9]*-\d+)/i)?.[1] ?? label?.match(/^[a-z][a-z0-9]*-\d+\b/i)?.[0];
   return key?.toUpperCase() ?? null;
 }
-
-// The task of an issue, or null.
-export const issueTask = (issue, tasks) => tasks.find((task) => isIssue(issue, sourceKey(task.source))) ?? null;

@@ -1,9 +1,9 @@
-// Sorts and filters Linear issues for the Linear panel, and finds the agent on one.
+// Sorts and filters Linear issues for the Linear panel, and finds the pull request and the agent of one.
 // No Herdr imports, so `node --test agent-tasks/tests/linear/issues.test.mjs` can run it.
 
 import { mostUrgent } from "../shared/agent.js";
-import { status } from "../pulls/pulls.js";
-import { isIssue, issuePull } from "../shared/issues.js";
+import { isIssue, pullIssue } from "../shared/issues.js";
+import { pullId, status } from "../shared/pulls.js";
 
 // What a state means here. Linear has no type for in review or blocked, so those go by the state's name.
 export function kindOf({ state, type }) {
@@ -53,8 +53,20 @@ export function grouped(list, folds, text) {
 export const shownIssue = (groups, picked) => picked === null ? null
   : groups.flatMap((g) => g.issues).find((x) => x.uuid === picked) ?? groups.find((g) => g.open)?.issues[0] ?? null;
 
+// An issue's pull request as { name, url }, or null: an open one that Linear links to it, else an open one with its key,
+// else any that Linear links, such as a merged one. Pulls are the open ones, from listed in shared/pulls.js.
+export function issuePull(issue, pulls, data) {
+  const links = (data?.attached ?? []).filter((x) => isIssue(x.issue, issue.id));
+  const open = pulls.find((x) => links.some((link) => link.pull === pullId(x.url)))
+    ?? pulls.find((x) => isIssue(pullIssue(x, data)?.issue ?? {}, issue.id));
+  if (open) return { name: `${open.repo}#${open.number}`, url: open.url };
+  // Links that were saved before an update have no address.
+  const link = links.find((x) => x.url);
+  return link ? { name: link.pull, url: link.url } : null;
+}
+
 // An issue's pull request as { url, name, number, text, color }, or null, with the status that the PRs panel shows. Text is
-// null when that doesn't list it, such as a merged one. Pulls are the open ones, from listed in pulls/pulls.js.
+// null when that doesn't list it, such as a merged one. Pulls are the open ones, from listed in shared/pulls.js.
 export function pullMark(issue, pulls, data) {
   const pull = issuePull(issue, pulls, data), open = pulls.find((x) => x.url === pull?.url), [text, color] = open ? status(open) : [null, "dim"];
   return pull && { ...pull, number: `#${pull.name.split("#")[1]}`, text, color };

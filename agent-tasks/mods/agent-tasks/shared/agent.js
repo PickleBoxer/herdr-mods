@@ -19,9 +19,3 @@ const URGENCY = ["blocked", "done", "working", "idle"];
 // The agent to go to when several match: the most urgent, then the last one that changed. Null without one.
 export const mostUrgent = (agents) => agents.toSorted((a, b) =>
   URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status) || (b.since ?? 0) - (a.since ?? 0))[0] ?? null;
-
-// A pull request's identity, owner/repo#number, from its address. Also the "pull" label of an agent started on it.
-export function pullId(url) {
-  const [, repo, number] = url.match(/([^/]+\/[^/]+)\/pull\/(\d+)/) ?? [];
-  return repo ? `${repo.toLowerCase()}#${number}` : null;
-}
