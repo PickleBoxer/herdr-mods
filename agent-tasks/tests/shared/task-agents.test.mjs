@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsOn, fixesPull, idleOn, namedTask, startTab } from "../../mods/agent-tasks/shared/task-agents.js";
+import { agentsOn, fixesPull, idleOn, jobOpening, namedTask, startTab } from "../../mods/agent-tasks/shared/task-agents.js";
 
 test("an agent that names no task is on one in progress in its checkout", () => {
   const checkouts = [{ path: "/r" }, { path: "/r/trees/a" }, { path: "/r/trees/empty" }];
@@ -87,7 +87,7 @@ test("a finished agent is on the done task it just changed", () => {
 test("an agent that the PRs panel started for a task", () => {
   const task = { title: "A", slug: "a", dir: "/my r/.agents/tasks/a", checkout: "/my r", status: "done", updated: 0 };
   for (const job of ["Fix CI", "Address review", "Resolve conflicts"]) {
-    const terminal = { argv: ["claude", `${job} for the task in ${task.dir}/. Read its todo.md first. Also see .agents/tasks/other/.`] };
+    const terminal = { argv: ["claude", `${jobOpening(job, task)} Read its todo.md first. Also see .agents/tasks/other/.`] };
     assert.deepEqual(namedTask(terminal), { slug: "a", checkout: "/my r" });
     assert.equal(fixesPull(terminal), true);
     assert.equal(fixesPull({ ...terminal, labels: { task: "a" } }), true);

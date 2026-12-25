@@ -8,7 +8,11 @@ const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
 const started = (terminal) => terminal?.argv?.join(" ")
-  .match(/(Continue|Fix CI for|Address review for|Resolve conflicts for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
+  .match(/(Continue|for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
+
+// The start of a message for a job on a task's pull request. The regex of started finds the task in it. It has the full
+// folder, because the agent can start in another checkout than the task's.
+export const jobOpening = (name, task) => `${name} for the task in ${task.dir}/.`;
 
 // Returns { slug, checkout }, or null. Checkout is null when the terminal names only the task's folder name.
 export function namedTask(terminal) {

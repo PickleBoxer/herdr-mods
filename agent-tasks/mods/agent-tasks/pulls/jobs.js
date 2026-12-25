@@ -3,12 +3,12 @@
 
 import { agentArgv } from "../shared/agent.js";
 import { pullId } from "../shared/pulls.js";
+import { jobOpening } from "../shared/task-agents.js";
 
 const where = ({ away }, url) => away ? `Its branch isn't checked out in this folder. Before your first edit, switch to it with "gh pr checkout ${url}". `
   + "If uncommitted work is in the way, another agent may be working in this folder or another worktree has the branch, ask me first."
   : "Its branch is checked out in this folder.";
-// The names are also in the regex of started in shared/task-agents.js. The messages leave out a pull request's title and
-// description, because others can write them.
+// The messages leave out a pull request's title and description, because others can write them.
 const JOBS = [
   { id: "fixCi", name: "Fix CI", tip: "Start an agent on the failed checks, in a new tab", applies: (x) => x.checks === "failed",
     start: (url) => `Checks failed on ${url}.`, opening: "Checks failed on, with the pull request's address",
@@ -41,8 +41,7 @@ export function jobTab(job, pull, checkout, known, settings = {}, issue = null, 
   const argv = agentArgv(known, settings);
   if (!argv) return null;
   const text = (settings.prompts?.[job.id] ?? job.text).replaceAll("{url}", () => pull.url);
-  // The full folder, because the agent can start in another checkout than the task's.
-  const about = task ? `${job.name} for the task in ${task.dir}/. Read its todo.md first, and plan.md if there is one. ` : "";
+  const about = task ? `${jobOpening(job.name, task)} Read its todo.md first, and plan.md if there is one. ` : "";
   return { name: `${job.name}: ${pull.title}`, folder: checkout.path, argv, text,
     labels: { ...(task && { task: task.dir }), pull: pullId(pull.url), ...(issue && { issue: issue.uuid }) },
     task: `${about}${job.start(pull.url)} ${where(checkout, pull.url)} ${text}` };
