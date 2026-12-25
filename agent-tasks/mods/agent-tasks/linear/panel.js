@@ -5,11 +5,11 @@ import { v_flex, h_flex, Button, InputState, Input } from "gpui-base";
 import { agents, checking, exec, notify, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { listed } from "../pulls/pulls.js";
 import { ago } from "../shared/ago.js";
+import { FolderTasks } from "../shared/folder-tasks.js";
 import { hasPanel, openPull, openUrl, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { workTabs } from "../shared/tabs.js";
-import { startTab } from "../tasks/agents.js";
-import { FolderTasks } from "../tasks/folder.js";
-import { CREATE, issueTask, newTask } from "../tasks/tasks.js";
+import { startTab } from "../shared/task-agents.js";
+import { CREATE, issueTask, newTask } from "../shared/task-files.js";
 import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor } from "./issues.js";
 
 const POLL = 10_000;

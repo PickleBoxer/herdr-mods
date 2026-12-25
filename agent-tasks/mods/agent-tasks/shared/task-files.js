@@ -5,7 +5,7 @@
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
 //              older plans also have Deviations, Assumptions and Not done
 //
-//   SCRIPT         shell script that prints the files of every worktree, run by panel.js every 5 s while shown, and by folder.js
+//   SCRIPT         shell script that prints the files of every worktree, run by tasks/panel.js every 5 s while shown, and by folder-tasks.js
 //   CREATE         shell script that makes the folder $1 with a todo.md that holds $2
 //   newTask        those two for a Linear issue
 //   TRASH          shell script that moves the folder $1 to the Trash (macOS, or gio on Linux)
@@ -16,10 +16,10 @@
 //   issueTask      the task of a Linear issue
 //   parseTodo, parsePlan    one file each
 //
-// No Herdr imports, so `node --test agent-tasks/tests/tasks/tasks.test.mjs` can run it.
+// No Herdr imports, so `node --test agent-tasks/tests/shared/task-files.test.mjs` can run it.
 
-import { WORKTREES, parseWorktrees } from "../shared/checkouts.js";
-import { isIssue } from "../shared/issues.js";
+import { WORKTREES, parseWorktrees } from "./checkouts.js";
+import { isIssue } from "./issues.js";
 
 // Records start with \x1e and a letter: C current checkout, W, B and G a checkout as in shared/checkouts.js, T todo.md, M when it was last changed, P plan.md.
 export const SCRIPT = String.raw`${WORKTREES}

@@ -1,8 +1,8 @@
 // The tasks of the focused folder's repo, for the panels that link to them.
 
 import { checking, exec, window } from "herdr";
-import { parseWorktrees } from "../shared/checkouts.js";
-import { SCRIPT, byStatus, parseOutput } from "./tasks.js";
+import { parseWorktrees } from "./checkouts.js";
+import { SCRIPT, byStatus, parseOutput } from "./task-files.js";
 
 export class FolderTasks {
   // Where gives the folder and its machine, as { cwd, on }, or null.

@@ -1,11 +1,11 @@
-// node --test agent-tasks/tests/tasks/tasks.test.mjs
+// node --test agent-tasks/tests/shared/task-files.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CREATE, SCRIPT, TRASH, byStatus, issueTask, newTask, parseOutput, parsePlan, parseSource, parseTodo, sourceKey } from "../../mods/agent-tasks/tasks/tasks.js";
+import { CREATE, SCRIPT, TRASH, byStatus, issueTask, newTask, parseOutput, parsePlan, parseSource, parseTodo, sourceKey } from "../../mods/agent-tasks/shared/task-files.js";
 
 test("one checkbox per task", () => {
   const todo = parseTodo(`# Fix rounding

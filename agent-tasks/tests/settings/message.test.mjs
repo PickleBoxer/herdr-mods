@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openingOf, withText } from "../../mods/agent-tasks/settings/message.js";
-import { startTab } from "../../mods/agent-tasks/tasks/agents.js";
+import { startTab } from "../../mods/agent-tasks/shared/task-agents.js";
 import { jobTab, jobsFor } from "../../mods/agent-tasks/pulls/checkouts.js";
 
 const known = [{ key: "claude", installed: true, run: ["claude"] }];
