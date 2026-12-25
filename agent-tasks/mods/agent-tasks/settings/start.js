@@ -1,5 +1,4 @@
-// The dialog before an agent starts, when the person wants to see its message first. A panel opens it with the props
-// { start, text }: what openAgentTab takes, and the end of the message that can be edited.
+// The dialog before an agent starts, when the person wants to see its message first.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
@@ -8,6 +7,7 @@ import { openAgentTab } from "../shared/herdr.js";
 import { openingOf, withText } from "./message.js";
 
 export class StartMessage {
+  // Start is what openAgentTab takes, and text the end of its message that can be edited.
   constructor({ start, text, overlay }) {
     Object.assign(this, { start, text, overlay });
     this.field = TextareaState.new({ rows: 8 });
@@ -17,8 +17,7 @@ export class StartMessage {
 
   close() { closeOverlay(this.overlay); }
 
-  // Closes last, because Herdr cancels the calls of a closed dialog, and the labels come after the tab. Stays open when
-  // the tab can't open, so an edited message isn't lost.
+  // Stays open when the tab can't open, so an edited message isn't lost.
   run(cx) {
     if (this.started) return;
     this.started = true;

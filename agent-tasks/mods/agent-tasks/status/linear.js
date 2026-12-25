@@ -10,6 +10,7 @@ const QUERY = `query ($ids: [ID!], $urls: [String!]) {
   attachments(first: 250, filter: { sourceType: { eq: "github" }, url: { in: $urls } }) { nodes { url issue { ${ISSUE} } } }
 }`;
 
+// The key goes to curl through stdin, because other users can see a program's arguments.
 const FETCH = String.raw`
 [ -n "$LINEAR_API_KEY" ] || exit 3
 printf 'header = "Authorization: %s"\n' "$LINEAR_API_KEY" |

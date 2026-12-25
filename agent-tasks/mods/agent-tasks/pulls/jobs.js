@@ -7,7 +7,8 @@ import { pullId } from "../shared/pulls.js";
 const where = ({ away }, url) => away ? `Its branch isn't checked out in this folder. Before your first edit, switch to it with "gh pr checkout ${url}". `
   + "If uncommitted work is in the way, another agent may be working in this folder or another worktree has the branch, ask me first."
   : "Its branch is checked out in this folder.";
-// The names are also in the regex of started in shared/task-agents.js.
+// The names are also in the regex of started in shared/task-agents.js. The messages leave out a pull request's title and
+// description, because others can write them.
 const JOBS = [
   { id: "fixCi", name: "Fix CI", tip: "Start an agent on the failed checks, in a new tab", applies: (x) => x.checks === "failed",
     start: (url) => `Checks failed on ${url}.`, opening: "Checks failed on, with the pull request's address",

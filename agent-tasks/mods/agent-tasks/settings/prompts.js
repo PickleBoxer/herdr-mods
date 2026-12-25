@@ -1,8 +1,7 @@
 // What the settings dialog saves, as patched in the status view's settings.js expects it.
 // No Herdr imports, so node can test it.
 
-// The prompts to save, by id, from the fields' texts. Null for one that goes back to its default: its text is the
-// default or empty.
+// Returns only what changed, as { id: text }. Null goes back to the default.
 export function changes(prompts, saved, texts) {
   const found = {};
   for (const { id, text } of prompts) {
@@ -12,7 +11,7 @@ export function changes(prompts, saved, texts) {
   return found;
 }
 
-// The flags to save, by agent, from the fields' texts. Null for an agent that has none anymore.
+// Returns only what changed, as { agent: flags }. Null removes an agent's flags.
 export function flagChanges(saved, texts) {
   const found = {};
   for (const [key, text] of Object.entries(texts)) {

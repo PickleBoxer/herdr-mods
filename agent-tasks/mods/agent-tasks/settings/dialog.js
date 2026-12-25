@@ -1,6 +1,4 @@
 // The settings dialog: which agent the panels start, with which flags, and what they tell it.
-// The status view saves the changes (shared "status.settings.update").
-// With the prop start it is the dialog in start.js instead.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
@@ -11,7 +9,6 @@ import { PROMPTS as TASKS } from "../shared/task-agents.js";
 import { changes, flagChanges } from "./prompts.js";
 import { StartMessage } from "./start.js";
 
-// Two panels have Fix CI, so each id once.
 const PROMPTS = [...TASKS, ...PULLS];
 
 export default class AgentSettings {
@@ -20,12 +17,12 @@ export default class AgentSettings {
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.saving = null; // The at of the update that status is writing.
-    this.tab = PROMPTS[0].id; // The prompt that shows. Edits in the others stay until Save or Cancel.
+    this.tab = PROMPTS[0].id;
     const { prompts: saved = {}, agent = null, flags = {}, editBeforeStart = false } = shared("status.settings") ?? {};
     this.agent = agent; // Null is automatic.
     this.editFirst = editBeforeStart;
-    this.known = null; // The agents on this computer. Null until they are read.
-    this.flags = new Map(); // A field by agent. Made here, because Herdr refuses new fields in render.
+    this.known = null; // Null until the agents are read.
+    this.flags = new Map(); // Made here, because Herdr refuses new fields in render.
     const addFlags = (key) => { if (!this.flags.has(key)) this.flags.set(key, InputState.new({ value: flags[key] ?? "", placeholder: "None" })); };
     if (agent) addFlags(agent);
     if (!checking()) cx.spawn(async (cx) => {
@@ -56,7 +53,7 @@ export default class AgentSettings {
     cx.notify();
   }
 
-  // The installed agents, and the saved one when it isn't, because it can be on another machine.
+  // The saved agent shows even when it isn't installed here, because it can be on another machine.
   agents(t) {
     const known = this.known ?? [], started = agentToStart(known, this.agent), missing = Boolean(this.agent) && Boolean(this.known) && started?.key !== this.agent;
     const shown = known.filter((a) => a.installed || a.key === this.agent), key = this.agent ?? started?.key;
@@ -80,7 +77,6 @@ export default class AgentSettings {
 
   isChanged({ id, text }) { const typed = this.fields.get(id).value().trim(); return Boolean(typed) && typed !== text; }
 
-  // A dot marks the prompts that differ from their default.
   tabs(t) {
     return h_flex().gap(2).children(PROMPTS.map((x) => h_flex().id(`settings-tab-${x.id}`).h(26).px(8).gap(5).flex_none().items_center()
       .rounded(7).text_size(12).cursor_pointer().text_color(this.tab === x.id ? t.foreground : t.muted)

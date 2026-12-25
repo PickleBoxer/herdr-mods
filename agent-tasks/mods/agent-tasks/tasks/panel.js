@@ -54,7 +54,7 @@ export default class Tasks {
     this.folds = new Map(); // By row: false when the person folded it, true when unfolded.
     this.branches = new Map(); // { at, running, value } by changesKey.
     this.waiting = []; // Addresses of agents.
-    this.questions = new Map(); // By address.
+    this.questions = new Map(); // By address. Not shared: Herdr saves that to a file, and a command can contain secrets.
     this.scroll = ScrollHandle.new();
     this.reveal = null; // A task's folder, until the list has scrolled to it.
     this.hovered = null;

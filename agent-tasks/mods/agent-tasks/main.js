@@ -1,5 +1,4 @@
-// One mod with several views, because Herdr refuses imports from another mod's folder. The prop panel picks the view:
-// tasks (the default), linear, pulls, settings (a dialog), or status, which draws nothing and reads what the others show.
+// Shows the view that the prop panel names.
 
 import { View } from "gpui-kit";
 import { props } from "herdr";
