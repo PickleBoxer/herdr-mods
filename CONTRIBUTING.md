@@ -25,14 +25,12 @@ The images in the main README are in `assets/`.
    ln -sfn "$PWD/agent-tasks/mods/agent-tasks" ~/.config/herdr-app/mods/agent-tasks
    ```
 
-2. Run the command again after each edit. Herdr doesn't notice changes in a linked folder.
+2. Run `scripts/check.sh --link` after each edit. Herdr doesn't notice changes in a linked folder, so this runs the checks and then reloads the mods you linked in step 1.
 
 ## Test a change
 
-Run these commands from the root of the repo. The last one needs Herdr.
-
 ```sh
-node --test */tests/*/*.test.mjs
-for t in */tests/hooks/*.test.sh; do "$t"; done
-for m in */mods/*; do herdr-app check "$m"; done
+scripts/check.sh
 ```
+
+It runs the node tests, the hook tests and `herdr-app check` for every mod. Without Herdr, it skips the last one.
