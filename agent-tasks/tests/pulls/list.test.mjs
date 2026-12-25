@@ -5,6 +5,8 @@ import { inTab } from "../../mods/agent-tasks/shared/pulls.js";
 
 const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });
 const data = (mine, reviews, error = null) => ({ mine, reviews, error, at: 1 });
+const pull = (more = {}) => ({ repo: "acme/shop", number: 42, title: "Export orders", url: "u42", author: "ann", branch: "export",
+  draft: false, review: null, conflicts: false, checks: null, requested: false, ...more });
 
 test("says when a search has more results than were read", () => {
   assert.deepEqual(cut(data(half([1]), half([2]))), []);
@@ -35,9 +37,6 @@ test("only the pull requests of these repos, also when a repo is only the fork t
   const [, other] = list.map((x, i) => Object.assign(x, { url: `u-${i}` }));
   assert.deepEqual(inRepos(list, ["acme/shop"], other.url).map((x) => x.number), [42, 7], "and the one that a link asked for");
 });
-
-const pull = (more = {}) => ({ repo: "acme/shop", number: 42, title: "Export orders", url: "u42", author: "ann", branch: "export",
-  draft: false, review: null, conflicts: false, checks: null, requested: false, ...more });
 
 test("which tabs a pull request is in", () => {
   const tabs = (more) => TABS.map(([id]) => id).filter((id) => inTab(pull(more), id));

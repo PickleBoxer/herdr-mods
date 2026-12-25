@@ -19,7 +19,7 @@ This repo is public. Do not put private names, company names, keys or real issue
 
 ## Rules for `agent-tasks/mods/agent-tasks`
 
-Tests in `agent-tasks/tests/shared/` enforce these rules.
+Tests in `agent-tasks/tests/shared/` enforce the import and timer rules.
 
 Imports (`imports.test.mjs`):
 
@@ -31,6 +31,13 @@ Imports (`imports.test.mjs`):
 Timers (`timers.test.mjs`):
 
 - Start timers with `everyWhileVisible()` from `shared/herdr.js`, never with `cx.timer`. It starts no timers during `herdr-app check`, and it skips hidden panels.
+
+Order in a file (ESLint checks the first two):
+
+- Put imports first.
+- Define constants, arrow functions and classes above the code that uses them. A `function` can come after its use.
+- Put constants that several functions use at the top, and a constant with one user right above it.
+- Put a view's class last.
 
 ## Check your work
 

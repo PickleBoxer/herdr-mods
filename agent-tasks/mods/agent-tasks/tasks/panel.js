@@ -32,12 +32,12 @@ const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.st
 const chevron = (open) => icon(open ? "chevron-down" : "chevron-right", 12);
 
 const key = () => JSON.stringify(location());
-// Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
-// So is the repo with its pull request, because several can have the branch.
-const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch, prFolder(task)]);
 // As the status view names pull requests.
 const prKey = (task) => JSON.stringify([location().on, task.checkout, task.branch]);
 const prFolder = (task) => shared("status.github")?.[prKey(task)]?.folder ?? null;
+// Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
+// So is the repo with its pull request, because several can have the branch.
+const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch, prFolder(task)]);
 
 // Agents on the shown machine, in any tab, with their folder and the task they name.
 function agentsHere() {

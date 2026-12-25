@@ -19,6 +19,11 @@ node_tests() {
   node --test "$@"
 }
 
+lint() {
+  [ -x node_modules/.bin/eslint ] || { echo "ESLint is not installed. Run npm ci."; return 1; }
+  npm run --silent lint
+}
+
 hook_tests() {
   local t failed=0
   for t in */tests/hooks/*.test.sh; do
@@ -38,6 +43,7 @@ mod_checks() {
 
 # The checks run at the same time, so each one writes to its own file.
 node_tests */tests/*/*.test.mjs >"$out/node" 2>&1 & node_pid=$!
+lint >"$out/lint" 2>&1 & lint_pid=$!
 hook_tests >"$out/hooks" 2>&1 & hooks_pid=$!
 mod_checks >"$out/mods" 2>&1 & mods_pid=$!
 
@@ -49,6 +55,7 @@ report() {
   cat "$out/$3"
 }
 report "node tests" "$node_pid" node
+report "lint" "$lint_pid" lint
 report "hook tests" "$hooks_pid" hooks
 report "herdr-app check" "$mods_pid" mods
 

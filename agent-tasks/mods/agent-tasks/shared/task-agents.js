@@ -7,6 +7,9 @@ import { checkoutAt } from "./checkouts.js";
 const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
+const started = (terminal) => terminal?.argv?.join(" ")
+  .match(/(Continue|Fix CI for|Address review for|Resolve conflicts for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
+
 // The task an agent's terminal names, as { slug, checkout }, or null. It is in its "task" label, the task's full
 // folder, set by the Claude Code hook (hooks/herdr-task.sh) or by the agent, else in the message that startTab or the
 // PRs panel started it with. Checkout is null when that has only the folder's name.
@@ -19,8 +22,6 @@ export function namedTask(terminal) {
   const [, , checkout, slug] = started(terminal) ?? [];
   return slug ? { slug, checkout: checkout ?? null } : null;
 }
-const started = (terminal) => terminal?.argv?.join(" ")
-  .match(/(Continue|Fix CI for|Address review for|Resolve conflicts for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
 
 // Whether the PRs panel started the agent on the task's pull request, and it is still on that task.
 export function fixesPull(terminal) {

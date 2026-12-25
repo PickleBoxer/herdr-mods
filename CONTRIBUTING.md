@@ -30,7 +30,8 @@ The images in the main README are in `assets/`.
 ## Test a change
 
 ```sh
+npm ci   # once, installs ESLint
 scripts/check.sh
 ```
 
-It runs the node tests, the hook tests and `herdr-app check` for every mod. Without Herdr, it skips the last one.
+It runs the node tests, ESLint, the hook tests and `herdr-app check` for every mod. Without Herdr, it skips the last one.

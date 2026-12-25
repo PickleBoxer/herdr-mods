@@ -1,5 +1,6 @@
 .DS_Store
 .agents/tasks/
+node_modules/
 
 # Written by Herdr into each mod folder
 gpui-kit.d.ts
