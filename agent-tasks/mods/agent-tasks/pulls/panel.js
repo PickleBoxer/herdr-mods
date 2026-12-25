@@ -1,6 +1,4 @@
-// The PRs panel: your open pull requests and the ones that request your review, in the focused folder's repo and the
-// repos directly inside it, and the details of the picked one. The status view reads those of all repos (shared
-// "status.pulls").
+// The PRs panel: your open pull requests, the ones that request your review, and the details of the picked one.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState } from "gpui-base";
@@ -19,14 +17,13 @@ import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from
 
 const POLL = 30_000;
 
-// The shown space's machine, and the panes there with their folder and space.
 function here() {
   const all = spaces(), on = all.find((s) => s.active)?.machine ?? null;
   const spaceOfTab = new Map(all.filter((s) => s.machine === on).flatMap((s) => s.tabs.map((x) => [x.id, s.id])));
   return { on, folders: panes().filter((p) => p.cwd && spaceOfTab.has(p.tab)).map((p) => ({ pane: p.pane, cwd: p.cwd, space: spaceOfTab.get(p.tab) })) };
 }
 
-// Only these agents have a folder, so not the helpers without a pane.
+// Leaves out the agents without a pane, such as helpers, because they have no folder here.
 function agentsHere() {
   const { folders } = here(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().flatMap((a) => {
@@ -41,27 +38,25 @@ export default class Pulls {
   init(cx) {
     this.tab = "all";
     this.picked = undefined; // A pull request's address. Undefined shows the first one's details, null none.
-    this.linked = null; // The one a link asked for, as { url, folder }. Shows also when it is in another repo.
+    this.linked = null; // { url, folder } of the one that a link asked for.
     this.input = InputState.new({ placeholder: "Filter pull requests" });
     this.input.on("change", (_e, cx) => cx.notify());
-    this.checkouts = []; // Of the repos with an open pane, on the shown space's machine.
-    this.repos = {}; // The repos of each folder's remotes, from parseRepos. Null when they can't be read.
+    this.checkouts = [];
+    this.repos = {}; // From parseRepos. Null when they can't be read.
     this.tasks = new FolderTasks("pulls", POLL, () => shared("status.pulls"));
-    this.readAt = 0; // When the last read of the checkouts started.
+    this.readAt = 0;
     this.starting = false;
     redrawAges(cx, "pulls");
     everyWhileVisible(cx, "pulls", POLL, (cx) => { this.readCheckouts(cx); this.tasks.read(cx); });
   }
 
-  // What the last read was for: another machine or folder needs a new one.
   // The focused folder isn't always a pane's, such as in a space without one.
   wanted() {
     const { on, folders } = here(), data = shared("status.pulls");
     return JSON.stringify([on, [...new Set([...folders.map((f) => f.cwd), ...(data?.on === on ? [data.cwd] : [])])].sort()]);
   }
 
-  // The repos to show pull requests of, as message in list.js expects them. None when the focused terminal is on
-  // another machine than its space.
+  // None when the focused terminal is on another machine than its space.
   reposHere(data) { return !data || data.on === here().on ? this.repos && this.repos[data?.cwd] : []; }
 
   readCheckouts(cx) {
@@ -87,16 +82,15 @@ export default class Pulls {
     });
   }
 
-  // Asks the status view for the issues of these pull requests. Without a Linear key, none show.
   wantIssues(cx, pulls, data) {
     if (checking() || !data || !shared("status.linear")?.key) return;
-    // Branches first, so the limit drops keys from titles before them.
+    // Branches first, so the limit drops the keys from titles before them.
     const keys = [...pulls.map((x) => x.branch), ...pulls.map((x) => x.title)].flatMap(keysIn);
     const want = { at: JSON.stringify([data.on, data.cwd]), ids: [...new Set(keys)].slice(0, 100), urls: pulls.map((x) => x.url) };
     if (JSON.stringify(shared("status.linear.want.pulls")) !== JSON.stringify(want)) cx.spawn(async () => setShared("status.linear.want.pulls", want));
   }
 
-  // In a new tab, not in an idle agent: that one can still be full of other work.
+  // Not in an idle agent, because that one can still be full of other work.
   start(job, x, checkout, task, cx) {
     const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
     startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings, pullIssue(x, shared("status.linear"))?.issue, task));
@@ -129,7 +123,6 @@ export default class Pulls {
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
-    // Like "Needs you" in Herdr's agents list.
     const chip = ({ icon: glyph, color, text }) => h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(t[color] + "26").text_color(t[color])
       .text_size(10.5).font_semibold().child(icon(glyph, 11).when(glyph === "spinner", (el) => el.spin(900))).child(text);
     const tabs = workTabs(t, [
@@ -145,7 +138,7 @@ export default class Pulls {
           .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
             .child(div().id("pull-branch").min_w(0).truncate().tooltip(x.branch).child(x.branch))))
         .child(h_flex().flex_wrap().gap(5).children(states(x).map(chip)))
-        // Herdr keeps the last pull requests in a file, so after an update they can be without these until the next read.
+        // Herdr keeps the last pull requests in a file, so after an update these can be missing until the next read.
         .when(Boolean(x.updated), (el) => el.child(h_flex().gap(14).text_size(11.5).text_color(t.dim)
           .child(h_flex().gap(5).items_center().child(icon("file-text", 11)).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
             .child(div().text_color(t.ansi2).child(`+${x.add}`)).child(div().text_color(t.ansi1).child(`−${x.del}`)))

@@ -1,4 +1,4 @@
-// The Linear panel: your open issues, and the details of the picked one. The status view reads them (shared "status.linear").
+// The Linear panel: your open issues, and the details of the picked one.
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Button, InputState } from "gpui-base";
@@ -22,11 +22,11 @@ function labelledAgents() {
 
 export default class Linear {
   init(cx) {
-    this.folds = new Map(); // What the person folded (false) or unfolded (true), by state.
+    this.folds = new Map(); // By state: false when the person folded it, true when unfolded.
     this.picked = undefined; // An issue's UUID. Undefined shows the first issue's details, null none.
     this.starting = false;
     this.creating = false;
-    this.tasks = new FolderTasks("linear", POLL, () => this.data()); // In the focused folder, which the issues' key belongs to too.
+    this.tasks = new FolderTasks("linear", POLL, () => this.data());
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => cx.notify());
     redrawAges(cx, "linear");
@@ -38,7 +38,6 @@ export default class Linear {
   // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
   canStart() { return spaces().some((s) => s.active && s.machine === this.data()?.on); }
 
-  // In the focused folder's repo: Linear doesn't know which one an issue is about.
   create(issue, cx) {
     if (this.creating) return;
     this.creating = true;
@@ -52,12 +51,11 @@ export default class Linear {
     });
   }
 
-  // In a new tab, in the task's checkout.
   start(issue, task, cx) {
     startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: this.data().on }, (known, settings) => startTab(task, known, settings, issue));
   }
 
-  // Like a section of Herdr's agents list. Doesn't fold while the filter has text, because that shows every match.
+  // Doesn't fold while the filter has text, because that shows every match.
   heading(t, { state, open, issues }) {
     const color = stateColor(issues[0]), dot = div().size(7).rounded_full(), folds = !this.input.value().trim();
     return h_flex().id(`linear-state-${state}`).h(28).mt(4).px(8).gap(7).flex_none().items_center().rounded(7).text_size(12)
@@ -71,7 +69,6 @@ export default class Linear {
     return agentChip(t, Button.new(`issue-agent-${issue.id}`).flex().cursor_pointer().tooltip("Go to the agent"), agent);
   }
 
-  // The pull request's number has the color of its status in the PRs panel. Dim when that doesn't list it.
   issue(t, issue, shown, pulls, all) {
     const pull = pullMark(issue, pulls, this.data()), agent = issueAgent(issue, all);
     return h_flex().id(`issue-${issue.id}`).h(30).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer()
@@ -117,7 +114,6 @@ export default class Linear {
           .child(agent ? h_flex().id("issue-agent").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
             .hover((s) => s.bg(t.hover)).tooltip(`The agent on this issue: ${agent.status}`)
             .on_click(() => run("agent.focus", { terminal: agent.address })).child("Go to agent") : start))
-        // A second agent only when the first one doesn't work or wait.
         .when(Boolean(agent) && !["working", "blocked"].includes(agent.status), (el) => el.child(h_flex().child(start))));
   }
 

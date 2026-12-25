@@ -1,16 +1,13 @@
-// The jobs an agent can do for a pull request in the PRs panel, such as Fix CI, with their default prompts, and the
-// tab that starts one.
+// The jobs that an agent can do for a pull request in the PRs panel, such as Fix CI, and the tab that starts one.
 // No Herdr imports, so node can test it.
 
 import { agentArgv } from "../shared/agent.js";
 import { pullId } from "../shared/pulls.js";
 
-// What an agent can do for a pull request: when it applies, and the message: the opening and the text, which the
-// settings dialog can change. {url} in the text becomes the address. The message has only the address and the folder of
-// your task, because others can set a pull request's texts.
 const where = ({ away }, url) => away ? `Its branch isn't checked out in this folder. Before your first edit, switch to it with "gh pr checkout ${url}". `
   + "If uncommitted work is in the way, another agent may be working in this folder or another worktree has the branch, ask me first."
   : "Its branch is checked out in this folder.";
+// The names are also in the regex of started in shared/task-agents.js.
 const JOBS = [
   { id: "fixCi", name: "Fix CI", tip: "Start an agent on the failed checks, in a new tab", applies: (x) => x.checks === "failed",
     start: (url) => `Checks failed on ${url}.`, opening: "Checks failed on, with the pull request's address",
@@ -32,15 +29,13 @@ const JOBS = [
 ];
 export const PROMPTS = JOBS.map(({ id, name, opening, note, text }) => ({ id, name, opening, ...(note && { note }), text }));
 
-// The jobs for your own pull request. None while one of the agents works or waits, the one on
-// it, the one on its task and the one in its checkout, or during a rebase there, because a new agent would land in the middle of it.
+// None while an agent works or waits, or a rebase runs, because a new agent would land in the middle of it.
 export const jobsFor = (pull, agents, checkout) => pull.requested || checkout?.rebasing
   || agents.some((a) => ["working", "blocked"].includes(a?.status)) ? [] : JOBS.filter((x) => x.applies(pull));
 
-// The tab.new arguments that start an agent on a job. Null without an agent. `known` is Herdr's knownAgents(),
-// `settings` what the status view shares: { prompts, agent, args }, issue the pull request's one in Linear and task its
-// one here, if known. Checkout is workplaceOf's in checkouts.js. The names of the jobs also are in started in shared/task-agents.js.
-// Text is the end of task that the person can edit first, and labels are the terminal's labels. Neither is an argument.
+// Returns the arguments of tab.new, and also labels and text, the end of task that the person can edit. Null without an
+// agent. Known is Herdr's knownAgents(), settings is { prompts, agent, args }, checkout is from workplaceOf, issue is
+// the pull request's one in Linear and task its one here.
 export function jobTab(job, pull, checkout, known, settings = {}, issue = null, task = null) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;
