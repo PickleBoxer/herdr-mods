@@ -1,8 +1,7 @@
 // What the Tasks panel shows of a waiting agent's screen.
 // No Herdr imports, so node can test it.
 
-// What a waiting agent asks, from its screen: the text above its last list of numbered options with a cursor, as
-// Claude Code draws them. "Do you want to proceed?" says nothing on its own, so then what it wants to run. Else null.
+// "Do you want to proceed?" says nothing on its own, so then it returns what the agent wants to run.
 export function question(screen) {
   const lines = screen.split(/\r?\n/).map((l) => l.trim());
   const cursor = lines.findLastIndex((l) => /^[❯›]\s*\d+\.\s/.test(l));

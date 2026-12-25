@@ -1,5 +1,5 @@
 // The Tasks panel: the agents' tasks (.agents/tasks/) in the shown repo, from all its worktrees.
-// Looks like Herdr's own sidebar. Started from cc-tasks in https://github.com/digitaltracer/herdr-plugins (MIT).
+// Started from cc-tasks in https://github.com/digitaltracer/herdr-plugins (MIT).
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
@@ -19,9 +19,8 @@ import { childToReveal } from "./reveal.js";
 import { TRASH } from "./trash.js";
 
 const POLL = 5000, CHANGES_POLL = 30_000;
-// VS Code when it's installed, else the default text editor (macOS) or app (Linux).
 const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"';
-// Below this width (at zoom 1) the row has no progress bar, so the title keeps its room.
+// The bar hides below this width (at zoom 1), so the title keeps its room.
 const BAR_MIN_WIDTH = 320;
 const NOTE = {
   decision: "Decision", deviation: "Deviation", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
@@ -35,11 +34,9 @@ const key = () => JSON.stringify(location());
 // As the status view names pull requests.
 const prKey = (task) => JSON.stringify([location().on, task.checkout, task.branch]);
 const prFolder = (task) => shared("status.github")?.[prKey(task)]?.folder ?? null;
-// Tasks in one checkout share these. The branch is in the key because a checkout can switch branches.
-// So is the repo with its pull request, because several can have the branch.
+// A checkout can switch branches, and several repos can have the same branch, so the key has the branch and the repo.
 const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch, prFolder(task)]);
 
-// Agents on the shown machine, in any tab, with their folder and the task they name.
 function agentsHere() {
   const { on } = location(), all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
@@ -54,12 +51,12 @@ export default class Tasks {
     this.checkouts = [];
     this.output = null;
     this.message = "Loading tasks…";
-    this.folds = new Map(); // What the person folded (false) or unfolded (true), by row.
-    this.branches = new Map(); // { at, running, value } by changesKey. Kept when the focus moves.
-    this.waiting = []; // The addresses of the waiting agents on the shown tasks.
-    this.questions = new Map(); // What they ask, by address. Not shared: Herdr saves that to a file.
+    this.folds = new Map(); // By row: false when the person folded it, true when unfolded.
+    this.branches = new Map(); // { at, running, value } by changesKey.
+    this.waiting = []; // Addresses of agents.
+    this.questions = new Map(); // By address.
     this.scroll = ScrollHandle.new();
-    this.reveal = null; // The folder of the task that a link asked for, until the list has scrolled to it.
+    this.reveal = null; // A task's folder, until the list has scrolled to it.
     this.hovered = null;
     this.width = null;
     this.readAt = 0;
@@ -85,7 +82,6 @@ export default class Tasks {
       if (this.reading === at) this.reading = null;
       if (this.shown !== at) return;
       if (output === this.output && note === this.message) {
-        // Nothing new, but "5m ago" moves on.
         if (Date.now() - this.renderedAt >= 60_000) cx.notify();
         return;
       }
@@ -99,7 +95,7 @@ export default class Tasks {
     });
   }
 
-  // Again on every poll, because an agent can ask its next question without working in between.
+  // Runs on every poll, because an agent can ask its next question without working in between.
   readQuestions(cx, addresses) {
     for (const address of addresses) {
       cx.spawn(async (cx) => {
@@ -112,8 +108,6 @@ export default class Tasks {
     }
   }
 
-  // Asks the status view for the tasks' Linear issues, also those that aren't the person's: a new agent's label needs the
-  // UUID, and the link the address when "Source:" has only a key. Without that view or a Linear key, there are none.
   wantIssues() {
     if (this.shown !== key() || !shared("status.linear")?.key) return;
     const { cwd, on } = location();
@@ -121,7 +115,6 @@ export default class Tasks {
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
-  // Asks the status view for the pull requests of the tasks' branches. Without that view or gh, none show.
   wantPrs() {
     if (this.shown !== key() || this.output === null) return;
     const branches = this.tasks.filter(wantsPr);
@@ -131,7 +124,6 @@ export default class Tasks {
 
   issueOf(task) { return issueByKey(shared("status.linear"), sourceKey(task.source)); }
 
-  // The first task in progress starts unfolded, with its notes.
   startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
   isOpen(task) { return this.folds.get(`task-${task.dir}`) ?? this.startsOpen(task); }
 
@@ -145,7 +137,6 @@ export default class Tasks {
     }
   }
 
-  // Null when the read fails.
   readBranch(cx, id, every, read) {
     const last = this.branches.get(id);
     if (last && (last.running || Date.now() - last.at < every)) return;
@@ -163,10 +154,9 @@ export default class Tasks {
   // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
   canOpenTab() { return spaces().some((s) => s.active && s.machine === location().on); }
 
-  // Not while an agent works on the task or waits there.
   canStart(agent) { return (!agent || agent.status === "done") && this.canOpenTab(); }
 
-  // How old the oldest pull request here is, and a button to read them again now. Only with the status view.
+  // Null without the status view.
   refreshButton(t) {
     if (typeof shared("status.refreshing") !== "boolean") return null;
     const read = shared("status.github.at") ?? {};
@@ -174,7 +164,6 @@ export default class Tasks {
     return refreshButton(t, "tasks-refresh", "Read the pull requests again", times.length ? Math.min(...times) : null).h(24).px(6).rounded(6);
   }
 
-  // A 28 px row that folds what is below it.
   foldRow(t, key, open) {
     return h_flex().id(key).h(28).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer().hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => { this.folds.set(key, !open); cx.notify(); });
@@ -225,7 +214,7 @@ export default class Tasks {
         .child(this.rowButton(t, `agent-${task.dir}`, "Go to the idle agent", icon("terminal", 13), () => run("agent.focus", { terminal: idle.address }))))
       .when(hovered && !done && this.canStart(agent), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
-      // These work on this computer's files, so only for tasks on this computer.
+      // These work on this computer's files.
       .when(hovered && !location().on, (el) => el
         .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
         .when(done, (el) => el.child(this.rowButton(t, `remove-${task.dir}`, "Move to Trash",
@@ -235,7 +224,7 @@ export default class Tasks {
       .child(div().flex_none().text_size(11.5).text_color(done ? t.ansi2 : t.dim).child(`${finished}/${total}`));
   }
 
-  // The agents list's marks: a check, a filled dot, a ring.
+  // The same marks as in the agents list.
   step(t, { text, state }) {
     const dot = div().size(7).rounded_full();
     return h_flex().px(8).py(4).gap(7).flex_none().items_start()
@@ -251,8 +240,6 @@ export default class Tasks {
       .child(div().flex_1().min_w(0).text_color(t.muted).child(text));
   }
 
-  // What the branch changed since its base, and the number of its pull request, red when that needs work. The numbers are
-  // the branch's, so tasks in one checkout show the same.
   branchLine(t, task, changes, pr) {
     const { commits, files, add, del } = changes ?? { commits: 0, files: 0, add: 0, del: 0 };
     const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -299,7 +286,7 @@ export default class Tasks {
       .when(notesOpen, (el) => el.children(task.notes.map((n) => this.note(t, n))))];
   }
 
-  // Waits for the tasks, because a link can open the panel before they are read.
+  // A link can open the panel before the tasks are read.
   scrollToAsked() {
     if (!this.reveal || this.output === null) return;
     const child = childToReveal(this.tasks, this.reveal, (x) => this.isOpen(x));
