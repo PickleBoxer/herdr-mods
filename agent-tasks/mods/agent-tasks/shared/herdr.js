@@ -82,8 +82,8 @@ export async function openAgentTab({ labels, ...tab }) {
   if (set.code !== 0) notify({ title: "The agent started without labels", body: set.stderr.trim(), level: "error" });
 }
 
-// TabFor gets the known agents and the settings. It returns what openAgentTab takes and text, the end of task that the
-// person can edit, or null without an agent.
+// TabFor gets the known agents and the settings. It returns what openAgentTab takes, text, the end of task that the
+// person can edit, and optionally button, or null without an agent.
 export function startAgent(view, cx, { space, on }, tabFor) {
   if (view.starting) return;
   view.starting = true;
@@ -92,8 +92,8 @@ export function startAgent(view, cx, { space, on }, tabFor) {
       const settings = shared("status.settings") ?? {}, tab = tabFor(await knownAgents({ on }), settings);
       if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       else {
-        const { text, ...args } = tab, start = { space, ...args };
-        if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings", start, text } });
+        const { text, button, ...args } = tab, start = { space, ...args };
+        if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings", start, text, button } });
         else await openAgentTab(start);
       }
     } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }

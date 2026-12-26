@@ -99,6 +99,11 @@ test("starts the agent you chose with its flags, else the usual one", () => {
   assert.deepEqual(argv({ agent: null, args: {} }), ["claude"]);
 });
 
+test("the start button says Continue on a task in progress", () => {
+  const button = (status) => startTab({ title: "A", slug: "a", checkout: "/r", status }, [{ key: "claude", installed: true, run: ["claude"] }]).button;
+  assert.deepEqual(["open", "in-progress", "done"].map(button), ["Start agent", "Continue", "Start agent"]);
+});
+
 test("labels a new agent with its task, and its issue when it is known", () => {
   const task = { title: "A", slug: "a", dir: "/r/.agents/tasks/a", checkout: "/r" }, known = [{ key: "claude", installed: true, run: ["claude"] }];
   assert.deepEqual(startTab(task, known).labels, { task: task.dir });

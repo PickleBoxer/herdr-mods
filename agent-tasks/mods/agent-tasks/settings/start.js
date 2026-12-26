@@ -8,8 +8,8 @@ import { openingOf, withText } from "./message.js";
 
 export class StartMessage {
   // Start is what openAgentTab takes, and text the end of its message that can be edited.
-  constructor({ start, text, overlay }) {
-    Object.assign(this, { start, text, overlay });
+  constructor({ start, text, button = "Start agent", overlay }) {
+    Object.assign(this, { start, text, button, overlay });
     this.field = TextareaState.new({ rows: 8 });
     this.field.set_value(text);
     this.field.focus();
@@ -46,6 +46,6 @@ export class StartMessage {
         .child(Textarea.new(this.field).h(190).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground)))
       .child(h_flex().px(20).py(12).gap(8).justify_end().border_t(1).border_color(t.border)
         .child(button("start-cancel", "Cancel", false, () => this.close()))
-        .child(button("start-run", "Start agent", true, (_e, cx) => this.run(cx))));
+        .child(button("start-run", this.button, true, (_e, cx) => this.run(cx))));
   }
 }

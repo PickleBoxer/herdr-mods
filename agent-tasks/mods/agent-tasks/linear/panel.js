@@ -6,7 +6,7 @@ import { agents, exec, notify, run, shared, spaces, terminals, theme } from "her
 import { FolderTasks } from "../shared/folder-tasks.js";
 import { everyWhileVisible, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { listed } from "../shared/pulls.js";
-import { startTab } from "../shared/task-agents.js";
+import { startLabel, startTab } from "../shared/task-agents.js";
 import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
 import { CREATE, issueTask, newTask } from "./create-task.js";
 import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor } from "./list.js";
@@ -91,7 +91,7 @@ export default class Linear {
     const start = h_flex().id("issue-start").h(32).flex_1().items_center().justify_center().rounded(8).text_size(12)
       .bg(can ? t.solid : t.raised).text_color(can ? t.solid_foreground : t.dim).tooltip(tip)
       .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => task ? this.start(issue, task, cx) : this.create(issue, cx)))
-      .child(task ? "Start agent" : "Create task");
+      .child(task ? startLabel(task) : "Create task");
     const chip = (color, text) => h_flex().h(20).px(6).flex_none().items_center().rounded(5).bg(color + "26").text_color(color)
       .text_size(10.5).font_semibold().child(text);
     const tabs = workTabs(t, [

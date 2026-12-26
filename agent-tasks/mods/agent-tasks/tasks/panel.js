@@ -213,7 +213,7 @@ export default class Tasks {
       .when(hovered && !agent && Boolean(idle), (el) => el
         .child(this.rowButton(t, `agent-${task.dir}`, "Go to the idle agent", icon("terminal", 13), () => run("agent.focus", { terminal: idle.address }))))
       .when(hovered && !done && this.canStart(agent), (el) => el
-        .child(this.rowButton(t, `start-${task.dir}`, "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
+        .child(this.rowButton(t, `start-${task.dir}`, task.status === "in-progress" ? "Continue with an agent" : "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
       // These work on this computer's files.
       .when(hovered && !location().on, (el) => el
         .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))

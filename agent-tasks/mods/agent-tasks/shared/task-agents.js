@@ -54,14 +54,17 @@ function setup({ steps, source, branch, onBranch }) {
   return (steps?.length === 0 ? plan : "") + (branch && !onBranch ? change : "");
 }
 
-// Returns the arguments of tab.new, and also labels and text, the end of task that the person can edit. Null without an
-// agent. Known is Herdr's knownAgents(), settings is { prompts, agent, args }, and issue is the task's one in Linear.
+// The text of the button that starts an agent on a task.
+export const startLabel = (task) => task.status === "in-progress" ? "Continue" : "Start agent";
+
+// Returns the arguments of tab.new, and also labels, button, the start dialog's text for it, and text, the end of task
+// that the person can edit. Null without an agent. Known is Herdr's knownAgents(), settings is { prompts, agent, args }, and issue is the task's one in Linear.
 export function startTab(task, known, settings = {}, issue = null) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;
   const text = settings.prompts?.continueTask ?? PROMPTS[0].text;
   return {
-    name: task.title, folder: task.checkout, argv, text,
+    name: task.title, folder: task.checkout, argv, text, button: startLabel(task),
     labels: { task: task.dir, ...(issue && { issue: issue.uuid }) },
     task: `Continue the task in .agents/tasks/${task.slug}/. ${setup(task)}${text}`,
   };
