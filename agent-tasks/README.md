@@ -126,18 +126,28 @@ For one repo, add it to the repo's `CLAUDE.md` or `AGENTS.md` instead.
 
 ### Label Claude Code's task
 
-When a checkout has several tasks in progress, the panel can only guess which one an agent is on. This hook labels the agent with the task's folder when it changes a `todo.md`, also one in another worktree. When `Source:` has a Linear issue, the Linear panel then shows the agent on it too. It needs `jq`.
+When a checkout has several tasks in progress, the panel can only guess which one an agent is on. This hook labels the agent with the task's folder:
+
+- **When your message names the task:** by its folder, such as `.agents/tasks/eng-123-order-export/`, its name, such as `eng-123-order-export`, or its Linear key or link. A one-word name, such as `export`, needs the folder. A message that names different tasks sets no label.
+- **When the agent changes a `todo.md`**, also one in another worktree.
+
+When `Source:` has a Linear issue, the Linear panel then shows the agent on it too. It needs `jq`.
 
 ```sh
 mkdir -p ~/.claude/hooks
 cp herdr-mods/agent-tasks/hooks/herdr-task.sh ~/.claude/hooks/
 ```
 
-Add it to `~/.claude/settings.json`. If you already have a `PostToolUse` list, add only the object with `matcher`:
+Add it to `~/.claude/settings.json`. If you already have one of these lists, add only the object inside it:
 
 ```json
 {
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/herdr-task.sh" }]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|Bash",

@@ -83,4 +83,43 @@ before "$base/repo/.agents/tasks/other"
 check "from another task to one with an issue" "label t7 task=$folder issue=ENG-12 pull=" "$edit"
 echo "no JSON" >"$base/terminal"
 check "when hc can't say the labels" "label t7 task=$folder issue=ENG-12" "$edit"
+
+# says <name> <expected hc call> <message> [folder]
+says() {
+    : >"$base/calls"
+    local printed got
+    printed="$(jq -n --arg cwd "${4:-$base/repo/src}" --arg prompt "$3" '{hook_event_name: "UserPromptSubmit", cwd: $cwd, prompt: $prompt}' |
+        HC_TERMINAL_ID=t7 PATH="$base/bin:$PATH" "$hook" 2>&1)"
+    local status=$?
+    got="$(cat "$base/calls")"
+    if [ "$got" = "$2" ] && [ -z "$printed" ] && [ $status = 0 ]; then echo "ok    $1"; else
+        echo "FAIL  $1: expected '$2', got '$got', printed '$printed' (exit $status)"
+        failed=1
+    fi
+}
+
+echo '{"labels":{}}' >"$base/terminal"
+rm -rf "$base/repo/.agents" "$base/my tree/.agents"
+task eng-12-order-export 60 repo "ENG-12 (https://linear.app/acme/issue/ENG-12)"
+task export 60
+task fix-login 60
+task fix-login 60 "my tree"
+order="label t7 task=$base/repo/.agents/tasks/eng-12-order-export issue=ENG-12"
+login="label t7 task=$base/repo/.agents/tasks/fix-login"
+says "a message with a task's path" "$order" "implement @.agents/tasks/eng-12-order-export/todo.md"
+says "with ./ before the path" "label t7 task=$base/repo/.agents/tasks/export" "implement ./.agents/tasks/export"
+says "with the full folder in another worktree" "label t7 task=$base/my tree/.agents/tasks/fix-login" "Fix CI for the task in $base/my tree/.agents/tasks/fix-login/. Go."
+says "with the task's name" "$order" $'start this:\nEng-12-order-export.'
+says "with the branch" "$order" "continue ana/eng-12-order-export"
+says "with the Linear key" "$order" "implement eng-12, please"
+says "with the Linear address" "$order" "see https://linear.app/acme/issue/ENG-12/export-orders"
+says "a task in two worktrees, from the main one" "$login" "start fix-login"
+says "a task in two worktrees, from the other one" "label t7 task=$base/my tree/.agents/tasks/fix-login" "start fix-login" "$base/my tree"
+says "a path before a key" "label t7 task=$base/repo/.agents/tasks/export" "do .agents/tasks/export, it is like ENG-12"
+says "two tasks" "" "compare fix-login and eng-12-order-export"
+says "a one-word name without its path" "" "export the orders"
+says "part of a longer name or key" "" "see fix-login-page, ENG-123 and PENG-12"
+says "a key that no task has" "" "use utf-8 and ENG-99"
+says "a task in another repo" "" "see /else/.agents/tasks/export/"
+says "outside a repo" "" "implement ENG-12" "$base"
 exit $failed
