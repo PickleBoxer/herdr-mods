@@ -126,7 +126,7 @@ For one repo, add it to the repo's `CLAUDE.md` or `AGENTS.md` instead.
 
 ### Label Claude Code's task
 
-When a checkout has several tasks in progress, the panel can only guess which one an agent is on. This hook labels the agent with the task's folder when it changes a `todo.md`, also one in another worktree. It needs `jq`.
+When a checkout has several tasks in progress, the panel can only guess which one an agent is on. This hook labels the agent with the task's folder when it changes a `todo.md`, also one in another worktree. When `Source:` has a Linear issue, the Linear panel then shows the agent on it too. It needs `jq`.
 
 ```sh
 mkdir -p ~/.claude/hooks

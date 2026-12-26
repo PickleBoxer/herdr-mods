@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PostToolUse hook (Edit, Write, Bash): label this Herdr terminal with the folder of the task whose todo.md the tool just
-# changed, so the Tasks panel shows this agent on it. Does nothing outside a Herdr terminal. Needs jq and git.
+# changed, and with the task's Linear issue, so the panels show this agent on them. Does nothing outside a Herdr
+# terminal. Needs jq and git.
 # Agents also read other tasks' files, so naming a task isn't enough: its todo.md must have changed during the call.
 #
 # Install: copy this file to ~/.claude/hooks/ and add this to ~/.claude/settings.json. If you already have a
@@ -36,6 +37,32 @@ folders() {
         done
 }
 
+# The Linear key in the "Source:" of the todo.md $1, as sourceKey in shared/task-files.js finds it.
+issue_key() {
+    local source url="" key=""
+    source="$(grep -im1 '^Source:' "$1" | sed 's/^[^:]*:[[:space:]]*//')"
+    [[ "$source" =~ [Hh][Tt][Tt][Pp][Ss]?://[^[:space:]\)\>]+ ]] && url="${BASH_REMATCH[0]}"
+    # Another tracker's keys can look the same.
+    [[ -z "$url" || "$url" =~ ^[Hh][Tt][Tt][Pp][Ss]?://[Ll][Ii][Nn][Ee][Aa][Rr]\.[Aa][Pp][Pp]/ ]] || return
+    if [[ "$url" =~ /issue/([A-Za-z][A-Za-z0-9]*-[0-9]+) ]]; then key="${BASH_REMATCH[1]}"
+    elif [[ "$(sed 's/^[[*`]*//' <<<"$source")" =~ ^([A-Za-z][A-Za-z0-9]*-[0-9]+)([^A-Za-z0-9_]|$) ]]; then key="${BASH_REMATCH[1]}"; fi
+    tr '[:lower:]' '[:upper:]' <<<"$key"
+}
+
+# Labels the terminal with the task folder $1. The full folder, because worktrees can have tasks with the same name.
+label() {
+    local before key labels=("task=$1")
+    before="$(hc get "$HC_TERMINAL_ID" --json 2>/dev/null | jq -r '.labels.task // empty' 2>/dev/null)"
+    key="$(issue_key "$1/todo.md")"
+    [ -n "$key" ] && labels+=("issue=$key")
+    # Without a task before, a panel can be setting its labels right now, so leave those.
+    if [ -n "$before" ] && [ "${before%/}" != "$1" ]; then
+        [ -n "$key" ] || labels+=("issue=")
+        labels+=("pull=")
+    fi
+    hc label "$HC_TERMINAL_ID" "${labels[@]}" >/dev/null 2>&1
+}
+
 # When the call started, with 2 seconds to spare. Without a duration, assume a short call.
 took="$(jq -r '(.duration_ms // 3000) / 1000 | ceil' <<<"$input")"
 newest=$(($(date +%s) - took - 2))
@@ -46,6 +73,5 @@ while IFS= read -r folder; do
     [ "$changed" -ge "$newest" ] && newest="$changed" task="$folder"
 done < <(folders)
 
-# The full folder, because worktrees can have tasks with the same name.
-[ -n "$task" ] && hc label "$HC_TERMINAL_ID" "task=$task" >/dev/null 2>&1
+[ -n "$task" ] && label "$task"
 exit 0
