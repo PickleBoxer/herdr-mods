@@ -68,7 +68,11 @@ const OPEN_TAB = 'command -v herdr-app >/dev/null || exit 127; HERDR_APP_HOME="$
 // Takes the arguments of tab.new, and labels as { name: value }. Throws when the tab can't open.
 export async function openAgentTab({ labels, ...tab }) {
   const r = await exec("sh", ["-c", OPEN_TAB, "sh", appHome(), JSON.stringify(tab)]);
-  if (r.code === 127) return void run("tab.new", tab);
+  if (r.code === 127) {
+    run("tab.new", tab);
+    return void notify({ title: "The agent started without labels", level: "error",
+      body: "herdr-app isn't in the PATH, so the panels may not show what this agent works on" });
+  }
   let answer = null;
   try { answer = JSON.parse(r.stdout); } catch {}
   if (r.code !== 0) throw new Error(answer?.error ?? (r.stderr.trim() || `exit code ${r.code}`));
