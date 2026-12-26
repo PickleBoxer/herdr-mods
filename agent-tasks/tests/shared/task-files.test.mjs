@@ -216,10 +216,10 @@ test("a task's own branch comes before the checked-out one", () => {
   const todo = (slug, text) => `\x1eT/repo/.agents/tasks/${slug}/\n# ${slug}\n${text}\n\x1eM100\n`;
   const output = "\x1eC/repo\n\x1eW/repo\n\x1eBfeat/export\n" + todo("import", "Branch: feat/import") + todo("old", "- [ ] a")
     + todo("export", "Branch: `feat/export`") + todo("fenced", "```\nBranch: feat/example\n```");
-  assert.deepEqual(parseOutput(output).map((x) => [x.slug, x.branch, x.onBranch]), [
-    ["export", "feat/export", true], // The checked-out branch's own task first.
-    ["import", "feat/import", false],
-    ["old", "feat/export", true],
-    ["fenced", "feat/export", true],
+  assert.deepEqual(parseOutput(output).map((x) => [x.slug, x.branch, x.onBranch, x.ownBranch]), [
+    ["export", "feat/export", true, true], // The checked-out branch's own task first.
+    ["import", "feat/import", false, true],
+    ["old", "feat/export", true, false],
+    ["fenced", "feat/export", true, false],
   ]);
 });

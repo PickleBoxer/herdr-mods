@@ -10,7 +10,7 @@ import { everyWhileVisible, location, openIssue, openPull, startAgent, takePick,
 import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
 import { isDue } from "../shared/show.js";
-import { agentsOn, fixesPull, idleOn, namedTask, startTab } from "../shared/task-agents.js";
+import { agentsOn, idleOn, startTab } from "../shared/task-agents.js";
 import { SCRIPT, byStatus, parseOutput, parseSource, sourceKey } from "../shared/task-files.js";
 import { agentChip, icon, refreshButton } from "../shared/ui.js";
 import { changesArgs, diffTab, parseChanges, prAlert } from "./branch.js";
@@ -40,8 +40,8 @@ const changesKey = (task) => JSON.stringify(["changes", location().on, task.chec
 function agentsHere() {
   const { on } = location(), all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
-    .map((a) => ({ address: a.address, status: a.status, since: a.since, ...namedTask(terms.get(a.address)),
-      fixing: fixesPull(terms.get(a.address)),
+    .map((a) => ({ address: a.address, status: a.status, since: a.since,
+      task: terms.get(a.address)?.labels?.task ?? null, pull: terms.get(a.address)?.labels?.pull ?? null,
       cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
 }
 
@@ -301,7 +301,7 @@ export default class Tasks {
     this.scrollToAsked();
     this.renderedAt = Date.now();
     const t = theme(), refresh = this.refreshButton(t);
-    const all = agentsHere(), marks = agentsOn(this.tasks, this.checkouts, all), idle = idleOn(this.tasks, this.checkouts, all);
+    const all = agentsHere(), marks = agentsOn(this.tasks, this.checkouts, all), idle = idleOn(this.tasks, all);
     this.waiting = [...marks.values()].filter((a) => a.status === "blocked").map((a) => a.address);
     for (const address of this.questions.keys()) if (!this.waiting.includes(address)) this.questions.delete(address);
     const unread = this.waiting.filter((a) => !this.questions.has(a));

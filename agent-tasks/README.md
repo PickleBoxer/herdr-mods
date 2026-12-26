@@ -126,7 +126,7 @@ For one repo, add it to the repo's `CLAUDE.md` or `AGENTS.md` instead.
 
 ### Label Claude Code's task
 
-When a checkout has several tasks in progress, the panel can only guess which one an agent is on. This hook labels the agent with the task's folder:
+The panels label the agents they start with their task. An agent that you start yourself shows on a task only when its folder is on the task's `Branch:`, so never on `main`. This hook labels the agent with the task's folder:
 
 - **When your message names the task:** by its folder, such as `.agents/tasks/eng-123-order-export/`, its name, such as `eng-123-order-export`, or its Linear key or link. A one-word name, such as `export`, needs the folder. A message that names different tasks sets no label.
 - **When the agent changes a `todo.md`**, also one in another worktree.

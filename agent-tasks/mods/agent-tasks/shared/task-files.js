@@ -6,7 +6,8 @@
 //              older plans also have Deviations, Assumptions and Not done
 //
 //   SCRIPT         shell script that prints the files of every worktree, run by tasks/panel.js every 5 s while shown, and by folder-tasks.js
-//   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others
+//   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others. Without a
+//                  "Branch:", branch is the checked-out one and ownBranch is false
 //   byStatus       tasks in progress first, then open, then done
 //   parseSource    a "Source:" value as its name and web address
 //   sourceKey      the Linear issue key in a "Source:" value
@@ -154,7 +155,7 @@ export function parseOutput(output) {
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
       const todo = parseTodo(body), branch = todo.branch ?? checkout.branch, onBranch = branch === checkout.branch;
-      task = { dir, slug, checkout: checkout.path, updated: null, overview: null, ...todo, branch, onBranch };
+      task = { dir, slug, checkout: checkout.path, updated: null, overview: null, ...todo, branch, ownBranch: Boolean(todo.branch), onBranch };
       if (todo.branch && onBranch) own.add(task);
       tasks.push(task);
     } else if (kind === "M") {

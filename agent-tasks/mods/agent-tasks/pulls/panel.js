@@ -9,7 +9,7 @@ import { everyWhileVisible, hasPanel, openIssue, openUrl, redrawAges, showPanel,
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { inTab, listed, status } from "../shared/pulls.js";
 import { isDue } from "../shared/show.js";
-import { agentsOn, fixesPull, namedTask } from "../shared/task-agents.js";
+import { agentsOn } from "../shared/task-agents.js";
 import { filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
 import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./checkouts.js";
 import { jobTab, jobsFor } from "./jobs.js";
@@ -28,9 +28,8 @@ function agentsHere() {
   const { folders } = here(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().flatMap((a) => {
     const cwd = folders.find((f) => f.pane === a.pane)?.cwd;
-    const terminal = terms.get(a.address);
-    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd, pull: terminal?.labels?.pull ?? null,
-      ...namedTask(terminal), fixing: fixesPull(terminal) }] : [];
+    const labels = terms.get(a.address)?.labels;
+    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd, task: labels?.task ?? null, pull: labels?.pull ?? null }] : [];
   });
 }
 

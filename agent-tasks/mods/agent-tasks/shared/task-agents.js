@@ -3,68 +3,41 @@
 
 import { agentArgv } from "./agent.js";
 import { checkoutAt } from "./checkouts.js";
+import { wantsPr } from "./pulls.js";
 
 const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
-const started = (terminal) => terminal?.argv?.join(" ")
-  .match(/(Continue|for) the task in (?:(\/.*?)\/)?\.agents\/tasks\/([^/\s]+)\//);
+// An agent often finishes its task in its last turn.
+const justDone = (agent, x) => agent.status === "done" && Boolean(agent.since) && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
 
-// The start of a message for a job on a task's pull request. The regex of started finds the task in it. It has the full
-// folder, because the agent can start in another checkout than the task's.
-export const jobOpening = (name, task) => `${name} for the task in ${task.dir}/.`;
-
-// Returns { slug, checkout }, or null. Checkout is null when the terminal names only the task's folder name.
-export function namedTask(terminal) {
-  const label = terminal?.labels?.task;
-  if (label) {
-    const [, checkout = null, slug = label] = label.match(/^(.*)\/\.agents\/tasks\/([^/]+)\/?$/) ?? [];
-    return { slug, checkout };
-  }
-  const [, , checkout, slug] = started(terminal) ?? [];
-  return slug ? { slug, checkout: checkout ?? null } : null;
+// The unfinished task whose "Branch:" is checked out where the agent is. Null when several have it.
+function branchTask(tasks, checkouts, agent) {
+  const branch = checkoutAt(checkouts, agent.cwd)?.branch;
+  const found = wantsPr({ branch }) ? tasks.filter((x) => x.ownBranch && x.branch === branch && x.status !== "done") : [];
+  return found.length === 1 ? found[0] : null;
 }
 
-// Whether the PRs panel started the agent on its task's pull request, and it is still on that task.
-export function fixesPull(terminal) {
-  const [, kind, , slug] = started(terminal) ?? [];
-  return Boolean(kind) && kind !== "Continue" && slug === namedTask(terminal).slug;
-}
-
-function tasksAt(tasks, checkouts, agent) {
-  const checkout = agent.checkout ?? checkoutAt(checkouts, agent.cwd)?.path;
-  return tasks.filter((x) => x.checkout === checkout);
-}
-
-// Returns a Map of agents by the task's folder. Agents are { cwd, status, since, fixing, ... } with what namedTask
-// gives, and fixing from fixesPull. A done task can count, because an agent often sets its task to done in its last
-// turn.
+// Returns a Map of agents by the task's folder. Agents are { cwd, status, since, task, pull, ... }, with task and pull
+// the terminal's labels. A label decides alone, also when its task is gone. A done task counts when the agent just
+// finished it or works on its pull request.
 export function agentsOn(tasks, checkouts, agents) {
-  const here = (agent) => tasksAt(tasks, checkouts, agent);
-  const justDone = (agent, x) => x.status === "done" && agent.status === "done" && Boolean(agent.since)
-    && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
-  const active = agents.filter((a) => URGENCY.includes(a.status));
-  const named = new Map(active.map((a) => [a, a.slug && here(a).find((x) => x.slug === a.slug && (x.status !== "done" || a.fixing || justDone(a, x)))]));
-  const claimed = new Set(named.values());
-  const guess = (agent) => {
-    const free = here(agent).filter((x) => !claimed.has(x)).sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0));
-    return free.find((x) => x.status === "in-progress") ?? free.find((x) => justDone(agent, x));
-  };
   const found = new Map();
-  for (const agent of active.toSorted((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status))) {
-    const task = named.get(agent) || guess(agent);
+  const active = agents.filter((a) => URGENCY.includes(a.status))
+    .sort((a, b) => Boolean(b.task) - Boolean(a.task) || URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status));
+  for (const agent of active) {
+    const task = agent.task ? tasks.find((x) => x.dir === agent.task && (x.status !== "done" || agent.pull || justDone(agent, x)))
+      : branchTask(tasks, checkouts, agent);
     if (task && !found.has(task.dir)) found.set(task.dir, agent);
   }
   return found;
 }
 
-// Only agents that name the task, because an idle one in the same checkout is often on something else.
-export function idleOn(tasks, checkouts, agents) {
+// Only agents with the task's label, because an idle one on its branch is often on something else.
+export function idleOn(tasks, agents) {
   const found = new Map();
-  for (const agent of agents.filter((a) => a.status === "idle" && a.slug).toSorted((a, b) => (b.since ?? 0) - (a.since ?? 0))) {
-    const task = tasksAt(tasks, checkouts, agent).find((x) => x.slug === agent.slug);
-    if (task && !found.has(task.dir)) found.set(task.dir, agent);
-  }
+  for (const agent of agents.filter((a) => a.status === "idle" && a.task).toSorted((a, b) => (b.since ?? 0) - (a.since ?? 0)))
+    if (!found.has(agent.task) && tasks.some((x) => x.dir === agent.task)) found.set(agent.task, agent);
   return found;
 }
 
