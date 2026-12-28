@@ -1,7 +1,6 @@
 // Goes to a panel, the board, an agent's terminal, an issue or a pull request.
 
 import { checking, focused, layout, run, setShared, shared } from "herdr";
-import { openUrl } from "./herdr.js";
 import { listedIssue } from "./issues.js";
 import { listed } from "./pulls.js";
 import { shownIn, stepsTo } from "./show.js";
@@ -42,13 +41,13 @@ export function goToAgent(address) {
   run("agent.focus", { terminal: address });
 }
 
-export function openIssue(key, url) {
+export function openIssue(cx, key, url) {
   const issue = listedIssue(shared("status.linear"), key);
-  if (!issue || !showPanel("linear", issue.uuid)) openUrl(url);
+  if (!issue || !showPanel("linear", issue.uuid)) cx.open_url(url);
 }
 
-export function openPull(url) {
-  if (!listed(shared("status.pulls")).some((x) => x.url === url) || !showPanel("pulls", url)) openUrl(url);
+export function openPull(cx, url) {
+  if (!listed(shared("status.pulls")).some((x) => x.url === url) || !showPanel("pulls", url)) cx.open_url(url);
 }
 
 // For a panel's render. Picked gets what a link asked the panel to pick.

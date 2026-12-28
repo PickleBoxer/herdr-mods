@@ -5,7 +5,7 @@ import { v_flex, h_flex, InputState } from "gpui-base";
 import { checking, setShared, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { everyWhileVisible, openUrl, redrawAges } from "../shared/herdr.js";
+import { everyWhileVisible, redrawAges } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { goToAgent, hasPanel, openIssue, showPanel, takePick } from "../shared/navigate.js";
 import { PullWork } from "../shared/pull-work.js";
@@ -63,7 +63,7 @@ export default class Pulls {
     const linked = pullIssue(x, shared("status.linear")), issue = linked?.issue;
     return workTabs(t, [
       task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
-      linked && { panel: "linear", label: issue.id, click: () => openIssue(issue.id, issue.url),
+      linked && { panel: "linear", label: issue.id, click: (_e, cx) => openIssue(cx, issue.id, issue.url),
         tooltip: `${issue.title} · ${issue.state} (${LINKED_BY[linked.by]})` },
       { panel: "pulls", label: name },
     ].filter(Boolean));
@@ -93,7 +93,7 @@ export default class Pulls {
         // Herdr keeps the last pull requests in a file, so after an update these can be missing until the next read.
         .when(Boolean(x.updated), (el) => el.child(this.size(t, x))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
-        .child(detailButton(t, "pull-open", "Open on GitHub", { tooltip: "Open on GitHub", click: () => openUrl(x.url) }))
+        .child(detailButton(t, "pull-open", "Open on GitHub", { tooltip: "Open on GitHub", click: (_e, cx) => cx.open_url(x.url) }))
         .when(Boolean(agent), (el) => el.child(detailButton(t, "pull-agent", "Go to agent",
           { tooltip: `The agent ${AGENT_BY[agent.by]}: ${agent.status}`, click: () => goToAgent(agent.address) }))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) => this.jobButton(t, x, work, job))))));

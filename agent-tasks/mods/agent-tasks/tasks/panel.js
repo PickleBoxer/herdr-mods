@@ -234,7 +234,7 @@ export default class Tasks {
       .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
       .when(Boolean(pr), (el) => el.child(div().id(`pr-${task.dir}`).ml(4).flex_none().cursor_pointer()
         .text_color(alert ? t.ansi1 : t.accent)
-        .tooltip(alert ?? "Show the pull request").on_click(() => openPull(pr.url)).child(`#${pr.number}`)))
+        .tooltip(alert ?? "Show the pull request").on_click((_e, cx) => openPull(cx, pr.url)).child(`#${pr.number}`)))
       .when(files > 0 && canOpenTab(location().on), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
@@ -247,7 +247,7 @@ export default class Tasks {
     return h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
       .when(Boolean(source.label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(source.label)
         .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground))
-          .tooltip(issue?.title ?? url).on_click(() => openIssue(sourceKey(task.source), url)))))
+          .tooltip(issue?.title ?? url).on_click((_e, cx) => openIssue(cx, sourceKey(task.source), url)))))
       .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
       .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated))));
   }

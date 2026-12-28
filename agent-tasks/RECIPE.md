@@ -97,7 +97,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
 - From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `hc`, `knownAgents`, `notify`, `shared`, `setShared`, `openOverlay`, `closeOverlay`, `nextCommand`, `readTextFile`, `writeTextFile`, `appHome`, `home`, `run("agent.focus")`, `run("pane.focus")`, `run("tab.select")`, `run("tab.new")`, `run("layout.show")`, `run("layout.select")`.
-- Programs: `sh`, `herdr-app`, `git`, `mktemp`, `awk`, `curl`, `gh` and `direnv` (optional), `open` or `xdg-open`, `trash` or `gio`. The hook uses `bash`, `jq`, `git` and `hc`.
+- Programs: `sh`, `env`, `herdr-app`, `git`, `mktemp`, `awk`, `curl`, `gh` and `direnv` (optional), `open` or `xdg-open`, `trash` or `gio`. The hook uses `bash`, `jq`, `git` and `hc`.
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 

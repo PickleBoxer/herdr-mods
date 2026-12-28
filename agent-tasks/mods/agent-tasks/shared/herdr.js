@@ -1,6 +1,6 @@
 // What several views do through Herdr: where the person is, the agents, and timers.
 
-import { agents, checking, exec, focused, layout, panes, props, spaces, terminals, window } from "herdr";
+import { agents, checking, focused, layout, panes, props, spaces, terminals, window } from "herdr";
 import { shownIn } from "./show.js";
 
 export const activeSpace = () => spaces().find((s) => s.active);
@@ -41,5 +41,3 @@ export function everyWhileVisible(cx, panel, ms, run) {
 }
 
 export const redrawAges = (cx, panel) => everyWhileVisible(cx, panel, 60_000, (cx) => cx.notify());
-
-export const openUrl = (url) => exec("sh", ["-c", 'open "$1" || xdg-open "$1"', "sh", url]);

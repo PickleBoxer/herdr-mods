@@ -5,7 +5,7 @@ import { v_flex, h_flex, Button, InputState } from "gpui-base";
 import { shared, theme } from "herdr";
 import { issueTask } from "../shared/create-task.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { allAgents, everyWhileVisible, openUrl, redrawAges } from "../shared/herdr.js";
+import { allAgents, everyWhileVisible, redrawAges } from "../shared/herdr.js";
 import { canStartIssue, createIssueTask, startIssue } from "../shared/issue-work.js";
 import { stateColor } from "../shared/issues.js";
 import { goToAgent, hasPanel, openPull, showPanel, takePick } from "../shared/navigate.js";
@@ -82,7 +82,7 @@ export default class Linear {
     return workTabs(t, [
       task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
       { panel: "linear", label: issue.id },
-      pull && { panel: "pulls", label: pull.number, tooltip: `Show ${pull.name}`, click: () => openPull(pull.url),
+      pull && { panel: "pulls", label: pull.number, tooltip: `Show ${pull.name}`, click: (_e, cx) => openPull(cx, pull.url),
         status: pull.text, color: t[pull.color] },
     ].filter(Boolean));
   }
@@ -99,7 +99,7 @@ export default class Linear {
           .when(Boolean(priority), (el) => el.child(stateChip(priorityColor, priority)))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border)
         .child(h_flex().gap(8)
-          .child(detailButton(t, "issue-open", "Open in Linear", { click: () => openUrl(issue.url) }))
+          .child(detailButton(t, "issue-open", "Open in Linear", { click: (_e, cx) => cx.open_url(issue.url) }))
           .child(!agent ? start : detailButton(t, "issue-agent", "Go to agent",
             { tooltip: `The agent on this issue: ${agent.status}`, click: () => goToAgent(agent.address) })))
         .when(Boolean(agent) && !["working", "blocked"].includes(agent.status), (el) => el.child(h_flex().child(start))));

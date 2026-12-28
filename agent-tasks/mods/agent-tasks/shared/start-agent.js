@@ -3,11 +3,10 @@
 import { appHome, exec, hc, knownAgents, notify, openOverlay, run, shared } from "herdr";
 import { errorOf, failedRun } from "./shell.js";
 
-const OPEN_TAB = 'command -v herdr-app >/dev/null || exit 127; HERDR_APP_HOME="$1" exec herdr-app do tab.new "$2"';
-
 // Takes the arguments of tab.new, and labels as { name: value }. Throws when the tab can't open.
 export async function openAgentTab({ labels, ...tab }) {
-  const r = await exec("sh", ["-c", OPEN_TAB, "sh", appHome(), JSON.stringify(tab)]);
+  // Env exits with 127 when it doesn't find herdr-app.
+  const r = await exec("env", [`HERDR_APP_HOME=${appHome()}`, "herdr-app", "do", "tab.new", JSON.stringify(tab)]);
   if (r.code === 127) {
     run("tab.new", tab);
     return void notify({ title: "The agent started without labels", level: "error",
