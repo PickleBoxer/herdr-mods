@@ -172,7 +172,7 @@ const offline = { code: 1, stdout: "", stderr: "direnv: loading .envrc\nerror co
 test("a search's pull requests", () => {
   assert.deepEqual(parsePulls(found([node()], 73)), { count: 73, error: null, pulls: [{
     repo: "acme/shop", source: "ann/shop", number: 42, title: "Export orders", url: "https://github.com/acme/shop/pull/42", author: "ann", branch: "export",
-    draft: false, review: "APPROVED", conflicts: false, checks: "passed", files: 4, add: 106, del: 1, updated: Date.UTC(2026, 0, 1, 10) }] });
+    draft: false, review: "APPROVED", conflicts: false, checks: "passed", unresolved: 0, files: 4, add: 106, del: 1, updated: Date.UTC(2026, 0, 1, 10) }] });
   const pull = (more) => parsePulls(found([node(more)])).pulls[0];
   const checks = (statusCheckRollup) => pull({ commits: { nodes: [{ commit: { statusCheckRollup } }] } }).checks;
   assert.deepEqual(["FAILURE", "ERROR", "PENDING", "EXPECTED"].map((state) => checks({ state })), ["failed", "failed", "running", "running"]);
@@ -185,6 +185,7 @@ test("a search's pull requests", () => {
   assert.equal(review(null, "APPROVED", "CHANGES_REQUESTED"), "CHANGES_REQUESTED");
   assert.equal(review(null, "DISMISSED"), null);
   assert.equal(review("REVIEW_REQUIRED", "APPROVED"), "REVIEW_REQUIRED", "GitHub's decision wins, such as when two must approve");
+  assert.equal(pull({ reviewThreads: { nodes: [{ isResolved: false }, { isResolved: true }, null, { isResolved: false }] } }).unresolved, 2);
   assert.equal(pull({ mergeable: "CONFLICTING" }).conflicts, true);
   assert.equal(pull({ mergeable: "UNKNOWN" }).conflicts, false); // GitHub still works it out.
   assert.equal(pull({ headRepository: null }).source, null); // A deleted fork.

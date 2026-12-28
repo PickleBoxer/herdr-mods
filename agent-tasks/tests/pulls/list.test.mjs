@@ -6,7 +6,7 @@ import { inTab } from "../../mods/agent-tasks/shared/pulls.js";
 const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });
 const data = (mine, reviews, error = null) => ({ mine, reviews, error, at: 1 });
 const pull = (more = {}) => ({ repo: "acme/shop", number: 42, title: "Export orders", url: "u42", author: "ann", branch: "export",
-  draft: false, review: null, conflicts: false, checks: null, requested: false, ...more });
+  draft: false, review: null, unresolved: 0, conflicts: false, checks: null, requested: false, ...more });
 
 test("says when a search has more results than were read", () => {
   assert.deepEqual(cut(data(half([1]), half([2]))), []);
@@ -80,9 +80,11 @@ test("a row names the repo only when the panel has several", () => {
   assert.equal(nameOf(one, [one, other]), "shop#42");
 });
 
-test("the number is gray for a draft, has the working color while checks run, and is else green, also with something to fix", () => {
+test("the number is gray for a draft, red with unresolved comments, has the working color while checks run, and is else green, also with something to fix", () => {
   assert.equal(numberColor(pull({ draft: true })), "dim");
   assert.equal(numberColor(pull({ draft: true, checks: "running" })), "dim");
+  assert.equal(numberColor(pull({ draft: true, unresolved: 1 })), "dim");
+  assert.equal(numberColor(pull({ unresolved: 1, checks: "running" })), "ansi1");
   assert.equal(numberColor(pull({ checks: "running" })), "working");
   assert.equal(numberColor(pull()), "ansi2");
   assert.equal(numberColor(pull({ checks: "failed", review: "CHANGES_REQUESTED", conflicts: true })), "ansi2");
@@ -92,6 +94,8 @@ test("the footer has every state", () => {
   const texts = (more) => states(pull(more)).map(({ text }) => text);
   assert.deepEqual(texts(), ["No review"]);
   assert.deepEqual(texts({ checks: "failed", review: "CHANGES_REQUESTED", conflicts: true }), ["Checks failed", "Changes requested", "Conflicts"]);
+  assert.deepEqual(texts({ unresolved: 1, review: "APPROVED" }), ["Approved", "1 unresolved comment"]);
+  assert.deepEqual(texts({ unresolved: 2, draft: true }), ["Draft", "2 unresolved comments"]);
   assert.deepEqual(texts({ checks: "running", review: "REVIEW_REQUIRED" }), ["Checks running", "Waiting for review"]);
   assert.deepEqual(texts({ checks: "passed", review: "REVIEW_REQUIRED", draft: true }), ["Checks passed", "Draft"]);
   assert.deepEqual(texts({ review: "APPROVED", draft: true }), ["Draft", "Approved"]);

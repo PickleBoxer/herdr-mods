@@ -19,7 +19,7 @@ export const shownPull = (list, picked) => picked === null ? null : list.find((x
 export const nameOf = ({ repo, number }, pulls) => `${pulls.some((x) => x.repo !== repo) ? repo.split("/")[1] : ""}#${number}`;
 
 // Failed checks and conflicts don't change it, because the status in the row tells about them.
-export const numberColor = ({ draft, checks }) => draft ? "dim" : checks === "running" ? "working" : "ansi2";
+export const numberColor = ({ draft, unresolved, checks }) => draft ? "dim" : unresolved ? "ansi1" : checks === "running" ? "working" : "ansi2";
 
 const CHECKS = {
   failed: { icon: "x", color: "ansi1", text: "Checks failed" }, running: { icon: "spinner", color: "working", text: "Checks running" },
@@ -27,9 +27,10 @@ const CHECKS = {
 };
 const REVIEW = { APPROVED: { icon: "check", color: "ansi2", text: "Approved" }, CHANGES_REQUESTED: { icon: "x", color: "ansi1", text: "Changes requested" } };
 
-export const states = ({ requested, author, draft, review, conflicts, checks }) => [
+export const states = ({ requested, author, draft, review, unresolved, conflicts, checks }) => [
   CHECKS[checks], requested && { icon: "clock", color: "accent", text: `Review for ${author}` }, draft && { icon: "square-pen", color: "muted", text: "Draft" },
   REVIEW[review] ?? (!requested && !draft && { icon: "clock", color: "muted", text: review === "REVIEW_REQUIRED" ? "Waiting for review" : "No review" }),
+  unresolved > 0 && { icon: "comment", color: "ansi1", text: `${unresolved} unresolved comment${unresolved === 1 ? "" : "s"}` },
   conflicts && { icon: "git-compare", color: "ansi1", text: "Conflicts" }].filter(Boolean);
 
 export function cut(data) {
