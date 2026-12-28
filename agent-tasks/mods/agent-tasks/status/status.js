@@ -25,7 +25,8 @@
 
 import { div } from "gpui-kit";
 import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window, writeTextFile } from "herdr";
-import { everyWhileVisible, location, switchBoard } from "../shared/herdr.js";
+import { everyWhileVisible, location } from "../shared/herdr.js";
+import { switchBoard } from "../shared/navigate.js";
 import { failedRun } from "../shared/shell.js";
 import { SEARCHES, branchArgs, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";

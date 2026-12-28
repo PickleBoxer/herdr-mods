@@ -1,12 +1,13 @@
 // What an agent can do on a pull request, for the PRs panel and the board: its checkout, task, agent and jobs.
 
 import { agents, checking, exec, panes, shared, spaces, terminals } from "herdr";
-import { activeSpace, startAgent, visible } from "./herdr.js";
+import { activeSpace, visible } from "./herdr.js";
 import { pullIssue } from "./issues.js";
 import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./pull-checkouts.js";
 import { jobTab, jobsFor } from "./pull-jobs.js";
 import { listed } from "./pulls.js";
 import { isDue } from "./show.js";
+import { startAgent } from "./start-agent.js";
 import { agentsOn } from "./task-agents.js";
 
 function here() {

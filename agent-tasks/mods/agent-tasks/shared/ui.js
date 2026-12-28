@@ -4,7 +4,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex, Button, Input } from "gpui-base";
 import { setShared, shared } from "herdr";
 import { ago } from "./ago.js";
-import { goToAgent } from "./herdr.js";
+import { goToAgent } from "./navigate.js";
 
 export const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 

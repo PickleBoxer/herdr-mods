@@ -4,8 +4,7 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers";
 
 // Node can't load Herdr's modules, so this one has only what the class and its imports take.
-const NAMES = ["agents", "appHome", "checking", "exec", "focused", "hc", "knownAgents", "layout", "notify", "openOverlay", "panes", "props",
-  "run", "setShared", "shared", "spaces", "terminals", "window"];
+const NAMES = ["agents", "checking", "exec", "focused", "layout", "panes", "props", "spaces", "terminals", "window"];
 const herdr = { checking: () => false, window: () => ({ visible: true }), props: () => ({ overlay: 1 }) };
 globalThis.fakeHerdr = herdr;
 const source = NAMES.map((name) => `export const ${name} = (...args) => globalThis.fakeHerdr.${name}(...args);`).join("\n");

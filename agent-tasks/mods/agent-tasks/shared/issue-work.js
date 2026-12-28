@@ -2,8 +2,9 @@
 
 import { exec, notify, shared } from "herdr";
 import { CREATE, newTask } from "./create-task.js";
-import { activeSpace, canOpenTab, startAgent } from "./herdr.js";
+import { activeSpace, canOpenTab } from "./herdr.js";
 import { errorOf, failedRun } from "./shell.js";
+import { startAgent } from "./start-agent.js";
 import { startTab } from "./task-agents.js";
 
 export const canStartIssue = () => canOpenTab(shared("status.linear")?.on);

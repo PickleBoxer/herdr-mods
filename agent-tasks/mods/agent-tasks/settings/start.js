@@ -3,7 +3,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, notify, theme } from "herdr";
-import { openAgentTab } from "../shared/herdr.js";
+import { openAgentTab } from "../shared/start-agent.js";
 import { button, shortPath } from "./controls.js";
 import { openingOf, withText } from "./message.js";
 
