@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { parseWorktrees } from "../../mods/agent-tasks/shared/checkouts.js";
+import { agentsOn } from "../../mods/agent-tasks/shared/task-agents.js";
 import { SCRIPT, byStatus, parseOutput, parsePlan, parseSource, parseTodo, sourceKey } from "../../mods/agent-tasks/shared/task-files.js";
 
 test("one checkbox per task", () => {
@@ -186,6 +188,36 @@ test("reads every checkout: this one first, the branch's task first", (t) => {
   assert.throws(() => git("-C", tree, "rebase", "--root", "-x", "false"));
   assert.deepEqual(read(tree).map((x) => [x.slug, x.branch]),
     [["eng-12-b", "feat/eng-12-b"], ["a-other", "feat/eng-12-b"], ["on-main", "main"]]);
+});
+
+test("reads the checkouts of the repos directly inside, but not their tasks", (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "agent tasks ")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const shop = join(base, "shop"), tree = join(shop, "trees/a");
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, stdio: "pipe" });
+  mkdirSync(shop);
+  for (const dir of [base, shop]) {
+    git(dir, "init", "-q", "-b", "main");
+    git(dir, "commit", "-q", "--allow-empty", "-m", "x");
+    mkdirSync(join(dir, ".agents/tasks/a"), { recursive: true });
+    writeFileSync(join(dir, ".agents/tasks/a/todo.md"), "Branch: ana/a\n- [ ] a");
+  }
+  git(shop, "worktree", "add", "-q", "-b", "ana/a", tree);
+
+  const read = (env) => spawnSync("sh", ["-c", SCRIPT], { cwd: base, encoding: "utf8", env: { ...process.env, ...env } }).stdout;
+  const tasks = parseOutput(read()), checkouts = parseWorktrees(read());
+  assert.deepEqual(tasks.map((x) => x.checkout), [base]);
+  assert.deepEqual(checkouts.map((x) => [x.path, x.branch]), [[base, "main"], [shop, "main"], [tree, "ana/a"]]);
+  const agent = { address: "t1", status: "working", cwd: tree, task: null };
+  assert.equal(agentsOn(tasks, checkouts, [agent]).get(tasks[0].dir), agent);
+  assert.deepEqual(parseWorktrees(read({ HOME: base })).map((x) => x.path), [base], "not inside the home folder");
+});
+
+test("a branch ends before a comma or other text", () => {
+  const branch = (text) => parseTodo(`Branch: ${text}`).branch;
+  assert.equal(branch("ana/a, stacked on ana/b"), "ana/a");
+  assert.equal(branch("`ana/a`, off `origin/main`"), "ana/a");
+  assert.equal(branch("ana/v1.2"), "ana/v1.2");
 });
 
 test("in progress first, then open, then done", () => {

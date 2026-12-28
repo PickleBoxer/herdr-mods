@@ -18,7 +18,8 @@
 import { WORKTREES, parseWorktrees } from "./checkouts.js";
 
 // Records start with \x1e and a letter: C the current checkout, W, B and G a checkout as in checkouts.js, T a todo.md,
-// M when it was last changed, and P its plan.md.
+// M when it was last changed, and P its plan.md. The checkouts of the repos directly inside come last, without their
+// tasks: an agent on a task of a workspace folder often works in one. Skips the home folder, as in pulls/checkouts.js.
 export const SCRIPT = String.raw`${WORKTREES}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
 printf '\036C%s\n' "$top"
@@ -35,6 +36,8 @@ worktrees . | while IFS= read -r line; do
     printf '\036P\n'; head -c 65536 "$dir/plan.md"
   done
 done
+[ "$top" = "$HOME" ] && exit 0
+for git in "$top"/*/.git; do [ -e "$git" ] && worktrees "${"$"}{git%/.git}"; done
 exit 0`;
 
 const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|`/g, "").trim();
@@ -82,7 +85,7 @@ export function parseTodo(text) {
     if (!done) now = true;
     return { text, state };
   });
-  todo.branch = todo.branch?.match(/[^\s`]+/)?.[0] ?? null;
+  todo.branch = todo.branch?.match(/[^\s`]+/)?.[0].replace(/[,;.]+$/, "") ?? null;
   todo.status = !started ? "open" : todo.steps.every((s) => s.state === "done") ? "done" : "in-progress";
   return todo;
 }

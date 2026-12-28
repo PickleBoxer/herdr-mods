@@ -41,7 +41,7 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Which agent is on a task:** agents in any tab on that machine count.
   - An agent is on the task in its terminal's `task` label, wherever its folder is. The label decides alone: when its task is gone, the agent is on none.
-  - Without a label, it is on the one unfinished task whose `Branch:` is checked out in its folder. Not on `main` or `master`, not when several tasks have the branch, and not by the checked-out branch of a task without `Branch:`.
+  - Without a label, it is on the one unfinished task whose `Branch:` is checked out in its folder. That folder can also be in a repo directly inside the shown one, or in a worktree of it. Not on `main` or `master`, not when several tasks have the branch, and not by the checked-out branch of a task without `Branch:`.
   - A done task shows only an agent with its label: a finished one, when `todo.md` changed in the 30 minutes before it finished, or one that also has a `pull` label.
   - In nested worktrees, the inner one counts. With several agents, one with the label comes first, then Needs you, then Finished, then working. Finished goes away once you look at the agent. It is idle then, and only the icon on hover goes to it: to the last one that changed, only when it has the label, also on a done one.
 - **What it asks:** read from the agent's screen with `hc read`, every 5 seconds while it waits: the text above the last numbered options with a ❯ cursor, as Claude Code draws them. Nothing shows for other prompts. It stays in memory, because shared state is saved to a file and a command can contain secrets.
