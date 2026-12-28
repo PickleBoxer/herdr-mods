@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -41,7 +41,23 @@ test("the task runs when check passes", (t) => {
   assert.match(setUp(t, "check: test -d .").runJob().out, /finished$/);
 });
 
-test("says why a check failed", async () => {
+test("check runs in a login shell", (t) => {
+  const { home, runJob } = setUp(t, 'check: test "$FROM_PROFILE" = yes');
+  assert.match(runJob().out, /skipped: check failed/);
+  for (const file of [".zprofile", ".profile"]) writeFileSync(join(home, file), "export FROM_PROFILE=yes\n");
+  assert.match(runJob().out, /finished$/);
+});
+
+// Keeps the profile of the person who runs the tests out of them.
+function useFakeHome(t) {
+  const { home } = fakeHome(t), before = process.env.HOME;
+  process.env.HOME = home;
+  t.after(() => { process.env.HOME = before; });
+  return home;
+}
+
+test("says why a check failed", async (t) => {
+  useFakeHome(t);
   assert.equal(await runCheck("true", "/"), null);
   assert.equal(await runCheck("exit 1", "/"), "check failed with exit code 1");
   assert.equal(await runCheck("echo out; echo error >&2; exit 2", "/"), "check failed with exit code 2: error");
@@ -49,8 +65,8 @@ test("says why a check failed", async () => {
 });
 
 test("stops a slow check, and what it started", async (t) => {
-  const { home } = fakeHome(t);
-  assert.equal(await runCheck("(sleep 1; touch late) & wait", home, 200), "check took over 0.2 seconds");
-  await sleep(1200);
+  const home = useFakeHome(t);
+  assert.equal(await runCheck("(sleep 2; touch late) & wait", home, 1000), "check took over 1 seconds");
+  await sleep(1500);
   assert.ok(!existsSync(join(home, "late")));
 });

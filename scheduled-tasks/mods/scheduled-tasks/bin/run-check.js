@@ -3,6 +3,7 @@
 //   runCheck    returns null when the command exits with 0, else why the run is skipped, with its last line of output
 
 import { spawn } from "node:child_process";
+import { userInfo } from "node:os";
 import { clearTimeout, setTimeout } from "node:timers";
 
 const LIMIT = 60_000;
@@ -10,8 +11,10 @@ const KEEP = 4096;
 
 export function runCheck(command, folder, limit = LIMIT) {
   return new Promise((resolve, reject) => {
+    // A login shell, because launchd's own PATH misses Homebrew. Then a check also works the same by hand and on schedule.
+    const shell = userInfo().shell || "/bin/sh";
     // Detached gives it a process group, so that everything it started can be stopped too.
-    const child = spawn("/bin/sh", ["-c", command], { cwd: folder, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(shell, ["-l", "-c", command], { cwd: folder, detached: true, stdio: ["ignore", "pipe", "pipe"] });
     let output = "", late = false;
     const timer = setTimeout(() => {
       late = true;
