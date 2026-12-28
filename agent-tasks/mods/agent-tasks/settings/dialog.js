@@ -6,7 +6,8 @@ import { checking, closeOverlay, home, knownAgents, props, setShared, settings a
 import { PROMPTS as PULLS } from "../shared/pull-jobs.js";
 import { agentToStart } from "../shared/agent.js";
 import { PROMPTS as TASKS } from "../shared/task-agents.js";
-import { button, card, chevron, dot, dropdown, note, settingRow, textButton, toggle } from "./controls.js";
+import { button, card, chevron, dot, dropdown, note, segmented, settingRow, textButton, toggle } from "./controls.js";
+import { exampleMessage } from "./example.js";
 import { changes, flagChanges } from "./prompts.js";
 import { StartMessage } from "./start.js";
 
@@ -19,6 +20,7 @@ export default class AgentSettings {
     this.handle.focus();
     this.saving = null; // The at of the update that status is writing.
     this.shown = null; // The id of the open prompt.
+    this.full = false; // True while the open prompt shows the whole message.
     this.advanced = false;
     this.picking = false; // True while the list of agents is open.
     const { prompts: saved = {}, agent = null, flags = {}, editBeforeStart = false } = shared("status.settings") ?? {};
@@ -63,7 +65,7 @@ export default class AgentSettings {
     const { id, name, text } = x, field = this.fields.get(id), open = this.shown === id;
     return div().w_full().child(AccordionItem.new().open(open)
       .header(AccordionHeader.new(AccordionTrigger.new(`settings-prompt-${id}`).w_full().flex().items_start().gap(12).px(16).py(12).cursor_pointer()
-        .on_change((on, cx) => { this.shown = on ? id : null; cx.notify(); })
+        .on_change((on, cx) => { this.shown = on ? id : null; this.full = false; cx.notify(); })
         .child(v_flex().flex_1().min_w(0).gap(3)
           .child(h_flex().gap(8).items_center().child(div().text_size(13.5).child(name)).when(this.isChanged(x), (el) => el.child(dot(t))))
           .when(!open, (el) => el.child(note(t, field.value().trim() || text).max_h(34).overflow_hidden())))
@@ -74,11 +76,17 @@ export default class AgentSettings {
   editor(t, x, field) {
     const { id, opening, text } = x;
     const hint = [id !== "continueTask" && "{url} becomes the address of the pull request.", x.note].filter(Boolean).join(" ");
+    const box = (el) => el.w_full().px(12).py(10).rounded(8).border_1().text_size(13).line_height("19px");
     return v_flex().px(16).pb(14).gap(8)
-      .child(h_flex().gap(12).items_start().child(div().flex_1().min_w(0).child(note(t, `Always starts with: ${opening}`)))
+      .child(h_flex().gap(12).items_center()
+        .child(segmented(t, `settings-view-${id}`, [[false, "Edit"], [true, "Full message"]], this.full, (full, cx) => { this.full = full; cx.notify(); }))
+        .child(div().flex_1())
         .when(this.isChanged(x), (el) => el.child(textButton(t, `settings-reset-${id}`, "Reset to default", (_e, cx) => { field.set_value(text); cx.notify(); }))))
-      .child(Textarea.new(field).w_full().px(12).py(10).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(13).line_height("19px").text_color(t.foreground))
-      .when(Boolean(hint), (el) => el.child(note(t, hint).text_color(t.dim)));
+      .when(this.full, (el) => el.child(box(div()).border_color(t.border).bg(t.raised).text_color(t.muted).child(exampleMessage(id, field.value())))
+        .child(note(t, `What the agent gets, for an example ${id === "continueTask" ? "task" : "pull request"}.`).text_color(t.dim)))
+      .when(!this.full, (el) => el.child(note(t, `Always starts with: ${opening}`))
+        .child(box(Textarea.new(field)).border_color(t.input).bg(t.background).text_color(t.foreground))
+        .when(Boolean(hint), (el) => el.child(note(t, hint).text_color(t.dim))));
   }
 
   // The saved agent shows even when it isn't installed here, because it can be on another machine.

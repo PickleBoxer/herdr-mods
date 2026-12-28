@@ -132,7 +132,7 @@ The list has what the panels tell an agent they start. Click a prompt to edit it
 | **Resolve conflicts** | The same button in the PRs panel |
 | **Address review** | The same button in the PRs panel |
 
-The opening, with the task or pull request and the task's branch, always stays. `{url}` becomes the address of the pull request. The defaults for reviews and conflicts also tell the agent not to push, so keep that in your text if you want it. **Reset to default** brings back the original text after you save.
+The opening, with the task or pull request and the task's branch, always stays. `{url}` becomes the address of the pull request. The defaults for reviews and conflicts also tell the agent not to push, so keep that in your text if you want it. **Full message** shows all of it for an example task or pull request, with your text in it. **Reset to default** brings back the original text after you save.
 
 The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the mods keeps them. You can also edit that file yourself. The `status` view reads and saves it.
 

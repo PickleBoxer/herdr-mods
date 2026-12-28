@@ -1,7 +1,7 @@
 // The look of Herdr's own Settings, on its native controls.
 
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, Button, Popup, Switch } from "gpui-base";
+import { v_flex, h_flex, Button, Popup, Switch, Tab, Tabs } from "gpui-base";
 
 const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 
@@ -38,6 +38,15 @@ export function button(t, id, label, solid, click) {
 export function textButton(t, id, label, click) {
   return Button.new(id).flex_none().text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.text_color(t.foreground))
     .on_click(click).child(label);
+}
+
+// Options are [value, label].
+export function segmented(t, id, options, value, pick) {
+  return Tabs.new(id).flex().flex_none().p(2).gap(2).rounded(8).border_1().border_color(t.border).bg(t.background)
+    .children(options.map(([x, label], i) => Tab.new(`${id}-${i}`).selected(x === value).px(10).py(3).rounded(6).text_size(12).cursor_pointer()
+      .border_1().border_color(x === value ? t.border : "#00000000").text_color(x === value ? t.foreground : t.muted)
+      .when(x === value, (el) => el.bg(t.raised)).when(x !== value, (el) => el.hover((s) => s.text_color(t.foreground)))
+      .on_click((_e, cx) => pick(x, cx)).child(label)));
 }
 
 // Options are [value, label]. The view keeps whether it is open.
