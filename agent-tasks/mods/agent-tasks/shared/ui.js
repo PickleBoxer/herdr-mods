@@ -4,9 +4,10 @@ import { div, svg } from "gpui-kit";
 import { h_flex, Button, Input } from "gpui-base";
 import { setShared, shared } from "herdr";
 import { ago } from "./ago.js";
+import { iconPath } from "./icons.js";
 import { goToAgent } from "./navigate.js";
 
-export const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+export const icon = (name, size) => svg(iconPath(name)).size(size).flex_none();
 
 export function filterField(t, id, input) {
   return h_flex().id(id).h(28).px(9).gap(8).flex_1().min_w(0).items_center().rounded(7).bg(t.hover).text_color(t.dim)
