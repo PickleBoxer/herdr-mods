@@ -4,9 +4,20 @@ This repo is public. Do not put private names, company names, keys or real issue
 
 ## Before you change a mod
 
-- Read "Changing things safely", "Check before you finish" and "A mod" in `~/.config/herdr-app/AGENTS.md`. For the API, search the rest of it and the `.d.ts` files next to it. They are too long to read whole.
+- Read "Changing things safely", "Check before you finish" and "A mod" in `~/.config/herdr-app/AGENTS.md`. The file is too long to read whole.
 - Read "Watch out" in `agent-tasks/RECIPE.md`. Update the recipe when you change the behavior.
-- Look in `agent-tasks/mods/agent-tasks/shared/` before you write a helper or a UI part.
+
+## Use what Herdr has
+
+Before you write a helper, a UI part or a shell call, look for an existing one in this order:
+
+1. `agent-tasks/mods/agent-tasks/shared/`: this repo's helpers, mainly `herdr.js` and `ui.js`.
+2. `~/.config/herdr-app/herdr.d.ts`: every function of the `herdr` module. It is short, so read it whole.
+3. `herdr-app commands`: every command for `run()`, with its arguments. Search the output.
+4. `~/.config/herdr-app/gpui-kit.d.ts`: UI elements, styles and components. It is very long, so only search it.
+
+"UI" and "The `herdr` module" in `~/.config/herdr-app/AGENTS.md` explain how to use them.
+If you still write your own version of something Herdr has, say why.
 
 ## Files to leave alone
 
