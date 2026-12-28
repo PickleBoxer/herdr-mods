@@ -1,0 +1,102 @@
+// Reads a scheduled task's file: "key: value" lines between two "---" lines, then the prompt.
+// It is not full YAML. What it doesn't understand is an error, never ignored: a misspelled "deny" must not give a
+// task more rights.
+//
+//   isTaskName    whether a file name (without .md) can be a task name. Herdr's terminal names have the same rule
+//   parseTask     the task and a list of errors. Use the task only when there are none. maxLate is in minutes, and
+//                 the optional fields are null when they are not set
+//
+// No Herdr imports, so node can load it. It uses no node modules either, so the mod can load it too.
+
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+const WEEKDAYS = [1, 2, 3, 4, 5];
+const PERMISSIONS = ["auto", "acceptEdits", "manual"];
+const TOOL = /^[A-Za-z][\w*-]*(\([^(),]+\))?$/;
+
+export const isTaskName = (name) => /^[a-z0-9_-]{1,32}$/.test(name);
+
+// Each one returns the field's value, or throws an Error that says what is allowed.
+const FIELDS = {
+  folder(value) {
+    if (!/^(~?\/|~$)/.test(value)) throw new Error("must start with / or ~/");
+    return value;
+  },
+  schedule: parseSchedule,
+  enabled(value) {
+    if (value !== "true" && value !== "false") throw new Error("must be true or false");
+    return value === "true";
+  },
+  permissions(value) {
+    if (value === "bypassPermissions") throw new Error("bypassPermissions is not allowed, because nobody watches these runs");
+    if (!PERMISSIONS.includes(value)) throw new Error(`must be ${PERMISSIONS.join(", ")}`);
+    return value;
+  },
+  deny(value) {
+    const list = value.match(/^\[(.*)\]$/);
+    if (!list) throw new Error("must be a list on one line, like [Write, mcp__example]");
+    const tools = list[1].split(",").map((tool) => tool.trim());
+    const wrong = tools.find((tool) => !TOOL.test(tool));
+    if (wrong !== undefined) throw new Error(`"${wrong}" is not a tool name`);
+    return tools;
+  },
+  check: (value) => value,
+  max_late(value) {
+    const [, amount, unit] = value.match(/^([1-9]\d{0,3})([mh])$/) ?? [];
+    if (!amount) throw new Error("must be like 30m or 3h");
+    return Number(amount) * (unit === "h" ? 60 : 1);
+  },
+};
+
+// { type: "manual" }, { type: "hourly", minute } or { type: "days", days, hour, minute }, where day 0 is Sunday.
+function parseSchedule(value) {
+  if (value === "manual") return { type: "manual" };
+  const hourly = value.match(/^hourly :([0-5]\d)$/);
+  if (hourly) return { type: "hourly", minute: Number(hourly[1]) };
+  const [, when, hour, minute] = value.match(/^(\S+) ([01]\d|2[0-3]):([0-5]\d)$/) ?? [];
+  const days = when && parseDays(when);
+  if (!days) throw new Error("must be daily HH:MM, weekdays HH:MM, mon,thu HH:MM, hourly :MM or manual");
+  return { type: "days", days, hour: Number(hour), minute: Number(minute) };
+}
+
+function parseDays(when) {
+  if (when === "daily") return EVERY_DAY;
+  if (when === "weekdays") return WEEKDAYS;
+  const days = when.split(",").map((day) => DAYS.indexOf(day));
+  return days.includes(-1) || new Set(days).size < days.length ? null : days.sort();
+}
+
+export function parseTask(text) {
+  const errors = [], values = {};
+  const lines = text.split(/\r?\n/);
+  const end = lines.indexOf("---", 1);
+  if (lines[0] !== "---" || end < 0) return { task: null, errors: ["must start with fields between two --- lines"] };
+
+  lines.slice(1, end).forEach((line, i) => {
+    if (!line.trim()) return;
+    const [, key, value] = line.match(/^(\w+):(?:\s+(.*?))?\s*$/) ?? [];
+    if (!key) errors.push(`line ${i + 2}: must be "field: value"`);
+    else if (!Object.hasOwn(FIELDS, key)) errors.push(`${key}: unknown field`);
+    else if (Object.hasOwn(values, key)) errors.push(`${key}: set twice`);
+    else values[key] = readField(key, value, errors);
+  });
+  for (const key of ["folder", "schedule"]) if (!Object.hasOwn(values, key)) errors.push(`${key}: missing`);
+  const prompt = lines.slice(end + 1).join("\n").trim();
+  if (!prompt) errors.push("the prompt is missing");
+
+  const { folder, schedule, enabled = false, permissions = null, deny = null, check = null, max_late: maxLate = null } = values;
+  return { task: { folder, schedule, enabled, permissions, deny, check, maxLate, prompt }, errors };
+}
+
+// Returns null after an error, so that the field still counts as set.
+function readField(key, value, errors) {
+  try {
+    if (!value) throw new Error("has no value");
+    // YAML would drop the quotes and a shell would not, so neither reading is safe.
+    if (/^["']/.test(value)) throw new Error("must not start with a quote");
+    return FIELDS[key](value);
+  } catch (e) {
+    errors.push(`${key}: ${e.message}`);
+    return null;
+  }
+}

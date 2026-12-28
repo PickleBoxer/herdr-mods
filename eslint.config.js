@@ -3,7 +3,9 @@ import js from "@eslint/js";
 export default [
   { ignores: [".agents/", "agent-tasks/mods/agent-tabs/", "**/*.d.ts"] },
   js.configs.recommended,
-  { files: ["agent-tasks/tests/**"], languageOptions: { globals: { process: "readonly", URL: "readonly" } } },
+  { files: ["*/tests/**"], languageOptions: { globals: { process: "readonly", URL: "readonly" } } },
+  // Named in full, because ESLint skips a file without an extension when only a wildcard matches it.
+  { files: ["*/mods/*/bin/agent-schedule"], languageOptions: { globals: { console: "readonly", process: "readonly" } } },
   {
     rules: {
       "no-empty": ["error", { allowEmptyCatch: true }],
@@ -15,5 +17,5 @@ export default [
     },
   },
   // Not in the tests, because their rows of made-up data read better on one line.
-  { files: ["agent-tasks/mods/**"], rules: { "max-len": ["error", { code: 140 }] } },
+  { files: ["*/mods/**"], rules: { "max-len": ["error", { code: 140 }] } },
 ];

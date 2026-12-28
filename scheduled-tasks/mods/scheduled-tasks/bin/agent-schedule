@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// Scheduled tasks for Claude Code in Herdr. It works without the mod's panel.
+// The tasks are files in ~/.config/agent-schedule/tasks/, and shared/task-file.js reads their format.
+
+import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { isTaskName, parseTask } from "../shared/task-file.js";
+
+const USAGE = `usage: agent-schedule check <name>
+
+  check <name>    validate a task file without running it`;
+const TASKS = join(homedir(), ".config/agent-schedule/tasks");
+
+const COMMANDS = { check };
+
+function check(name) {
+  const { errors } = readTask(name);
+  if (!errors.length) return console.log(`${name}: ok`);
+  for (const error of errors) console.error(`${name}: ${error}`);
+  process.exitCode = 1;
+}
+
+// The task, with the full path of its folder, and everything that is wrong with it.
+function readTask(name) {
+  if (!isTaskName(name)) return { task: null, errors: ["a task name is 1 to 32 of a-z 0-9 - _"] };
+  const file = join(TASKS, `${name}.md`);
+  const text = unlessMissing(() => readFileSync(file, "utf8"));
+  if (text === null) return { task: null, errors: [`${file} does not exist`] };
+  const { task, errors } = parseTask(text);
+  if (!task?.folder) return { task, errors };
+  const folder = task.folder.replace(/^~/, homedir());
+  const problem = folderProblem(folder);
+  return { task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
+}
+
+function folderProblem(folder) {
+  if (!unlessMissing(() => statSync(folder))?.isDirectory()) return `${folder} is not a folder`;
+  if (!isTrusted(realpathSync(folder))) return `Claude does not trust ${folder} yet. Start claude there once and accept`;
+  return null;
+}
+
+// In an untrusted folder, Claude would wait at its trust question. Trust also covers the folders inside.
+function isTrusted(folder) {
+  const config = unlessMissing(() => readFileSync(join(homedir(), ".claude.json"), "utf8"));
+  const projects = config ? JSON.parse(config).projects ?? {} : {};
+  for (let dir = folder; ; dir = dirname(dir)) {
+    if (projects[dir]?.hasTrustDialogAccepted === true) return true;
+    if (dir === dirname(dir)) return false;
+  }
+}
+
+function unlessMissing(read) {
+  try {
+    return read();
+  } catch (e) {
+    if (e.code === "ENOENT" || e.code === "ENOTDIR") return null;
+    throw e;
+  }
+}
+
+const [command, ...args] = process.argv.slice(2);
+if (!Object.hasOwn(COMMANDS, command ?? "") || args.length !== 1) {
+  console.error(USAGE);
+  process.exit(2);
+}
+try {
+  mkdirSync(TASKS, { recursive: true });
+  COMMANDS[command](...args);
+} catch (e) {
+  console.error(`agent-schedule: ${e.message}`);
+  process.exitCode = 1;
+}

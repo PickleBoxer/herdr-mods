@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isTaskName, parseTask } from "../../mods/scheduled-tasks/shared/task-file.js";
+
+const file = (fields, prompt = "/example") => `---\n${fields}\n---\n${prompt}\n`;
+const NEEDED = "folder: ~/code/example\nschedule: manual";
+const errorsWith = (field) => parseTask(file(`${NEEDED}\n${field}`)).errors;
+const schedule = (value) => parseTask(file(`folder: /example\nschedule: ${value}`));
+
+test("reads every field and the prompt", () => {
+  const text = file(`folder: ~/code/example
+schedule: weekdays 08:05
+enabled: true
+permissions: auto
+deny: [mcp__example-write, Bash(git push:*)]
+check: test ! -e ~/.holiday && echo "a: b"
+max_late: 3h`, "First line\n\n---\nlast line");
+  const expected = {
+    folder: "~/code/example",
+    schedule: { type: "days", days: [1, 2, 3, 4, 5], hour: 8, minute: 5 },
+    enabled: true,
+    permissions: "auto",
+    deny: ["mcp__example-write", "Bash(git push:*)"],
+    check: 'test ! -e ~/.holiday && echo "a: b"',
+    maxLate: 180,
+    prompt: "First line\n\n---\nlast line",
+  };
+  assert.deepEqual(parseTask(text), { task: expected, errors: [] });
+  assert.deepEqual(parseTask(text.replaceAll("\n", "\r\n")), { task: expected, errors: [] });
+});
+
+test("a task is paused and has no extra rights or limits by default", () => {
+  const { task, errors } = parseTask(file(NEEDED));
+  assert.deepEqual(errors, []);
+  assert.deepEqual([task.enabled, task.permissions, task.deny, task.check, task.maxLate], [false, null, null, null, null]);
+});
+
+test("schedules", () => {
+  const parsed = (value) => schedule(value).task.schedule;
+  assert.deepEqual(parsed("daily 23:59"), { type: "days", days: [0, 1, 2, 3, 4, 5, 6], hour: 23, minute: 59 });
+  assert.deepEqual(parsed("thu,mon 00:00"), { type: "days", days: [1, 4], hour: 0, minute: 0 });
+  assert.deepEqual(parsed("hourly :07"), { type: "hourly", minute: 7 });
+  assert.deepEqual(parsed("manual"), { type: "manual" });
+  for (const wrong of ["daily", "daily 24:00", "daily 8:00", "daily 08:60", "hourly 08:00", "monday 08:00", "mon, thu 08:00",
+    "mon,mon 08:00", "* 08:00", "manual 08:00"]) {
+    assert.match(schedule(wrong).errors.join(), /^schedule: must be daily/, wrong);
+  }
+});
+
+test("a field it doesn't know, or that is set twice, is an error", () => {
+  assert.deepEqual(errorsWith("denny: [Write]"), ["denny: unknown field"]);
+  assert.deepEqual(errorsWith("constructor: x"), ["constructor: unknown field"]);
+  assert.deepEqual(errorsWith("deny: [Write]\ndeny: [Edit]"), ["deny: set twice"]);
+  assert.deepEqual(errorsWith("deny:\n  - Write"), ["deny: has no value", 'line 5: must be "field: value"']);
+});
+
+test("a bad value is an error", () => {
+  for (const wrong of ["enabled: yes", "permissions: bypassPermissions", "permissions: Auto", "deny: Write", "deny: []",
+    "deny: [Write,]", 'deny: ["Write"]', "deny: [Write] # note", 'check: "exit 1"', "max_late: 0m", "max_late: 3 h", "max_late: 90"]) {
+    const errors = errorsWith(wrong);
+    assert.equal(errors.length, 1, wrong);
+    assert.ok(errors[0].startsWith(`${wrong.split(":")[0]}: `), errors[0]);
+  }
+  assert.deepEqual(parseTask(file("folder: code\nschedule: manual")).errors, ["folder: must start with / or ~/"]);
+});
+
+test("reports everything that is missing", () => {
+  assert.deepEqual(parseTask(file("", " ")).errors, ["folder: missing", "schedule: missing", "the prompt is missing"]);
+  for (const text of ["", "/example", "---\nfolder: /example\n/example"]) {
+    assert.deepEqual(parseTask(text), { task: null, errors: ["must start with fields between two --- lines"] });
+  }
+});
+
+test("task names", () => {
+  assert.ok(["a", "morning-brief_2", "a".repeat(32)].every(isTaskName));
+  assert.ok(!["", "A", "a.b", "../a", "a b", "a".repeat(33), "a\n"].some(isTaskName));
+});
