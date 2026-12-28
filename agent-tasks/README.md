@@ -123,15 +123,9 @@ The panel finds checkouts through your open panes: every worktree of the repo a 
 
 Click the gear at the top right, or run **Agent settings** from the command palette.
 
-**Agent** is the one that all three panels start. **Automatic** is Claude Code when it's installed, else the installed agent you start most. That one also starts on a machine without the agent you picked.
+The list has what the panels tell an agent they start. Click a prompt to edit it:
 
-**Flags** go to that agent when it starts, such as `--permission-mode plan` for Claude Code. Each agent has its own. Use quotes around a value with spaces. The message comes after the flags, so don't end with a flag that takes a list, such as `--allowedTools`.
-
-**Start** is **At once** by default. With **Show the message first**, a dialog shows the agent, its folder and the message each time, so you can edit it for this one agent.
-
-Each tab is what the panels tell an agent they start:
-
-| Tab | Used by |
+| Prompt | Used by |
 |---|---|
 | **Continue task** | The play icon in the Tasks panel, and **Start agent** or **Continue** in the Linear panel |
 | **Fix CI** | The same button in the PRs panel |
@@ -141,6 +135,13 @@ Each tab is what the panels tell an agent they start:
 The opening, with the task or pull request and the task's branch, always stays. `{url}` becomes the address of the pull request. The defaults for reviews and conflicts also tell the agent not to push, so keep that in your text if you want it. **Reset to default** brings back the original text after you save.
 
 The changes are in `~/.config/herdr-app/agent-tasks.json`, so an update of the mods keeps them. You can also edit that file yourself. The `status` view reads and saves it.
+
+With **Show the message before it's sent**, a dialog shows the agent, its folder and the message each time, so you can edit it for this one agent.
+
+**Advanced** has the agent and its flags:
+
+- **Agent** is the one that all three panels start. **Automatic** is Claude Code when it's installed, else the installed agent you start most. That one also starts on a machine without the agent you picked.
+- **Flags** go to that agent when it starts, such as `--permission-mode plan` for Claude Code. Each agent has its own. Use quotes around a value with spaces. The message comes after the flags, so don't end with a flag that takes a list, such as `--allowedTools`.
 
 ## Set up your agents
 

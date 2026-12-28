@@ -1,11 +1,12 @@
-// The settings dialog: which agent the panels start, with which flags, and what they tell it.
+// The settings dialog: what the panels tell an agent and, under Advanced, which one they start and with which flags.
 
 import { div } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { checking, closeOverlay, home, knownAgents, props, setShared, shared, theme } from "herdr";
+import { v_flex, h_flex, Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger, InputState, Input, TextareaState, Textarea } from "gpui-base";
+import { checking, closeOverlay, home, knownAgents, props, setShared, settings as herdrSettings, shared, theme } from "herdr";
 import { PROMPTS as PULLS } from "../shared/pull-jobs.js";
 import { agentToStart } from "../shared/agent.js";
 import { PROMPTS as TASKS } from "../shared/task-agents.js";
+import { button, card, chevron, dot, dropdown, note, settingRow, textButton, toggle } from "./controls.js";
 import { changes, flagChanges } from "./prompts.js";
 import { StartMessage } from "./start.js";
 
@@ -17,7 +18,9 @@ export default class AgentSettings {
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.saving = null; // The at of the update that status is writing.
-    this.tab = PROMPTS[0].id;
+    this.shown = null; // The id of the open prompt.
+    this.advanced = false;
+    this.picking = false; // True while the list of agents is open.
     const { prompts: saved = {}, agent = null, flags = {}, editBeforeStart = false } = shared("status.settings") ?? {};
     this.agent = agent; // Null is automatic.
     this.editFirst = editBeforeStart;
@@ -32,7 +35,8 @@ export default class AgentSettings {
       cx.notify();
     });
     this.fields = new Map(PROMPTS.map(({ id, text }) => {
-      const field = TextareaState.new({ rows: 5 });
+      const field = TextareaState.new();
+      field.set_auto_grow(4, 12);
       field.set_value(saved[id] ?? text);
       field.on("change", (_e, cx) => cx.notify());
       return [id, field];
@@ -53,48 +57,49 @@ export default class AgentSettings {
     cx.notify();
   }
 
-  // The saved agent shows even when it isn't installed here, because it can be on another machine.
-  agents(t) {
-    const known = this.known ?? [], started = agentToStart(known, this.agent), missing = Boolean(this.agent) && Boolean(this.known) && started?.key !== this.agent;
-    const shown = known.filter((a) => a.installed || a.key === this.agent), key = this.agent ?? started?.key;
-    const name = known.find((a) => a.key === key)?.name ?? key;
-    const row = (label, control) => h_flex().gap(12).items_start().child(div().w(56).pt(5).flex_none().text_size(12).text_color(t.dim).child(label))
-      .child(div().flex_1().min_w(0).child(control));
-    const chip = (id, label, on, pick) => h_flex().id(`settings-${id}`).h(26).px(8).flex_none().items_center().rounded(7).text_size(12).cursor_pointer()
-      .text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { pick(); cx.notify(); }).child(label);
-    const agent = (id, label) => chip(`agent-${id ?? "auto"}`, label, this.agent === id, () => { this.agent = id; });
-    const first = (on, label) => chip(`first-${on}`, label, this.editFirst === on, () => { this.editFirst = on; });
-    return v_flex().gap(8)
-      .child(row("Agent", v_flex().gap(4)
-        .child(h_flex().gap(2).flex_wrap().child(agent(null, "Automatic")).children(shown.map((a) => agent(a.key, a.name))))
-        .child(div().px(8).text_size(12).text_color(t.dim).child(!this.known ? "Looking for agents…" : missing ? `${name} isn't installed on this computer, so ${started?.name ?? "nothing"} starts here`
-          : this.agent ? "Where it isn't installed, the automatic one starts" : "Claude Code when it's installed, else the agent you start most"))))
-      .when(Boolean(key), (el) => el.child(row("Flags", Input.new(this.flags.get(key)).h(28).px(10).rounded(7).border_1().border_color(t.input).bg(t.background)
-        .text_size(12.5).text_color(t.foreground))).child(div().pl(76).text_size(12).text_color(t.dim).child(`For ${name}, such as --model or a permission mode`)))
-      .child(row("Start", h_flex().gap(2).child(first(false, "At once")).child(first(true, "Show the message first"))));
-  }
-
   isChanged({ id, text }) { const typed = this.fields.get(id).value().trim(); return Boolean(typed) && typed !== text; }
 
-  tabs(t) {
-    return h_flex().gap(2).children(PROMPTS.map((x) => h_flex().id(`settings-tab-${x.id}`).h(26).px(8).gap(5).flex_none().items_center()
-      .rounded(7).text_size(12).cursor_pointer().text_color(this.tab === x.id ? t.foreground : t.muted)
-      .when(this.tab === x.id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => { this.tab = x.id; cx.notify(); }).child(x.name)
-      .when(this.isChanged(x), (el) => el.child(div().size(5).rounded(3).bg(t.accent)))));
+  promptRow(t, x) {
+    const { id, name, text } = x, field = this.fields.get(id), open = this.shown === id;
+    return div().w_full().child(AccordionItem.new().open(open)
+      .header(AccordionHeader.new(AccordionTrigger.new(`settings-prompt-${id}`).w_full().flex().items_start().gap(12).px(16).py(12).cursor_pointer()
+        .on_change((on, cx) => { this.shown = on ? id : null; cx.notify(); })
+        .child(v_flex().flex_1().min_w(0).gap(3)
+          .child(h_flex().gap(8).items_center().child(div().text_size(13.5).child(name)).when(this.isChanged(x), (el) => el.child(dot(t))))
+          .when(!open, (el) => el.child(note(t, field.value().trim() || text).max_h(34).overflow_hidden())))
+        .child(div().pt(3).child(chevron(t, open)))))
+      .panel(AccordionPanel.new().child(this.editor(t, x, field))));
   }
 
-  prompt(t, x) {
-    const { id, opening, note, text } = x, field = this.fields.get(id);
-    return v_flex().gap(6)
-      .child(h_flex().h(20).gap(8).items_center()
-        .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(`Always starts with: ${opening}`))
-        .when(this.isChanged(x), (el) => el.child(div().id(`reset-${id}`).flex_none().text_size(12).text_color(t.muted).cursor_pointer()
-          .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { field.set_value(text); cx.notify(); }).child("Reset to default"))))
-      .child(Textarea.new(field).h(150).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground))
-      .when(id !== "continueTask", (el) => el.child(div().text_size(12).text_color(t.dim).child("{url} becomes the address of the pull request.")))
-      .when(Boolean(note), (el) => el.child(div().text_size(12).line_height("17px").text_color(t.dim).child(note)));
+  editor(t, x, field) {
+    const { id, opening, text } = x;
+    const hint = [id !== "continueTask" && "{url} becomes the address of the pull request.", x.note].filter(Boolean).join(" ");
+    return v_flex().px(16).pb(14).gap(8)
+      .child(h_flex().gap(12).items_start().child(div().flex_1().min_w(0).child(note(t, `Always starts with: ${opening}`)))
+        .when(this.isChanged(x), (el) => el.child(textButton(t, `settings-reset-${id}`, "Reset to default", (_e, cx) => { field.set_value(text); cx.notify(); }))))
+      .child(Textarea.new(field).w_full().px(12).py(10).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(13).line_height("19px").text_color(t.foreground))
+      .when(Boolean(hint), (el) => el.child(note(t, hint).text_color(t.dim)));
+  }
+
+  // The saved agent shows even when it isn't installed here, because it can be on another machine.
+  advancedSection(t) {
+    const known = this.known ?? [], started = agentToStart(known, this.agent), missing = Boolean(this.agent) && Boolean(this.known) && started?.key !== this.agent;
+    const key = this.agent ?? started?.key, name = known.find((a) => a.key === key)?.name ?? key, flags = this.flags.get(key);
+    const options = [[null, "Automatic"], ...known.filter((a) => a.installed || a.key === this.agent).map((a) => [a.key, a.name])];
+    const about = !this.known ? "Looking for agents…" : missing ? `${name} isn't installed on this computer, so ${started?.name ?? "nothing"} starts here.`
+      : this.agent ? "Where it isn't installed, the automatic one starts." : "Claude Code when it's installed, else the agent you start most.";
+    const agent = dropdown(t, "settings-agent", options, { value: this.agent, open: this.picking,
+      setOpen: (open, cx) => { this.picking = open; cx.notify(); }, pick: (x) => { this.agent = x; } });
+    const rows = [settingRow(t, "Agent", about, agent)];
+    if (flags) rows.push(settingRow(t, "Flags", `For ${name}, such as --model or a permission mode.`,
+      Input.new(flags).w(200).h(32).px(10).rounded(7).border_1().border_color(t.input).bg(t.background).text_size(13).text_color(t.foreground)));
+    const summary = `${this.agent ? name : "Automatic"}, ${flags?.value().trim() || "no flags"}`;
+    return Accordion.new("settings-advanced").w_full().child(AccordionItem.new().open(this.advanced)
+      .header(AccordionHeader.new(AccordionTrigger.new("settings-advanced-trigger").w_full().flex().items_center().gap(8).px(2).py(4).cursor_pointer()
+        .on_change((open, cx) => { this.advanced = open; this.picking = false; if (open) this.shown = null; cx.notify(); })
+        .child(chevron(t, this.advanced)).child(div().text_size(13).font_semibold().child("Advanced"))
+        .when(!this.advanced, (el) => el.child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(summary)))))
+      .panel(AccordionPanel.new().child(div().pt(8).child(card(t, rows)))));
   }
 
   render(cx) {
@@ -104,20 +109,27 @@ export default class AgentSettings {
     const failed = this.saving && settings?.failed?.at === this.saving ? settings.failed.error : null;
     const problem = failed ? `Not saved. ${failed}` : !settings ? "Settings aren't loaded. They need the status view in this layout."
       : settings.error ? `Cannot use ${settings.file.replace(`${home()}/`, "~/")}: ${settings.error}` : null;
-    const button = (id, label, solid, click) => h_flex().id(id).h(32).px(14).items_center().rounded(8).text_size(12)
-      .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).cursor_pointer().on_click(click).child(label);
+    const first = "Show the message before it's sent", stopPicking = (cx) => { this.picking = false; cx.stop_propagation(); cx.notify(); };
+    // Only the settings scroll, so a problem and the buttons always show.
+    const room = Math.max(200, globalThis.window.viewport_size().height * 0.85 / herdrSettings().zoom - 60);
     return v_flex().id("agent-settings").track_focus(this.handle).w_full().bg(t.popover).text_color(t.foreground).text_size(13)
-      .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.close(); } })
-      .child(v_flex().px(20).pt(18).pb(14).gap(4).border_b(1).border_color(t.border)
+      .when(this.picking, (el) => el.on_action("overlay.close", (_e, cx) => stopPicking(cx)))
+      .on_key_down((e, cx) => {
+        if (e.key !== "escape") return;
+        if (this.picking) return stopPicking(cx);
+        cx.stop_propagation();
+        this.close();
+      })
+      .child(div().id("settings-body").w_full().max_h(room).overflow_y_scrollbar().child(v_flex().px(24).py(20).gap(18)
         .child(div().text_size(16).font_semibold().child("Agent settings"))
-        .child(div().text_size(12).text_color(t.muted).child("Which agent the panels start, and what they tell it.")))
-      .child(v_flex().px(20).py(16).gap(12)
-        .when(Boolean(problem), (el) => el.child(div().text_size(12).text_color(failed || settings?.error ? t.blocked : t.dim).child(problem)))
-        .child(this.agents(t))
-        .child(div().h(1).my(4).bg(t.border))
-        .child(this.tabs(t)).child(this.prompt(t, PROMPTS.find((x) => x.id === this.tab))))
-      .child(h_flex().px(20).py(12).gap(8).justify_end().border_t(1).border_color(t.border)
-        .child(button("settings-cancel", "Cancel", false, () => this.close()))
-        .when(Boolean(settings), (el) => el.child(button("settings-save", "Save", true, (_e, cx) => this.save(cx)))));
+        .child(v_flex().gap(8).child(div().px(2).text_size(13).font_semibold().child("What the agent is told"))
+          .child(Accordion.new("settings-prompts").w_full().child(card(t, PROMPTS.map((x) => this.promptRow(t, x))))))
+        .child(card(t, [settingRow(t, first, "You can edit it for that one start.",
+          toggle(t, "settings-first", first, this.editFirst, (on, cx) => { this.editFirst = on; cx.notify(); }))]))
+        .child(this.advancedSection(t))))
+      .child(h_flex().px(24).py(12).gap(8).items_center().border_t(1).border_color(t.border)
+        .child(div().flex_1().min_w(0).text_size(12).text_color(failed || settings?.error ? t.blocked : t.dim).child(problem ?? ""))
+        .child(button(t, "settings-cancel", "Cancel", false, () => this.close()))
+        .when(Boolean(settings), (el) => el.child(button(t, "settings-save", "Save", true, (_e, cx) => this.save(cx)))));
   }
 }
