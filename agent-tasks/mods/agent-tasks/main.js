@@ -2,13 +2,14 @@
 
 import { View } from "gpui-kit";
 import { props } from "herdr";
+import Board from "./board/board.js";
 import Linear from "./linear/panel.js";
 import Pulls from "./pulls/panel.js";
 import AgentSettings from "./settings/dialog.js";
 import Status from "./status/status.js";
 import Tasks from "./tasks/panel.js";
 
-const PANELS = { tasks: Tasks, linear: Linear, pulls: Pulls, settings: AgentSettings, status: Status };
+const PANELS = { tasks: Tasks, linear: Linear, pulls: Pulls, settings: AgentSettings, status: Status, board: Board };
 
 export default class AgentTasks extends View {
   init(_props, cx) {

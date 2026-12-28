@@ -2,10 +2,10 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState } from "gpui-base";
-import { agents, checking, exec, panes, run, setShared, shared, spaces, terminals, theme } from "herdr";
+import { agents, checking, exec, panes, setShared, shared, spaces, terminals, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { everyWhileVisible, hasPanel, openIssue, openUrl, redrawAges, showPanel, startAgent, takePick, visible } from "../shared/herdr.js";
+import { everyWhileVisible, goToAgent, hasPanel, openIssue, openUrl, redrawAges, showPanel, startAgent, takePick, visible } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { inTab, listed, status } from "../shared/pulls.js";
 import { isDue } from "../shared/show.js";
@@ -145,7 +145,7 @@ export default class Pulls {
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}`,
-          () => run("agent.focus", { terminal: agent.address })))))
+          () => goToAgent(agent.address)))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
           button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, place, task, cx), true))))));
   }

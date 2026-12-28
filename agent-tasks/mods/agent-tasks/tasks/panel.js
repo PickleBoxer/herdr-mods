@@ -6,7 +6,7 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, checking, exec, hc, notify, run, setShared, settings, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { allAgents, everyWhileVisible, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
+import { allAgents, everyWhileVisible, goToAgent, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
 import { isDue } from "../shared/show.js";
@@ -208,7 +208,7 @@ export default class Tasks {
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
       // Only without a mark, which goes to an agent too.
       .when(hovered && !agent && Boolean(idle), (el) => el
-        .child(this.rowButton(t, `agent-${task.dir}`, "Go to the idle agent", icon("terminal", 13), () => run("agent.focus", { terminal: idle.address }))))
+        .child(this.rowButton(t, `agent-${task.dir}`, "Go to the idle agent", icon("terminal", 13), () => goToAgent(idle.address))))
       .when(hovered && !done && this.canStart(agent), (el) => el
         .child(this.rowButton(t, `start-${task.dir}`, task.status === "in-progress" ? "Continue with an agent" : "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
       // These work on this computer's files.
@@ -272,7 +272,7 @@ export default class Tasks {
         .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
       .when(Boolean(asks), (el) => el.child(div().id(`asks-${task.dir}`).mx(8).my(4).px(8).py(5).flex_none().rounded(6).cursor_pointer()
         .bg(t.blocked + "1a").text_size(12.5).line_height("18px").hover((s) => s.bg(t.blocked + "2b")).tooltip("Go to the agent")
-        .on_click(() => run("agent.focus", { terminal: agent.address })).child(asks)))
+        .on_click(() => goToAgent(agent.address)).child(asks)))
       .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr)))
       .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))

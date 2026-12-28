@@ -2,8 +2,9 @@
 
 import { div, svg } from "gpui-kit";
 import { h_flex, Button, Input } from "gpui-base";
-import { run, setShared, shared } from "herdr";
+import { setShared, shared } from "herdr";
 import { ago } from "./ago.js";
+import { goToAgent } from "./herdr.js";
 
 export const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 
@@ -34,7 +35,7 @@ export function refreshButton(t, id, tooltip, at) {
 // because a dot says too little beside a progress bar.
 export function agentChip(t, base, agent) {
   const chip = base.h(18).flex_none().items_center().rounded(5)
-    .on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: agent.address }); });
+    .on_click((_e, cx) => { cx.stop_propagation(); goToAgent(agent.address); });
   if (agent.status === "working") return chip.px(3).hover((s) => s.bg(t.hover)).child(icon("spinner", 12).text_color(t.working).spin(900));
   const color = agent.status === "blocked" ? t.blocked : t.done;
   return chip.px(6).bg(color + "26").text_color(color).text_size(10.5).font_semibold().hover((s) => s.bg(color + "38"))

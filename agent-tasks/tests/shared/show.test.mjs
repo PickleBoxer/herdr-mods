@@ -90,3 +90,11 @@ test("a panel reads the same again only when the last read started longer ago th
   assert.equal(isDue("a", "a", 100, 10, 110), false);
   assert.equal(isDue("a", "a", 100, 10, 111), true);
 });
+
+test("the tasks layout: starts on the terminals, and switches the stack to the board", () => {
+  const layout = tasksLayout();
+  assert.equal(shownIn(layout, "board"), false);
+  assert.deepEqual(stepsTo(layout, "board"), [["layout.select", { stack: "main-stack", child: "board" }]]);
+  find(layout, "main-stack").active = "board";
+  assert.equal(shownIn(layout, "board"), true);
+});

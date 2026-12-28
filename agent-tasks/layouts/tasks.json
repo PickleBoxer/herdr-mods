@@ -66,6 +66,18 @@
               "outside": "chrome"
             },
             "padding": 0
+          },
+          "board": {
+            "background": "background",
+            "corners": {
+              "radii": [
+                11,
+                11,
+                11,
+                11
+              ],
+              "outside": "chrome"
+            }
           }
         },
         "8": {
@@ -108,6 +120,18 @@
               "outside": "chrome"
             },
             "padding": 0
+          },
+          "board": {
+            "background": "background",
+            "corners": {
+              "radii": [
+                11,
+                11,
+                11,
+                11
+              ],
+              "outside": "chrome"
+            }
           }
         },
         "12": {
@@ -150,6 +174,18 @@
               "outside": "chrome"
             },
             "padding": 0
+          },
+          "board": {
+            "background": "background",
+            "corners": {
+              "radii": [
+                11,
+                11,
+                11,
+                11
+              ],
+              "outside": "chrome"
+            }
           }
         }
       }
@@ -339,34 +375,57 @@
               },
               "children": [
                 {
-                  "id": "main",
-                  "type": "block",
-                  "background": "border",
-                  "content": {
-                    "tab": "active",
-                    "pane": {
-                      "gap": 1,
-                      "background": "background",
-                      "border": {
-                        "width": 1,
-                        "color": "background"
-                      },
-                      "focus": {
-                        "width": 1,
-                        "color": "accent"
-                      },
-                      "focus_lone": false,
-                      "veil": 0.15,
-                      "lone": true,
-                      "header": {
-                        "content": {
-                          "mod": "sheet-pane"
-                        },
-                        "program_background": true,
-                        "height": 32
+                  "id": "main-stack",
+                  "type": "stack",
+                  "active": "main",
+                  "children": [
+                    {
+                      "id": "main",
+                      "type": "block",
+                      "background": "border",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "gap": 1,
+                          "background": "background",
+                          "border": {
+                            "width": 1,
+                            "color": "background"
+                          },
+                          "focus": {
+                            "width": 1,
+                            "color": "accent"
+                          },
+                          "focus_lone": false,
+                          "veil": 0.15,
+                          "lone": true,
+                          "header": {
+                            "content": {
+                              "mod": "sheet-pane"
+                            },
+                            "program_background": true,
+                            "height": 32
+                          }
+                        }
                       }
+                    },
+                    {
+                      "id": "board",
+                      "type": "column",
+                      "children": [
+                        {
+                          "id": "board-view",
+                          "type": "block",
+                          "content": {
+                            "mod": "agent-tasks",
+                            "props": {
+                              "panel": "board"
+                            }
+                          }
+                        }
+                      ]
                     }
-                  }
+                  ]
                 },
                 {
                   "id": "panel",

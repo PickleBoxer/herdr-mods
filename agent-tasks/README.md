@@ -25,7 +25,7 @@ To update, run `git -C herdr-mods pull` and copy the files again. If an agent in
 
 The mods `agent-settings`, `linear`, `pulls` and `status` are now part of `agent-tasks`. If you installed them before, delete those four folders from `~/.config/herdr-app/mods/`.
 
-Click **Tasks** at the top right to open the panel.
+Click **Tasks** at the top right to open the panel, and **Board** at the top left to see [all your active agents](#see-all-agents-on-the-board).
 
 ### Keep your own layout
 
@@ -36,6 +36,21 @@ Copy `mods/agent-tasks`, then open the panel in one of these ways:
 - **Layout block:** `{ "id": "tasks", "type": "block", "content": { "mod": "agent-tasks" } }`
 
 Pull requests, **Fix CI** and the Linear and PRs panels also need the `status` view. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "agent-tasks", "props": { "panel": "status" } } }`. The Linear and PRs panels are blocks with `linear` and `pulls` as the `panel`.
+
+## See all agents on the board
+
+Click **Board** before the tabs. It shows in place of the terminals, with a card for each active agent of all spaces. The tabs and side panels stay as they are.
+
+| Column | Agents |
+|---|---|
+| **Needs you** | Those that wait for you, then the finished ones you haven't looked at |
+| **In progress** | Those that work |
+
+Idle agents have no card. The red number on **Board** counts only the agents that wait for you, not the finished ones.
+
+To go back, click **Terminals**, any tab, or **Open** on a card. The board also closes when another pane gets the focus, such as after a click on another agent in the sidebar. A click there on the agent that already has the focus does nothing, because Herdr doesn't tell mods about it.
+
+**Switch between terminals and board** in the command palette does the same. For a key, add the command to `global` in `~/.config/herdr-app/keys.json`, for example `"cmd-shift-b": "agent-tasks.board"`. The command needs the `status` block in the layout.
 
 ## Set up Linear
 

@@ -7,6 +7,8 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 ## What you see
 
 - **Window:** `main` unchanged: a 268 px sidebar, a 46 px tab bar, the panes, and a side panel of 368 px (280 to 900) that starts hidden. All colors come from `theme()`, except those of Linear's states.
+- **Switch:** before the first tab, "Terminals | Board" with icons, 28 px high in a `border` line, the shown one on `selected`, then a 1 px `border` line. Board has the number of waiting agents in `blocked`. It loses its labels when the panel buttons would hide, and hides when only the active tab fits. No tab looks active while the board shows.
+- **Board:** in place of the panes, two columns, **Needs you** and **In progress**, each with a dot and its count. A card per agent on `chrome` with a `border` line: its program's icon, the space and the age in `dim`, the title, then its status and **Open** (`raised`). Without cards: "No agent is working or needs you".
 - **Tab bar:** a **Tasks** button with a checklist icon after Files and Changes, on `selected` while the panel shows Tasks.
 - **Linear button:** the same, after Tasks, only when the focused folder has a Linear key or the panel is open.
 - **PRs button:** the same, after Linear, always there.
@@ -38,6 +40,8 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 ## How it behaves
 
+- **Board:** `main` and `board` are the children of the stack `main-stack`, and `layout.select` switches them. It has the agents of all spaces and machines: waiting ones, then finished ones, in Needs you, and working ones in In progress, the last changed one first. The title is the pane's or tab's given name, else the terminal's title. It takes the keyboard when it opens, and the focused pane gets it back.
+- **Leaving the board:** **Terminals**, a tab, **Open**, any chip or button that goes to an agent, and every change of the focused pane. `agent-tabs` watches that, because it always shows. The command `agent-tasks.board` switches both ways. `status` takes it, because commands reach only shown copies.
 - **Which repo:** the focused pane's folder, on that pane's machine.
 - **Which agent is on a task:** agents in any tab on that machine count.
   - An agent is on the task in its terminal's `task` label, wherever its folder is. The label decides alone: when its task is gone, the agent is on none.
@@ -77,18 +81,19 @@ Herdr's own `main` layout with a third side panel, Tasks, next to Files and Chan
 
 ## Built from
 
-- `layouts/tasks.json`: `main`, but the `tabs` block uses `agent-tabs`, the `panel-body` stack also has the blocks `tasks`, `linear` and `pulls`, and the 8 px `work-bottom` row is a block too. These four use `agent-tasks`, the last three with the prop `panel`: `linear`, `pulls` and `status`.
+- `layouts/tasks.json`: `main`, but the `tabs` block uses `agent-tabs`, `main` is in the stack `main-stack` with the column `board`, whose block uses `agent-tasks` with the prop `panel`: `board`, the `panel-body` stack also has the blocks `tasks`, `linear` and `pulls`, and the 8 px `work-bottom` row is a block too. These last four use `agent-tasks`, the last three with the prop `panel`: `linear`, `pulls` and `status`.
 - `mods/agent-tasks`: one mod with several views, because a mod can't import files of another one. `main.js` picks the view by the prop `panel`, and each has a folder. Every `.js` file in this mod starts with a comment on what it does. The `status.` names below are keys of `shared()`:
   - `tasks/`, the default: the Tasks panel, also as a pane or an overlay. It reads `status.linear` and `status.github`, and asks for issues in `status.linear.want` and for branches in `status.github.want`.
   - `linear/`, prop `linear`: the Linear panel. It reads `status.linear`, and `status.pulls` for the pull requests of issues.
   - `pulls/`, prop `pulls`: the PRs panel. It reads `status.pulls` and `status.linear`, and asks for issues in `status.linear.want.pulls`.
+  - `board/`, prop `board`: the board of active agents. `agent-tabs` sets `agent-tasks.board` to the time it opened, so it takes the keyboard.
   - `settings/`, prop `settings`: the settings dialog, and the start dialog, which the panels open with the props `{ panel: "settings", start, text }`. It imports the panels' default prompts, reads `status.settings` and saves through `status.settings.update`.
-  - `status/`, prop `status`: draws nothing. It reads what several views show, so that each doesn't ask on its own, and shares it as `status.linear`, `status.github` and `status.pulls`. It writes `agent-tasks.json` in Herdr's folder and shares it as `status.settings`. It also opens the settings for the palette's command `agent-tasks.settings`, because it always runs in this layout and `mod.open` can't pass props. The comment in `status.js` has the fields of each key.
+  - `status/`, prop `status`: draws nothing. It reads what several views show, so that each doesn't ask on its own, and shares it as `status.linear`, `status.github` and `status.pulls`. It writes `agent-tasks.json` in Herdr's folder and shares it as `status.settings`. It also opens the settings for the palette's command `agent-tasks.settings`, and switches the board for `agent-tasks.board`, because it always runs in this layout and `mod.open` can't pass props. The comment in `status.js` has the fields of each key.
   - `shared/`, not a view: what several views use. The three panels ask for a refresh in `status.refresh` and read `status.settings` when they start an agent. A link to another panel passes what to pick in `shared("agent-tasks.show")`.
-- `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the Tasks, Linear and PRs buttons, and the gear.
+- `mods/agent-tabs`: a clone of the shipped `sheet-tabs` with the board switch, which is in its own `board.js` and `switch-width.js`, the Tasks, Linear and PRs buttons, and the gear.
 - `hooks/herdr-task.sh`: an optional Claude Code hook that sets the `task` label when a tool call changes a `todo.md`.
 - Shipped mods: `sheet-side`, `sheet-pane`, `files`, `changes`, and the icons of `workspace-chrome`.
-- From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `hc`, `knownAgents`, `notify`, `shared`, `setShared`, `openOverlay`, `closeOverlay`, `nextCommand`, `readTextFile`, `writeTextFile`, `appHome`, `home`, `run("agent.focus")`, `run("tab.new")`, `run("layout.show")`, `run("layout.select")`.
+- From `herdr`: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`, `props`, `settings`, `theme`, `checking`, `exec`, `hc`, `knownAgents`, `notify`, `shared`, `setShared`, `openOverlay`, `closeOverlay`, `nextCommand`, `readTextFile`, `writeTextFile`, `appHome`, `home`, `run("agent.focus")`, `run("pane.focus")`, `run("tab.select")`, `run("tab.new")`, `run("layout.show")`, `run("layout.select")`.
 - Programs: `sh`, `herdr-app`, `git`, `mktemp`, `awk`, `curl`, `gh` and `direnv` (optional), `open` or `xdg-open`, `trash` or `gio`. The hook uses `bash`, `jq`, `git` and `hc`.
 
 Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
@@ -98,9 +103,10 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 
 ## Watch out
 
-- **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `shared/show.js`, in `visible()` in `shared/herdr.js`, in every `openOverlay` and in the palette command in `mod.json`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads the icons of `agent-tasks`.
+- **Names:** the code contains the mods' own names. To rename a mod, also change its `mods/<name>/` icon paths, the `mod` names in `layouts/tasks.json`, `"agent-tasks"` in `shared/show.js`, in `visible()` in `shared/herdr.js`, in every `openOverlay` and in the palette commands in `mod.json`, and `mod: "agent-tabs"` in the clone's popup. `agent-tabs` also loads the icons of `agent-tasks`.
 - **Access:** `agent-tasks` runs programs and reads files in the shown repo's worktrees. Its `pulls` view reads the git config and worktrees of the open panes' repos. Its `status` view runs `gh` and sends requests to `api.linear.app`, both through direnv when the folder's `.envrc` is allowed. It changes the person's files in three places: **Create task** writes a `todo.md`, **Move to Trash** moves a task folder, and the settings dialog writes `agent-tasks.json` in Herdr's folder.
 - **Rebase:** git detaches the worktree, and `git worktree list` shows no branch. The name is in `rebase-merge/head-name`, or in `rebase-apply/head-name` with `--apply`, in the worktree's own git folder.
+- **Board and focus:** Herdr doesn't leave the board when the focus moves. `pane.focus` on the pane that already has it changes nothing that a mod can see.
 - **Closed dialogs:** Herdr cancels the pending calls of a mod copy that closes. The start dialog closes after the labels are set.
 - **Hidden copies:** Herdr keeps their timers running. Start timers with `everyWhileVisible()` in `shared/herdr.js`, which skips the ticks while the panel is hidden, and read what is due in the first render after.
 - **`stat`:** try `stat -c %Y` (GNU), then `stat -f %m` (BSD).
@@ -127,6 +133,7 @@ Each task is a folder, `<checkout>/.agents/tasks/<slug>/`:
 - Tasks from a second worktree show with that worktree's branch.
 - A commit, an uncommitted edit and a new file all count, **Review diff** shows them, and `git status` stays the same.
 - A blocked agent puts **Needs you** on its task, and a click on it goes to the agent.
+- **Board** shows the working, waiting and finished agents of all spaces. **Open**, a tab and a click on another agent in the sidebar show the terminals.
 - With a `LINEAR_API_KEY`, the Linear button shows and lists the open issues. Without one, there is no button.
 - The PRs button lists the same pull requests as `gh search prs --author @me --state open --archived=false`, but only those of the focused folder's repos, then the review requests.
 - A **Continue task** prompt saved in the settings dialog is in the message of the next **Start agent** in Linear, after the task's folder and branch.

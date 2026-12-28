@@ -16,10 +16,10 @@ export function location() {
 // On every machine, with the terminal's labels task, issue and pull. An agent without a pane has no cwd.
 export function allAgents() {
   const all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
-  return agents().map(({ address, status, since, pane }) => {
+  return agents().map(({ address, status, since, pane, space_name, tab_name, pane_name, title, program }) => {
     const { task = null, issue = null, pull = null } = terms.get(address)?.labels ?? {};
     return { address, status, since, on: address.includes("/") ? address.split("/")[0] : null, task, issue, pull,
-      cwd: all.find((p) => p.pane === pane)?.cwd ?? null };
+      cwd: all.find((p) => p.pane === pane)?.cwd ?? null, space: space_name, tab: tab_name, name: pane_name, title, program };
   });
 }
 
@@ -50,6 +50,30 @@ export function showPanel(panel, pick) {
   setShared(SHOW, { panel, pick });
   for (const [name, args] of steps) run(name, args);
   return true;
+}
+
+// The stack in layouts/tasks.json that shows either the terminals or the board.
+const STACK = "main-stack";
+
+const boardShown = () => shownIn(layout(), "board") === true;
+
+// The focused pane gets the keyboard back from the board.
+export function showTerminals() {
+  if (!boardShown()) return;
+  run("layout.select", { stack: STACK, child: "main" });
+  const pane = focused()?.pane;
+  if (pane) run("pane.focus", { pane });
+}
+
+export function switchBoard() {
+  if (boardShown()) showTerminals();
+  else for (const [name, args] of stepsTo(layout(), "board") ?? []) run(name, args);
+}
+
+// The board can hide the terminal of an agent that already has the focus.
+export function goToAgent(address) {
+  showTerminals();
+  run("agent.focus", { terminal: address });
 }
 
 export function openIssue(key, url) {

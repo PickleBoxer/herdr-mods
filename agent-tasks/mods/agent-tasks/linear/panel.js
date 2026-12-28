@@ -2,9 +2,9 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Button, InputState } from "gpui-base";
-import { exec, notify, run, shared, spaces, theme } from "herdr";
+import { exec, notify, shared, spaces, theme } from "herdr";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { allAgents, everyWhileVisible, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { allAgents, everyWhileVisible, goToAgent, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { listed } from "../shared/pulls.js";
 import { startLabel, startTab } from "../shared/task-agents.js";
 import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
@@ -114,7 +114,7 @@ export default class Linear {
             .hover((s) => s.bg(t.hover)).on_click(() => openUrl(issue.url)).child("Open in Linear"))
           .child(agent ? h_flex().id("issue-agent").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
             .hover((s) => s.bg(t.hover)).tooltip(`The agent on this issue: ${agent.status}`)
-            .on_click(() => run("agent.focus", { terminal: agent.address })).child("Go to agent") : start))
+            .on_click(() => goToAgent(agent.address)).child("Go to agent") : start))
         .when(Boolean(agent) && !["working", "blocked"].includes(agent.status), (el) => el.child(h_flex().child(start))));
   }
 
