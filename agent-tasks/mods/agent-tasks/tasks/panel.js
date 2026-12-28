@@ -3,12 +3,13 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, checking, exec, hc, notify, run, setShared, settings, shared, theme } from "herdr";
+import { checking, exec, hc, notify, run, setShared, settings, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { allAgents, everyWhileVisible, goToAgent, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
+import { activeSpace, allAgents, canOpenTab, everyWhileVisible, goToAgent, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
+import { errorOf } from "../shared/shell.js";
 import { isDue } from "../shared/show.js";
 import { agentsOn, idleOn, startTab } from "../shared/task-agents.js";
 import { SCRIPT, byStatus, parseOutput, parseSource, sourceKey } from "../shared/task-files.js";
@@ -148,10 +149,7 @@ export default class Tasks {
     });
   }
 
-  // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
-  canOpenTab() { return spaces().some((s) => s.active && s.machine === location().on); }
-
-  canStart(agent) { return (!agent || agent.status === "done") && this.canOpenTab(); }
+  canStart(agent) { return (!agent || agent.status === "done") && canOpenTab(location().on); }
 
   // Null without the status view.
   refreshButton(t) {
@@ -172,7 +170,7 @@ export default class Tasks {
       let error = null;
       try {
         const r = await exec("sh", ["-c", TRASH, "sh", task.dir]);
-        if (r.code !== 0) error = r.stderr.trim() || `exit code ${r.code}`;
+        if (r.code !== 0) error = errorOf(r);
       } catch (e) { error = String(e); }
       if (error) notify({ title: "Cannot move the task to the Trash", body: error, level: "error" });
       else this.tasks = this.tasks.filter((x) => x.dir !== task.dir);
@@ -182,7 +180,7 @@ export default class Tasks {
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
   start(task, cx) {
-    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: location().on }, (known, settings) => startTab(task, known, settings, this.issueOf(task)));
+    startAgent(this, cx, { space: activeSpace().id, on: location().on }, (known, settings) => startTab(task, known, settings, this.issueOf(task)));
   }
 
   rowButton(t, id, label, glyph, click) {
@@ -249,10 +247,10 @@ export default class Tasks {
       .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
       .when(Boolean(pr), (el) => el.child(div().id(`pr-${task.dir}`).ml(4).flex_none().cursor_pointer().text_color(alert ? t.ansi1 : t.accent)
         .tooltip(alert ?? "Show the pull request").on_click(() => openPull(pr.url)).child(`#${pr.number}`)))
-      .when(files > 0 && this.canOpenTab(), (el) => el.child(div().flex_1())
+      .when(files > 0 && canOpenTab(location().on), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
-          .on_click(() => run("tab.new", { space: spaces().find((s) => s.active).id, ...diffTab(task, prFolder(task)) })).child("Review diff")));
+          .on_click(() => run("tab.new", { space: activeSpace().id, ...diffTab(task, prFolder(task)) })).child("Review diff")));
   }
 
   task(t, task, agent, idle) {

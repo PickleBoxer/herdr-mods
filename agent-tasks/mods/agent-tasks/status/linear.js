@@ -2,6 +2,7 @@
 // No Herdr imports, so node can test it.
 
 import { pullId } from "../shared/pulls.js";
+import { lastErrorOf, withDirenv } from "../shared/shell.js";
 
 const ISSUE = "id identifier previousIdentifiers title url branchName priority state { name type color }";
 const QUERY = `query ($ids: [ID!], $urls: [String!]) {
@@ -16,8 +17,7 @@ const FETCH = String.raw`
 printf 'header = "Authorization: %s"\n' "$LINEAR_API_KEY" |
   curl -q -sS -m 20 -K - -H 'Content-Type: application/json' --data "$1" https://api.linear.app/graphql`;
 
-const SCRIPT = `direnv exec . true 2>/dev/null && exec direnv exec . sh -c "$1" sh "$2"
-exec sh -c "$1" sh "$2"`;
+const SCRIPT = withDirenv('sh -c "$1" sh "$2"');
 
 // Ids are issue keys, such as ENG-123, now or before. Urls are the addresses of pull requests.
 export function linearArgs(ids = [], urls = []) {
@@ -35,7 +35,7 @@ const issue = ({ id, identifier, previousIdentifiers, title, url, branchName, pr
 export function parseLinear({ code, stdout, stderr }) {
   if (code === 3) return { key: false, issues: [], named: [], attached: [], more: false, error: null };
   const failed = (error) => ({ key: true, issues: null, named: null, attached: null, more: null, error });
-  if (code !== 0) return failed(stderr.trim().split("\n").at(-1) || `exit code ${code}`);
+  if (code !== 0) return failed(lastErrorOf({ code, stderr }));
   let answer;
   try { answer = JSON.parse(stdout); } catch { return failed("Linear's answer isn't JSON"); }
   const error = answer.errors?.[0];

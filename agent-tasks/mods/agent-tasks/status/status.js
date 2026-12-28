@@ -26,6 +26,7 @@
 import { div } from "gpui-kit";
 import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window, writeTextFile } from "herdr";
 import { everyWhileVisible, location, switchBoard } from "../shared/herdr.js";
+import { failedRun } from "../shared/shell.js";
 import { SEARCHES, branchArgs, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 import { parseSettings, patched } from "./settings.js";
@@ -139,7 +140,7 @@ export default class Status {
     const next = { at: Date.now(), running: true, ids, urls, value: last?.value ?? null };
     this.linear.set(id, next);
     cx.spawn(async () => {
-      const r = await exec("sh", linearArgs(ids, urls), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+      const r = await exec("sh", linearArgs(ids, urls), { cwd, on }).catch(failedRun);
       const value = parseLinear(r);
       next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [],
         attached: value.attached ?? next.value?.attached ?? [], more: value.more ?? next.value?.more ?? false, at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
@@ -158,7 +159,7 @@ export default class Status {
     if (last && (last.running || (!now && Date.now() - last.at < PULLS_POLL))) return;
     const next = { at: Date.now(), running: true, value: last?.value ?? null };
     this.pulls.set(id, next);
-    const search = (text) => exec("sh", pullsArgs(text), { cwd, on }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+    const search = (text) => exec("sh", pullsArgs(text), { cwd, on }).catch(failedRun);
     cx.spawn(async () => {
       const [mine, reviews] = await Promise.all([search(SEARCHES.mine), search(SEARCHES.reviews)]);
       next.value = { ...pullsAfter({ mine, reviews }, next.value), cwd, on };

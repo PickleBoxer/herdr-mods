@@ -3,11 +3,17 @@
 import { agents, appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, props, run, setShared, shared, spaces, terminals, window } from "herdr";
 import { listedIssue } from "./issues.js";
 import { listed } from "./pulls.js";
+import { errorOf, failedRun } from "./shell.js";
 import { shownIn, stepsTo } from "./show.js";
+
+export const activeSpace = () => spaces().find((s) => s.active);
+
+// A tab starts on its space's machine, so not when the work is on another one.
+export const canOpenTab = (on) => { const space = activeSpace(); return Boolean(space) && space.machine === on; };
 
 // The same as in Herdr's changes mod.
 export function location() {
-  const space = spaces().find((s) => s.active), f = focused();
+  const space = activeSpace(), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
@@ -28,7 +34,7 @@ export function allAgents() {
 export function visible(panel) {
   if (window()?.visible === false) return false;
   if (props()?.overlay) return true;
-  const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active)?.id;
+  const tab = activeSpace()?.tabs.find((x) => x.active)?.id;
   if (panes().some((p) => p.tab === tab && p.mod === "agent-tasks")) return true;
   return shownIn(layout(), panel) ?? false;
 }
@@ -110,9 +116,9 @@ export async function openAgentTab({ labels, ...tab }) {
   }
   let answer = null;
   try { answer = JSON.parse(r.stdout); } catch {}
-  if (r.code !== 0) throw new Error(answer?.error ?? (r.stderr.trim() || `exit code ${r.code}`));
+  if (r.code !== 0) throw new Error(answer?.error ?? errorOf(r));
   const args = Object.entries(labels).map(([name, value]) => `${name}=${value}`);
-  const set = answer?.terminal ? await hc(["label", answer.terminal, ...args]).catch((e) => ({ code: 1, stderr: String(e) }))
+  const set = answer?.terminal ? await hc(["label", answer.terminal, ...args]).catch(failedRun)
     : { code: 1, stderr: "Herdr didn't say which terminal it started" };
   if (set.code !== 0) notify({ title: "The agent started without labels", body: set.stderr.trim(), level: "error" });
 }

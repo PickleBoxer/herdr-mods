@@ -15,5 +15,12 @@ export function agentArgv(known, { agent, args = {} }) {
 
 const URGENCY = ["blocked", "done", "working", "idle"];
 
-export const mostUrgent = (agents) => agents.toSorted((a, b) =>
-  URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status) || (b.since ?? 0) - (a.since ?? 0))[0] ?? null;
+export const urgencyOf = (agent) => URGENCY.indexOf(agent.status);
+
+export const isActive = (agent) => ["blocked", "done", "working"].includes(agent.status);
+
+// For sort.
+export const byUrgency = (a, b) => urgencyOf(a) - urgencyOf(b);
+export const byLatest = (a, b) => (b.since ?? 0) - (a.since ?? 0);
+
+export const mostUrgent = (agents) => agents.toSorted((a, b) => byUrgency(a, b) || byLatest(a, b))[0] ?? null;

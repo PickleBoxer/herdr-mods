@@ -1,9 +1,11 @@
 // The look of Herdr's own Settings, on its native controls.
 
-import { div, svg } from "gpui-kit";
+import { div } from "gpui-kit";
 import { v_flex, h_flex, Button, Popup, Switch, Tab, Tabs } from "gpui-base";
+import { home } from "herdr";
+import { icon } from "../shared/ui.js";
 
-const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+export const shortPath = (path) => path.replace(`${home()}/`, "~/");
 
 export const chevron = (t, open) => icon(open ? "chevron-down" : "chevron-right", 13).text_color(t.dim);
 

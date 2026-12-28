@@ -3,13 +3,11 @@
 //
 // A card is { issue, pulls, agents, task }. Issue can be null. Task is the folder of the first agent's task, or null. Agents are the active ones, else the last idle one.
 
+import { byLatest, byUrgency, isActive, urgencyOf } from "../shared/agent.js";
 import { isIssue, issueByKey, keysIn, kindOf, listedIssue, pullIssue } from "../shared/issues.js";
 import { inTab, pullId, wantsPr } from "../shared/pulls.js";
 import { agentsOn, idleOn } from "../shared/task-agents.js";
 import { sourceKey } from "../shared/task-files.js";
-
-const URGENCY = ["blocked", "done", "working"];
-const isActive = (agent) => URGENCY.includes(agent.status);
 
 const COLUMNS = [["needs", "Needs you", "blocked"], ["progress", "In progress", "working"], ["review", "In review", "done"], ["todo", "Todo", "dim"]];
 
@@ -35,7 +33,7 @@ function columnOf({ issue, pulls, agents }) {
 // Agents first, the most urgent and last changed one before the others, then pull requests with something to fix, then
 // blocked issues last, then by priority, where 0 is none.
 const order = ({ issue, pulls, agents: [agent] }) => [
-  agent && isActive(agent) ? URGENCY.indexOf(agent.status) : URGENCY.length, agent && isActive(agent) ? -(agent.since ?? 0) : 0,
+  agent && isActive(agent) ? urgencyOf(agent) : 3, agent && isActive(agent) ? -(agent.since ?? 0) : 0,
   pulls.some((x) => inTab(x, "needs")) ? 0 : 1, issue && kindOf(issue) === "blocked" ? 1 : 0, issue?.priority || 5];
 const byOrder = (a, b) => { const [x, y] = [order(a), order(b)]; return x.map((n, i) => n - y[i]).find(Boolean) ?? 0; };
 
@@ -81,11 +79,10 @@ export function cardsOf({ agents, linear, pulls, tasks, checkouts, on }) {
     card.agents.push(agent);
     card.task ??= onTask.get(agent.address)?.dir ?? null;
   };
-  const latest = (a, b) => (b.since ?? 0) - (a.since ?? 0);
-  for (const agent of agents.filter(isActive).toSorted((a, b) => URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status) || latest(a, b)))
+  for (const agent of agents.filter(isActive).toSorted((a, b) => byUrgency(a, b) || byLatest(a, b)))
     join(find(agent) ?? add(null), agent);
   // An idle agent makes no card, but shows on one without an active agent.
-  for (const agent of agents.filter((a) => !isActive(a)).toSorted(latest)) {
+  for (const agent of agents.filter((a) => !isActive(a)).toSorted(byLatest)) {
     const before = cards.length, card = find(agent);
     if (cards.length > before) cards.length = before;
     else if (card && !card.agents.length) join(card, agent);

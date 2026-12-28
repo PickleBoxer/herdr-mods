@@ -2,8 +2,9 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
-import { closeOverlay, home, notify, theme } from "herdr";
+import { closeOverlay, notify, theme } from "herdr";
 import { openAgentTab } from "../shared/herdr.js";
+import { shortPath } from "./controls.js";
 import { openingOf, withText } from "./message.js";
 
 export class StartMessage {
@@ -40,7 +41,7 @@ export class StartMessage {
       .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.close(); } })
       .child(v_flex().px(20).pt(18).pb(14).gap(4).border_b(1).border_color(t.border)
         .child(div().truncate().text_size(16).font_semibold().child(name))
-        .child(div().truncate().text_size(12).text_color(t.muted).child(`${argv.join(" ")} in ${folder.replace(`${home()}/`, "~/")}`)))
+        .child(div().truncate().text_size(12).text_color(t.muted).child(`${argv.join(" ")} in ${shortPath(folder)}`)))
       .child(v_flex().px(20).py(16).gap(8)
         .child(div().text_size(12).line_height("17px").text_color(t.dim).child(openingOf(task, this.text).trim()))
         .child(Textarea.new(this.field).h(190).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground)))

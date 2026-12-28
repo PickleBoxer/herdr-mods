@@ -1,11 +1,10 @@
 // Which agent is on each task, and how the panels start one.
 // No Herdr imports, so node can test it.
 
-import { agentArgv } from "./agent.js";
+import { agentArgv, byLatest, byUrgency, isActive } from "./agent.js";
 import { checkoutAt } from "./checkouts.js";
 import { wantsPr } from "./pulls.js";
 
-const URGENCY = ["blocked", "done", "working"];
 const LAST_TURN = 30 * 60_000;
 
 // An agent often finishes its task in its last turn.
@@ -23,8 +22,7 @@ function branchTask(tasks, checkouts, agent) {
 // finished it or works on its pull request.
 export function agentsOn(tasks, checkouts, agents) {
   const found = new Map();
-  const active = agents.filter((a) => URGENCY.includes(a.status))
-    .sort((a, b) => Boolean(b.task) - Boolean(a.task) || URGENCY.indexOf(a.status) - URGENCY.indexOf(b.status));
+  const active = agents.filter(isActive).sort((a, b) => Boolean(b.task) - Boolean(a.task) || byUrgency(a, b));
   for (const agent of active) {
     const task = agent.task ? tasks.find((x) => x.dir === agent.task && (x.status !== "done" || agent.pull || justDone(agent, x)))
       : branchTask(tasks, checkouts, agent);
@@ -36,7 +34,7 @@ export function agentsOn(tasks, checkouts, agents) {
 // Only agents with the task's label, because an idle one on its branch is often on something else.
 export function idleOn(tasks, agents) {
   const found = new Map();
-  for (const agent of agents.filter((a) => a.status === "idle" && a.task).toSorted((a, b) => (b.since ?? 0) - (a.since ?? 0)))
+  for (const agent of agents.filter((a) => a.status === "idle" && a.task).toSorted(byLatest))
     if (!found.has(agent.task) && tasks.some((x) => x.dir === agent.task)) found.set(agent.task, agent);
   return found;
 }

@@ -1,7 +1,7 @@
 // What an agent can do on a pull request, for the PRs panel and the board: its checkout, task, agent and jobs.
 
 import { agents, checking, exec, panes, shared, spaces, terminals } from "herdr";
-import { startAgent, visible } from "./herdr.js";
+import { activeSpace, startAgent, visible } from "./herdr.js";
 import { pullIssue } from "./issues.js";
 import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./pull-checkouts.js";
 import { jobTab, jobsFor } from "./pull-jobs.js";
@@ -10,7 +10,7 @@ import { isDue } from "./show.js";
 import { agentsOn } from "./task-agents.js";
 
 function here() {
-  const all = spaces(), on = all.find((s) => s.active)?.machine ?? null;
+  const all = spaces(), on = activeSpace()?.machine ?? null;
   const spaceOfTab = new Map(all.filter((s) => s.machine === on).flatMap((s) => s.tabs.map((x) => [x.id, s.id])));
   return { on, folders: panes().filter((p) => p.cwd && spaceOfTab.has(p.tab)).map((p) => ({ pane: p.pane, cwd: p.cwd, space: spaceOfTab.get(p.tab) })) };
 }
@@ -81,7 +81,7 @@ export class PullWork {
 
   // Not in an idle agent, because that one can still be full of other work.
   start(view, cx, job, pull, { place, task }) {
-    const { on, folders } = here(), space = spaceOf(place, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
+    const { on, folders } = here(), space = spaceOf(place, this.checkouts, folders) ?? activeSpace()?.id;
     startAgent(view, cx, { space, on }, (known, settings) => jobTab(job, pull, place, known, settings, pullIssue(pull, shared("status.linear"))?.issue, task));
   }
 }

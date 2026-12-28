@@ -2,11 +2,11 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { checking, closeOverlay, home, knownAgents, props, setShared, settings as herdrSettings, shared, theme } from "herdr";
+import { checking, closeOverlay, knownAgents, props, setShared, settings as herdrSettings, shared, theme } from "herdr";
 import { PROMPTS as PULLS } from "../shared/pull-jobs.js";
 import { agentToStart } from "../shared/agent.js";
 import { PROMPTS as TASKS } from "../shared/task-agents.js";
-import { button, card, chevron, dot, dropdown, note, segmented, settingRow, textButton, toggle } from "./controls.js";
+import { button, card, chevron, dot, dropdown, note, segmented, settingRow, shortPath, textButton, toggle } from "./controls.js";
 import { exampleMessage } from "./example.js";
 import { changes, flagChanges } from "./prompts.js";
 import { StartMessage } from "./start.js";
@@ -116,7 +116,7 @@ export default class AgentSettings {
     if (this.saving && settings?.saved === this.saving) { this.saving = null; cx.spawn(async () => this.close()); }
     const failed = this.saving && settings?.failed?.at === this.saving ? settings.failed.error : null;
     const problem = failed ? `Not saved. ${failed}` : !settings ? "Settings aren't loaded. They need the status view in this layout."
-      : settings.error ? `Cannot use ${settings.file.replace(`${home()}/`, "~/")}: ${settings.error}` : null;
+      : settings.error ? `Cannot use ${shortPath(settings.file)}: ${settings.error}` : null;
     const first = "Show the message before it's sent", stopPicking = (cx) => { this.picking = false; cx.stop_propagation(); cx.notify(); };
     // Only the settings scroll, so a problem and the buttons always show.
     const room = Math.max(200, globalThis.window.viewport_size().height * 0.85 / herdrSettings().zoom - 60);

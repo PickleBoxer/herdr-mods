@@ -2,9 +2,7 @@
 // No Herdr imports, so node can test it.
 
 import { REMOTES, configOf, hasBranch, remotesOf, upstreamOf } from "../shared/pulls.js";
-
-const withDirenv = (gh) => `direnv exec . true 2>/dev/null && exec direnv exec . ${gh}
-exec ${gh}`;
+import { lastErrorOf, withDirenv } from "../shared/shell.js";
 
 // Prints a part after each \x1d for every repo that can have the pull request of branch $1: "folder <path>", its git
 // config, then after each \x1e an answer of gh. A workspace folder can hold several repos. Skips those inside when the
@@ -137,7 +135,7 @@ export function parsePulls({ code, stdout, stderr }) {
   const search = answer?.data?.search, error = answer?.errors?.[0]?.message ?? null;
   if (search) return { pulls: search.nodes.filter((x) => x?.number).map(pull), count: search.issueCount, error };
   if (error) return failed(error);
-  if (code !== 0) return failed(stderr.trim().split("\n").at(-1) || `exit code ${code}`);
+  if (code !== 0) return failed(lastErrorOf({ code, stderr }));
   return failed(answer ? "GitHub's answer has no pull requests" : "GitHub's answer isn't JSON");
 }
 

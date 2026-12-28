@@ -1,12 +1,12 @@
 // Creates the task of an issue and starts an agent on it, for the Linear panel and the board.
 
-import { exec, notify, shared, spaces } from "herdr";
+import { exec, notify, shared } from "herdr";
 import { CREATE, newTask } from "./create-task.js";
-import { startAgent } from "./herdr.js";
+import { activeSpace, canOpenTab, startAgent } from "./herdr.js";
+import { errorOf, failedRun } from "./shell.js";
 import { startTab } from "./task-agents.js";
 
-// A tab starts on its space's machine, so not when the issues are of a terminal on another one.
-export const canStartIssue = () => spaces().some((s) => s.active && s.machine === shared("status.linear")?.on);
+export const canStartIssue = () => canOpenTab(shared("status.linear")?.on);
 
 // Tasks is the view's FolderTasks.
 export function createIssueTask(view, cx, issue, tasks) {
@@ -14,14 +14,14 @@ export function createIssueTask(view, cx, issue, tasks) {
   view.creating = true;
   const { cwd, on } = shared("status.linear"), { slug, text } = newTask(issue);
   cx.spawn(async (cx) => {
-    const r = await exec("sh", ["-c", CREATE, "sh", slug, text], { cwd, on }).catch((e) => ({ code: 1, stderr: String(e) }));
+    const r = await exec("sh", ["-c", CREATE, "sh", slug, text], { cwd, on }).catch(failedRun);
     view.creating = false;
     if (r.code !== 0) notify({ title: "Cannot create the task", level: "error",
-      body: r.code === 4 ? `.agents/tasks/${slug} exists, but doesn't name ${issue.id}` : r.stderr.trim() || `exit code ${r.code}` });
+      body: r.code === 4 ? `.agents/tasks/${slug} exists, but doesn't name ${issue.id}` : errorOf(r) });
     tasks.read(cx);
   });
 }
 
 export function startIssue(view, cx, issue, task) {
-  startAgent(view, cx, { space: spaces().find((s) => s.active).id, on: shared("status.linear").on }, (known, settings) => startTab(task, known, settings, issue));
+  startAgent(view, cx, { space: activeSpace().id, on: shared("status.linear").on }, (known, settings) => startTab(task, known, settings, issue));
 }
