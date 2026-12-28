@@ -80,9 +80,10 @@ test("a row names the repo only when the panel has several", () => {
   assert.equal(nameOf(one, [one, other]), "shop#42");
 });
 
-test("the number is green unless the pull request is a draft, also with something to fix", () => {
+test("the number is gray for a draft, has the working color while checks run, and is else green, also with something to fix", () => {
   assert.equal(numberColor(pull({ draft: true })), "dim");
-  assert.equal(numberColor(pull({ draft: true, checks: "passed" })), "dim");
+  assert.equal(numberColor(pull({ draft: true, checks: "running" })), "dim");
+  assert.equal(numberColor(pull({ checks: "running" })), "working");
   assert.equal(numberColor(pull()), "ansi2");
   assert.equal(numberColor(pull({ checks: "failed", review: "CHANGES_REQUESTED", conflicts: true })), "ansi2");
 });

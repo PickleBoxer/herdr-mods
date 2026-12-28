@@ -18,8 +18,8 @@ export const shownPull = (list, picked) => picked === null ? null : list.find((x
 
 export const nameOf = ({ repo, number }, pulls) => `${pulls.some((x) => x.repo !== repo) ? repo.split("/")[1] : ""}#${number}`;
 
-// Shows only whether it is a draft. The status in the row tells about problems.
-export const numberColor = ({ draft }) => draft ? "dim" : "ansi2";
+// Failed checks and conflicts don't change it, because the status in the row tells about them.
+export const numberColor = ({ draft, checks }) => draft ? "dim" : checks === "running" ? "working" : "ansi2";
 
 const CHECKS = {
   failed: { icon: "x", color: "ansi1", text: "Checks failed" }, running: { icon: "spinner", color: "working", text: "Checks running" },
