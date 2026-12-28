@@ -6,6 +6,7 @@ import { isIssue, kindOf, pullIssue } from "../shared/issues.js";
 import { pullId, status } from "../shared/pulls.js";
 import { agentsOn, idleOn } from "../shared/task-agents.js";
 import { sourceKey } from "../shared/task-files.js";
+import { hasWords } from "../shared/words.js";
 
 // Those with something to do now start unfolded.
 export const startsOpen = (issue) => ["active", "review", "todo"].includes(kindOf(issue));
@@ -22,8 +23,7 @@ export function sorted(issues) {
 }
 
 export function filtered(issues, text) {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return sorted(issues).filter((x) => words.every((word) => `${x.id} ${x.title} ${x.state}`.toLowerCase().includes(word)));
+  return sorted(issues).filter((x) => hasWords(`${x.id} ${x.title} ${x.state}`, text));
 }
 
 // Folds has the states that the person unfolded (true) or folded (false).

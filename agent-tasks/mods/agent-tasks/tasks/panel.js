@@ -1,7 +1,7 @@
 // The Tasks panel: the agents' tasks (.agents/tasks/) in the shown repo, from all its worktrees.
 // Started from cc-tasks in https://github.com/digitaltracer/herdr-plugins (MIT).
 
-import { div, svg } from "gpui-kit";
+import { div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { checking, exec, hc, notify, run, setShared, settings, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
@@ -163,17 +163,17 @@ export default class Tasks {
 
   // The buttons of the row under the pointer.
   rowActions(t, task, agent, idle) {
-    const { dir } = task, done = task.status === "done", mine = (name) => svg(`mods/agent-tasks/icons/${name}.svg`).size(13);
+    const { dir } = task, done = task.status === "done";
     const start = task.status === "in-progress" ? "Continue with an agent" : "Start an agent";
     // Those on the files are only for this computer's.
     const local = !location().on;
     return [
       // Only without a mark, which goes to an agent too.
       !agent && idle && this.rowButton(t, `agent-${dir}`, "Go to the idle agent", icon("terminal", 13), () => goToAgent(idle.address)),
-      !done && this.canStart(agent) && this.rowButton(t, `start-${dir}`, start, mine("play"), (cx) => this.start(task, cx)),
+      !done && this.canStart(agent) && this.rowButton(t, `start-${dir}`, start, icon("play", 13), (cx) => this.start(task, cx)),
       local && this.rowButton(t, `open-${dir}`, "Open todo.md", icon("square-pen", 13),
         () => exec("sh", ["-c", OPEN, "sh", `${dir}/todo.md`])),
-      local && done && this.rowButton(t, `remove-${dir}`, "Move to Trash", mine("trash"), (cx) => this.remove(task, cx)),
+      local && done && this.rowButton(t, `remove-${dir}`, "Move to Trash", icon("trash", 13), (cx) => this.remove(task, cx)),
     ].filter(Boolean);
   }
 

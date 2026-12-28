@@ -29,7 +29,7 @@ export function refreshButton(t, id, tooltip, at) {
     .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tooltip)
     .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
     .when(Boolean(at), (el) => el.child(ago(at)))
-    .child(svg("mods/agent-tasks/icons/refresh.svg").size(12).when(Boolean(busy), (el) => el.spin(900)));
+    .child(icon("refresh", 12).when(Boolean(busy), (el) => el.spin(900)));
 }
 
 // Base is the element to draw it on, with its id and tooltip. Unlike in Herdr's agents list, "Finished" is a chip too,
@@ -51,7 +51,7 @@ export function workTabs(t, tabs) {
       .text_color(click ? t.muted : t.foreground).when(!click, (el) => el.bg(t.selected))
       .when(Boolean(tooltip), (el) => el.tooltip(tooltip))
       .when(Boolean(click), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(click))
-      .child(svg(`mods/agent-tasks/icons/${panel}.svg`).size(12).flex_none()).child(label)
+      .child(icon(panel, 12)).child(label)
       .when(Boolean(status), (el) => el.child(div().text_size(11.5).text_color(color).child(status)))));
 }
 

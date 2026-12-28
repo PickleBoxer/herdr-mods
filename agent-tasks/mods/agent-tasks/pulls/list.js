@@ -2,6 +2,7 @@
 // No Herdr imports, so node can test it.
 
 import { inTab, listed } from "../shared/pulls.js";
+import { hasWords } from "../shared/words.js";
 
 // Repos are owner/name in lowercase. Linked is the address of the pull request that a link asked for.
 export function inRepos(pulls, repos, linked = null) {
@@ -12,9 +13,7 @@ export function inRepos(pulls, repos, linked = null) {
 export const TABS = [["all", "All"], ["needs", "Needs you"], ["reviews", "Reviews"], ["ready", "Ready"]];
 
 export function filtered(pulls, tab, text) {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return pulls.filter((x) => inTab(x, tab)
-    && words.every((word) => `${x.repo}#${x.number} ${x.title} ${x.author} ${x.branch}`.toLowerCase().includes(word)));
+  return pulls.filter((x) => inTab(x, tab) && hasWords(`${x.repo}#${x.number} ${x.title} ${x.author} ${x.branch}`, text));
 }
 
 export const shownPull = (list, picked) => picked === null ? null : list.find((x) => x.url === picked) ?? list[0] ?? null;

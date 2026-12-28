@@ -1,7 +1,7 @@
 // What an agent can do on a pull request, for the PRs panel and the board: its checkout, task, agent and jobs.
 
-import { agents, checking, exec, panes, shared, spaces, terminals } from "herdr";
-import { activeSpace, visible } from "./herdr.js";
+import { checking, exec, panes, shared, spaces } from "herdr";
+import { activeSpace, allAgents, visible } from "./herdr.js";
 import { pullIssue } from "./issues.js";
 import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./pull-checkouts.js";
 import { jobTab, jobsFor } from "./pull-jobs.js";
@@ -14,19 +14,14 @@ function here() {
   const all = spaces(), on = activeSpace()?.machine ?? null;
   const spaceOfTab = new Map(all.filter((s) => s.machine === on).flatMap((s) => s.tabs.map((x) => [x.id, s.id])));
   const folders = panes().filter((p) => p.cwd && spaceOfTab.has(p.tab))
-    .map((p) => ({ pane: p.pane, cwd: p.cwd, space: spaceOfTab.get(p.tab) }));
+    .map((p) => ({ cwd: p.cwd, space: spaceOfTab.get(p.tab) }));
   return { on, folders };
 }
 
-// Leaves out the agents without a pane, such as helpers, because they have no folder here.
+// Leaves out the agents without a pane, such as helpers, because they have no folder.
 function agentsHere() {
-  const { folders } = here(), terms = new Map(terminals().map((x) => [x.address, x]));
-  return agents().flatMap((a) => {
-    const cwd = folders.find((f) => f.pane === a.pane)?.cwd;
-    if (!cwd) return [];
-    const { task = null, pull = null } = terms.get(a.address)?.labels ?? {};
-    return [{ address: a.address, status: a.status, since: a.since, cwd, task, pull }];
-  });
+  const { on } = here();
+  return allAgents().filter((a) => a.on === on && a.cwd);
 }
 
 export class PullWork {

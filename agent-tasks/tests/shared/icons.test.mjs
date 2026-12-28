@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -15,8 +15,10 @@ const names = [{ checks: "failed" }, { checks: "running" }, { checks: "passed" }
   { review: "APPROVED" }, { review: "CHANGES_REQUESTED" }, { unresolved: 1 }, { conflicts: true }]
   .flatMap((more) => states({ ...pull, ...more })).map((x) => x.icon);
 
-test("the chip of unresolved comments has an icon of this mod", () => {
-  assert.equal(iconPath("comment"), "mods/agent-tasks/icons/comment.svg");
+test("every icon in icons/ is found there, and so is each one that a chip names", () => {
+  const files = readdirSync(join(OWN, "mods/agent-tasks/icons"));
+  assert.deepEqual(files.map((file) => iconPath(file.replace(".svg", ""))), files.map((file) => `mods/agent-tasks/icons/${file}`));
+  assert.ok(names.includes("comment"));
   assert.deepEqual(missing(names, OWN, "mods/agent-tasks/"), []);
 });
 
