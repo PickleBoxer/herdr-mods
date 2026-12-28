@@ -1,0 +1,75 @@
+// Runs one task in a Herdr terminal, and waits until Claude is done.
+//
+//   runTask    returns { status, reason }, where status is "finished", "skipped" or "failed". Reason is null when it
+//              finished. The terminal stays open until the task's next run
+
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+
+// Marks the terminals of a task. Another terminal can have the task's name, and must not be closed.
+const LABEL = "agent-schedule";
+const PAUSE = 1000;
+const START_LIMIT = 60_000;
+
+export async function runTask(name, task, log) {
+  try {
+    if (!closeLastRun(name)) return { status: "skipped", reason: "the last run still works" };
+    const session = randomUUID();
+    const { address } = hc("run", "--bg", "--no-parent", "--name", name, "--label", `${LABEL}=${name}`, "--cwd", task.folder,
+      "--", "claude", ...claudeArgs(task, session));
+    log(`started in terminal ${address}, Claude session ${session}`);
+    return await waitForAgent(address, log);
+  } catch (e) {
+    return { status: "failed", reason: e.message };
+  }
+}
+
+// The -- keeps --disallowedTools, which takes a list, from reading the prompt as a tool.
+function claudeArgs({ permissions, deny, prompt }, session) {
+  return ["--session-id", session, ...(permissions ? ["--permission-mode", permissions] : []),
+    ...(deny ? ["--disallowedTools", ...deny] : []), "--", prompt];
+}
+
+// Returns false, and closes nothing, when the last run still works or waits for the user.
+function closeLastRun(name) {
+  const { terminals } = hc("ls", "--all", "--label", `${LABEL}=${name}`);
+  if (terminals.some((t) => t.state === "live" && ["working", "blocked"].includes(t.status))) return false;
+  for (const { address, state } of terminals) {
+    if (state === "live") hc("kill", address);
+    hc("rm", address);
+  }
+  return true;
+}
+
+// hc wait also returns when its own time is up, and at once while Claude starts or waits for the user.
+async function waitForAgent(address, log) {
+  const started = Date.now();
+  let blocked = false;
+  for (;;) {
+    const { ended, reason, status, turn } = hc("wait", address);
+    if (reason === "exit") return { status: "failed", reason: "the terminal closed before Claude was done" };
+    if (status === "error") return { status: "failed", reason: "Claude stopped with an error" };
+    if (status === "done" || (status === "idle" && turn > 0)) return { status: "finished", reason: null };
+    if (status === "idle" && Date.now() - started > START_LIMIT) return { status: "failed", reason: "Claude did not start on the prompt" };
+    if (status === "blocked" && !blocked) log("needs you");
+    blocked = status === "blocked";
+    if (ended) await sleep(PAUSE);
+  }
+}
+
+function hc(...args) {
+  const at = args.includes("--") ? args.indexOf("--") : args.length;
+  const { error, status, stdout, stderr } = spawnSync("hc", args.toSpliced(at, 0, "--json"), { encoding: "utf8" });
+  if (error) throw new Error(error.code === "ENOENT" ? "hc is not on the PATH" : error.message);
+  if (status !== 0) throw new Error(`hc ${args[0]}: ${errorMessage(stderr) || `exit ${status}`}`);
+  return JSON.parse(stdout);
+}
+
+function errorMessage(stderr) {
+  try {
+    return JSON.parse(stderr).error.message;
+  } catch {
+    return stderr.trim();
+  }
+}

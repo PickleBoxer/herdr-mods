@@ -6,17 +6,34 @@ import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isTaskName, parseTask } from "../shared/task-file.js";
+import { runTask } from "./run-task.js";
 
-const USAGE = `usage: agent-schedule check <name>
+const USAGE = `usage: agent-schedule <command> <name>
 
-  check <name>    validate a task file without running it`;
+  check <name>    validate a task file without running it
+  run <name>      run a task now, and wait until Claude is done`;
 const TASKS = join(homedir(), ".config/agent-schedule/tasks");
 
-const COMMANDS = { check };
+const COMMANDS = { check, run };
 
 function check(name) {
   const { errors } = readTask(name);
-  if (!errors.length) return console.log(`${name}: ok`);
+  if (errors.length) fail(name, errors);
+  else console.log(`${name}: ok`);
+}
+
+async function run(name) {
+  const { task, errors } = readTask(name);
+  if (errors.length) return fail(name, errors);
+  // Not built yet. Ignoring them would run a task that should not run.
+  const unsupported = [task.check !== null && "check", task.maxLate !== null && "max_late"].filter(Boolean);
+  if (unsupported.length) return fail(name, unsupported.map((field) => `${field}: run does not support this yet`));
+  const { status, reason } = await runTask(name, task, (text) => console.log(`${name}: ${text}`));
+  if (status === "failed") return fail(name, [`failed: ${reason}`]);
+  console.log(`${name}: ${reason ? `${status}: ${reason}` : status}`);
+}
+
+function fail(name, errors) {
   for (const error of errors) console.error(`${name}: ${error}`);
   process.exitCode = 1;
 }
@@ -66,7 +83,7 @@ if (!Object.hasOwn(COMMANDS, command ?? "") || args.length !== 1) {
 }
 try {
   mkdirSync(TASKS, { recursive: true });
-  COMMANDS[command](...args);
+  await COMMANDS[command](...args);
 } catch (e) {
   console.error(`agent-schedule: ${e.message}`);
   process.exitCode = 1;
