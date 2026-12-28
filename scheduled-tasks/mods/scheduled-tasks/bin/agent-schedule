@@ -2,11 +2,13 @@
 // Scheduled tasks for Claude Code in Herdr. It works without the mod's panel.
 // The tasks are files in ~/.config/agent-schedule/tasks/, and shared/task-file.js reads their format.
 
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isTaskName, parseTask } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
+import { removeJobs, syncJobs } from "./jobs.js";
 import { notify } from "./notify.js";
 import { addToHistory, isRunning, lastRun, pastRuns, saveRun } from "./run-state.js";
 import { runTask } from "./run-task.js";
@@ -16,7 +18,9 @@ const USAGE = `usage: agent-schedule <command> [<name>]
   list            show every task with its last status
   list <name>     show the past runs of a task, the newest first
   check <name>    validate a task file without running it
-  run <name>      run a task now, and wait until Claude is done`;
+  run <name>      run a task now, and wait until Claude is done
+  sync            make the launchd jobs match the task files. A changed file does not run before this
+  uninstall       remove all launchd jobs, and keep the task files`;
 const TASKS = join(homedir(), ".config/agent-schedule/tasks");
 
 const now = () => new Date().toISOString();
@@ -24,7 +28,14 @@ const now = () => new Date().toISOString();
 // Swedish dates are 2026-01-31 08:00.
 const localTime = (iso) => new Date(iso).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
 
-const COMMANDS = { check, list, run };
+const COMMANDS = { check, list, run, sync, uninstall };
+// How many arguments a command can have. The others need one.
+const ARGUMENTS = { list: [0, 1], sync: [0], uninstall: [0] };
+
+// The hash that sync stored in the launchd job, or undefined when a person runs the task. Removed from the environment,
+// so that nothing started from here gets it.
+const approvedHash = process.env.AGENT_SCHEDULE_HASH;
+delete process.env.AGENT_SCHEDULE_HASH;
 
 function check(name) {
   const { errors } = readTask(name);
@@ -43,8 +54,11 @@ function list(name) {
     [localTime(run.started), run.status, duration(run), run.terminal ?? "", run.session ?? "", run.reason ?? ""]));
 }
 
+const taskNames = () =>
+  readdirSync(TASKS).filter((file) => /^[^.].*\.md$/.test(file)).map((file) => file.slice(0, -3)).sort();
+
 function listTasks() {
-  const names = readdirSync(TASKS).filter((file) => /^[^.].*\.md$/.test(file)).map((file) => file.slice(0, -3)).sort();
+  const names = taskNames();
   if (!names.length) return console.log(`no tasks in ${TASKS}`);
   printTable(names.map((name) => {
     const { task, errors } = readTask(name);
@@ -53,6 +67,22 @@ function listTasks() {
     const state = task.enabled ? "enabled" : "paused";
     return run ? [name, state, run.status, localTime(run.started), run.reason ?? ""] : [name, state, "no runs yet", "", ""];
   }));
+}
+
+// Keeps the job of a broken task. Its hash is old, so its runs are skipped and say why.
+function sync() {
+  const tasks = taskNames().map((name) => ({ name, ...readTask(name) }));
+  const good = tasks.filter(({ errors }) => !errors.length);
+  const done = syncJobs(good, tasks.map(({ name }) => name), realpathSync(process.argv[1]));
+  if (done.length) printTable(done);
+  for (const { name, errors } of tasks) if (errors.length) fail(name, errors);
+  if (!tasks.length && !done.length) console.log(`no tasks in ${TASKS}`);
+}
+
+function uninstall() {
+  const done = removeJobs();
+  if (done.length) printTable(done);
+  else console.log("no launchd jobs");
 }
 
 function printTable(rows) {
@@ -67,13 +97,18 @@ function duration({ started, ended }) {
 }
 
 async function run(name) {
-  const { exists, task, errors } = readTask(name);
+  const { exists, task, hash, errors } = readTask(name);
   if (!exists) return fail(name, errors);
   let record = { status: "running", reason: null, started: now(), ended: null, terminal: null, session: null, pid: process.pid };
   const end = (result) => ({ ...record, ...result, ended: now(), pid: null });
   if (isRunning(name)) {
     const skipped = { status: "skipped", reason: "the last run still works" };
     addToHistory(name, end(skipped));
+    return printResult(name, skipped);
+  }
+  if (approvedHash !== undefined && approvedHash !== hash) {
+    const skipped = { status: "skipped", reason: "the task file changed. Run agent-schedule sync" };
+    saveRun(name, end(skipped));
     return printResult(name, skipped);
   }
   // Not built yet. Ignoring them would run a task that should not run.
@@ -125,11 +160,12 @@ function readTask(name) {
   const file = join(TASKS, `${name}.md`);
   const text = readText(file);
   if (text === null) return { exists: false, task: null, errors: [`${file} does not exist`] };
+  const hash = createHash("sha256").update(text).digest("hex");
   const { task, errors } = parseTask(text);
-  if (!task?.folder) return { exists: true, task, errors };
+  if (!task?.folder) return { exists: true, task, hash, errors };
   const folder = task.folder.replace(/^~/, homedir());
   const problem = folderProblem(folder);
-  return { exists: true, task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
+  return { exists: true, hash, task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
 }
 
 function folderProblem(folder) {
@@ -149,8 +185,7 @@ function isTrusted(folder) {
 }
 
 const [command, ...args] = process.argv.slice(2);
-const complete = args.length === 1 || (command === "list" && !args.length);
-if (!Object.hasOwn(COMMANDS, command ?? "") || !complete) {
+if (!Object.hasOwn(COMMANDS, command ?? "") || !(ARGUMENTS[command] ?? [1]).includes(args.length)) {
   console.error(USAGE);
   process.exit(2);
 }
