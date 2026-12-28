@@ -8,7 +8,8 @@ import { wantsPr } from "./pulls.js";
 const LAST_TURN = 30 * 60_000;
 
 // An agent often finishes its task in its last turn.
-const justDone = (agent, x) => agent.status === "done" && Boolean(agent.since) && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
+const justDone = (agent, x) => agent.status === "done" && Boolean(agent.since)
+  && x.updated <= agent.since && x.updated > agent.since - LAST_TURN;
 
 // The unfinished task whose "Branch:" is checked out where the agent is. Null when several have it.
 function branchTask(tasks, checkouts, agent) {
@@ -46,9 +47,11 @@ export const PROMPTS = [
 
 // Kept apart from the text that the person can change, because the task needs it.
 function setup({ steps, source, branch, onBranch, place }) {
-  const plan = `The task has no steps yet, so write them in its todo.md before you change code.${source ? ` First read its issue, ${source}. If you can't read it, ask me what it says.` : ""} `;
-  const change = `Work on the branch ${branch}. Before your first edit, switch to it, or create it from the default branch if it doesn't exist. `
-    + "I allow you to create that branch, but my rules for commits stay the same. If uncommitted work is in the way, or another worktree has the branch, ask me first. ";
+  const readIssue = source ? ` First read its issue, ${source}. If you can't read it, ask me what it says.` : "";
+  const plan = `The task has no steps yet, so write them in its todo.md before you change code.${readIssue} `;
+  const change = `Work on the branch ${branch}. Before your first edit, switch to it, or create it from the default branch `
+    + "if it doesn't exist. I allow you to create that branch, but my rules for commits stay the same. "
+    + "If uncommitted work is in the way, or another worktree has the branch, ask me first. ";
   return (steps?.length === 0 ? plan : "") + (branch && !onBranch && !place ? change : "");
 }
 
@@ -59,7 +62,8 @@ export const startLabel = (task) => task.status === "in-progress" ? "Continue" :
 export const startFolder = (task) => task.place ?? task.checkout;
 
 // Returns the arguments of tab.new, and also labels, button, the start dialog's text for it, and text, the end of task
-// that the person can edit. Null without an agent. Known is Herdr's knownAgents(), settings is { prompts, agent, args }, and issue is the task's one in Linear.
+// that the person can edit. Null without an agent. Known is Herdr's knownAgents(), settings is { prompts, agent, args },
+// and issue is the task's one in Linear.
 export function startTab(task, known, settings = {}, issue = null) {
   const argv = agentArgv(known, settings);
   if (!argv) return null;

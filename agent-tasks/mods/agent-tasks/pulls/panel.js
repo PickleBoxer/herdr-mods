@@ -10,10 +10,12 @@ import { keysIn, pullIssue } from "../shared/issues.js";
 import { goToAgent, hasPanel, openIssue, showPanel, takePick } from "../shared/navigate.js";
 import { PullWork } from "../shared/pull-work.js";
 import { inTab, listed, status } from "../shared/pulls.js";
-import { detailButton, filterField, icon, refreshButton, stateChip, workTabs } from "../shared/ui.js";
+import { branchName, detailButton, filterField, icon, refreshButton, stateChip, workTabs } from "../shared/ui.js";
 import { TABS, cut, filtered, inRepos, message, nameOf, numberColor, shownPull, states } from "./list.js";
 
 const POLL = 30_000;
+const LINKED_BY = { attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" };
+const AGENT_BY = { label: "on this pull request", task: "on its task", folder: "in this checkout" };
 
 export default class Pulls {
   init(cx) {
@@ -34,7 +36,8 @@ export default class Pulls {
     // Branches first, so the limit drops the keys from titles before them.
     const keys = [...pulls.map((x) => x.branch), ...pulls.map((x) => x.title)].flatMap(keysIn);
     const want = { at: JSON.stringify([data.on, data.cwd]), ids: [...new Set(keys)].slice(0, 100), urls: pulls.map((x) => x.url) };
-    if (JSON.stringify(shared("status.linear.want.pulls")) !== JSON.stringify(want)) cx.spawn(async () => setShared("status.linear.want.pulls", want));
+    if (JSON.stringify(shared("status.linear.want.pulls")) === JSON.stringify(want)) return;
+    cx.spawn(async () => setShared("status.linear.want.pulls", want));
   }
 
   tabs(t, pulls) {
@@ -56,32 +59,44 @@ export default class Pulls {
         .child(div().flex_none().text_color(t[color]).child(text)));
   }
 
-  details(t, x, name) {
-    const linked = pullIssue(x, shared("status.linear")), work = this.work.of(x), { task, agent, jobs } = work;
-    const tabs = workTabs(t, [
+  detailTabs(t, x, name, task) {
+    const linked = pullIssue(x, shared("status.linear")), issue = linked?.issue;
+    return workTabs(t, [
       task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
-      linked && { panel: "linear", label: linked.issue.id, click: () => openIssue(linked.issue.id, linked.issue.url),
-        tooltip: `${linked.issue.title} · ${linked.issue.state} (${{ attachment: "linked in Linear", branch: "from the branch's name", title: "from the title" }[linked.by]})` },
+      linked && { panel: "linear", label: issue.id, click: () => openIssue(issue.id, issue.url),
+        tooltip: `${issue.title} · ${issue.state} (${LINKED_BY[linked.by]})` },
       { panel: "pulls", label: name },
     ].filter(Boolean));
-    return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border).child(tabs)
+  }
+
+  size(t, x) {
+    return h_flex().gap(14).text_size(11.5).text_color(t.dim)
+      .child(h_flex().gap(5).items_center().child(icon("file-text", 11)).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
+        .child(div().text_color(t.ansi2).child(`+${x.add}`)).child(div().text_color(t.ansi1).child(`−${x.del}`)))
+      .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub")
+        .child(icon("clock", 11)).child(ago(x.updated)));
+  }
+
+  jobButton(t, x, work, job) {
+    return detailButton(t, `pull-job-${job.name}`, job.name,
+      { tooltip: job.tip, click: (_e, cx) => this.work.start(this, cx, job, x, work), solid: true });
+  }
+
+  details(t, x, name) {
+    const work = this.work.of(x), { task, agent, jobs } = work;
+    return v_flex().id("pull-details").flex_none().border_t(1).border_color(t.border).child(this.detailTabs(t, x, name, task))
       .child(v_flex().px(14).pt(10).pb(12).gap(10)
         .child(v_flex().gap(4)
           .child(div().line_height("18px").font_medium().child(x.title))
-          .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
-            .child(div().id("pull-branch").min_w(0).truncate().tooltip(x.branch).child(x.branch))))
+          .child(branchName(t, "pull-branch", x.branch)))
         .child(h_flex().flex_wrap().gap(5).children(states(x).map((s) => stateChip(t[s.color], s.text, s.icon))))
         // Herdr keeps the last pull requests in a file, so after an update these can be missing until the next read.
-        .when(Boolean(x.updated), (el) => el.child(h_flex().gap(14).text_size(11.5).text_color(t.dim)
-          .child(h_flex().gap(5).items_center().child(icon("file-text", 11)).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
-            .child(div().text_color(t.ansi2).child(`+${x.add}`)).child(div().text_color(t.ansi1).child(`−${x.del}`)))
-          .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub").child(icon("clock", 11)).child(ago(x.updated))))))
+        .when(Boolean(x.updated), (el) => el.child(this.size(t, x))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
         .child(detailButton(t, "pull-open", "Open on GitHub", { tooltip: "Open on GitHub", click: () => openUrl(x.url) }))
-        .when(Boolean(agent), (el) => el.child(detailButton(t, "pull-agent", "Go to agent", { click: () => goToAgent(agent.address),
-          tooltip: `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}` }))))
-        .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
-          detailButton(t, `pull-job-${job.name}`, job.name, { tooltip: job.tip, click: (_e, cx) => this.work.start(this, cx, job, x, work), solid: true }))))));
+        .when(Boolean(agent), (el) => el.child(detailButton(t, "pull-agent", "Go to agent",
+          { tooltip: `The agent ${AGENT_BY[agent.by]}: ${agent.status}`, click: () => goToAgent(agent.address) }))))
+        .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) => this.jobButton(t, x, work, job))))));
   }
 
   render(cx) {
@@ -96,7 +111,8 @@ export default class Pulls {
     const note = (text) => div().p(8).flex_none().text_size(12).text_color(t.dim).child(text);
     return v_flex().id("pulls").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().flex_none().mx(8).mt(8).gap(4).items_center()
-        .child(filterField(t, "pulls-filter", this.input)).child(refreshButton(t, "pulls-refresh", "Read the pull requests again", data?.at)))
+        .child(filterField(t, "pulls-filter", this.input))
+        .child(refreshButton(t, "pulls-refresh", "Read the pull requests again", data?.at)))
       .child(this.tabs(t, pulls))
       .child(v_flex().id("pull-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6).gap(2)
         .when(Boolean(data?.error), (el) => el.child(note(`Cannot read GitHub: ${data.error}`).text_color(t.blocked)))

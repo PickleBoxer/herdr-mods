@@ -20,7 +20,8 @@ export const keysIn = (text) => (text?.match(/(?<![a-z0-9])[a-z][a-z0-9]*-\d+(?!
 export function pullIssue({ url, branch, title }, data) {
   const id = pullId(url), keys = [["branch", branch], ["title", title]].flatMap(([by, text]) => keysIn(text).map((key) => ({ key, by })));
   const linked = (data?.attached ?? []).filter((x) => x.pull === id).map((x) => x.issue);
-  if (linked.length) return { issue: keys.map(({ key }) => linked.find((x) => isIssue(x, key))).find(Boolean) ?? linked[0], by: "attachment" };
+  const named = keys.map(({ key }) => linked.find((x) => isIssue(x, key))).find(Boolean);
+  if (linked.length) return { issue: named ?? linked[0], by: "attachment" };
   return keys.map(({ key, by }) => ({ issue: issueByKey(data, key), by })).find((x) => x.issue) ?? null;
 }
 

@@ -35,7 +35,8 @@ exit 0`;
 // Returns the repos of each folder's remotes, as { folder: [owner/name] }.
 export function parseRepos(output) {
   const records = output.split("\x1e").slice(1).map((x) => x.split("\n"));
-  const remotes = new Map(records.filter(([first]) => first[0] === "C").map(([first, ...lines]) => [first.slice(1), remotesOf(configOf(lines))]));
+  const remotes = new Map(records.filter(([first]) => first[0] === "C")
+    .map(([first, ...lines]) => [first.slice(1), remotesOf(configOf(lines))]));
   const found = {};
   for (const [first, repo] of records) {
     if (first[0] === "D") found[first.slice(1)] = [];
@@ -61,7 +62,8 @@ export function pullTask({ branch }, tasks) {
 }
 
 // Agents are { address, cwd, status, since, pull }, with pull the terminal's "pull" label.
-export const agentIn = (checkout, checkouts, agents) => mostUrgent(agents.filter((a) => checkoutAt(checkouts, a.cwd)?.path === checkout.path));
+export const agentIn = (checkout, checkouts, agents) =>
+  mostUrgent(agents.filter((a) => checkoutAt(checkouts, a.cwd)?.path === checkout.path));
 
 // OnTask is the agent on the pull request's task.
 export function agentOn(pull, checkout, checkouts, agents, onTask = null) {

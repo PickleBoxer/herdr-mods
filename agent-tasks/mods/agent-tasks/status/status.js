@@ -24,7 +24,8 @@
 //   shared("status.refreshing")   whether that still runs.
 
 import { div } from "gpui-kit";
-import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window, writeTextFile } from "herdr";
+import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window,
+  writeTextFile } from "herdr";
 import { everyWhileVisible, location } from "../shared/herdr.js";
 import { switchBoard } from "../shared/navigate.js";
 import { failedRun } from "../shared/shell.js";
@@ -34,7 +35,12 @@ import { parseSettings, patched } from "./settings.js";
 
 const POLL = 5000, LINEAR_POLL = 180_000, PR_POLL = 180_000, PULLS_POLL = 180_000;
 
-const wanted = () => { const { cwd, on } = location(); return JSON.stringify([on, cwd, shared("status.linear.want"), shared("status.linear.want.pulls"), shared("status.github.want"), shared("status.refresh"), shared("status.settings.update")?.at]); };
+const WANTS = ["status.linear.want", "status.linear.want.pulls", "status.github.want", "status.refresh"];
+
+function wanted() {
+  const { cwd, on } = location();
+  return JSON.stringify([on, cwd, ...WANTS.map((name) => shared(name)), shared("status.settings.update")?.at]);
+}
 
 // Setting a shared value redraws every mod, so only when it changed.
 function publish(key, value) {
@@ -137,14 +143,16 @@ export default class Status {
     const all = (name) => wants.some((x) => x[name]) ? [...new Set(wants.flatMap((x) => x[name] ?? []))] : last?.[name] ?? [];
     const ids = all("ids"), urls = all("urls");
     if (last?.running) return;
-    if (last && !now && Date.now() - last.at < LINEAR_POLL && ids.every((x) => last.ids.includes(x)) && urls.every((x) => last.urls.includes(x))) return;
+    const known = last && ids.every((x) => last.ids.includes(x)) && urls.every((x) => last.urls.includes(x));
+    if (known && !now && Date.now() - last.at < LINEAR_POLL) return;
     const next = { at: Date.now(), running: true, ids, urls, value: last?.value ?? null };
     this.linear.set(id, next);
     cx.spawn(async () => {
       const r = await exec("sh", linearArgs(ids, urls), { cwd, on }).catch(failedRun);
       const value = parseLinear(r);
-      next.value = { ...value, issues: value.issues ?? next.value?.issues ?? [], named: value.named ?? next.value?.named ?? [],
-        attached: value.attached ?? next.value?.attached ?? [], more: value.more ?? next.value?.more ?? false, at: value.error ? next.value?.at ?? null : Date.now(), cwd, on };
+      const before = next.value ?? { issues: [], named: [], attached: [], more: false, at: null };
+      next.value = { ...value, issues: value.issues ?? before.issues, named: value.named ?? before.named,
+        attached: value.attached ?? before.attached, more: value.more ?? before.more, at: value.error ? before.at : Date.now(), cwd, on };
       next.running = false;
       const here = location();
       if (id === JSON.stringify([here.on, here.cwd])) publish("status.linear", next.value);

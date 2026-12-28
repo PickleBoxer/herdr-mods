@@ -11,7 +11,7 @@ import { stateColor } from "../shared/issues.js";
 import { goToAgent, hasPanel, openPull, showPanel, takePick } from "../shared/navigate.js";
 import { listed } from "../shared/pulls.js";
 import { startLabel } from "../shared/task-agents.js";
-import { agentChip, detailButton, filterField, icon, refreshButton, stateChip, workTabs } from "../shared/ui.js";
+import { agentChip, branchName, detailButton, filterField, icon, refreshButton, stateChip, workTabs } from "../shared/ui.js";
 import { filtered, grouped, issueAgent, pullMark, shownIssue, taskAgents } from "./list.js";
 
 const POLL = 10_000;
@@ -43,9 +43,12 @@ export default class Linear {
   heading(t, { state, open, issues }) {
     const color = stateColor(issues[0]), dot = div().size(7).rounded_full(), folds = !this.input.value().trim();
     return h_flex().id(`linear-state-${state}`).h(28).mt(4).px(8).gap(7).flex_none().items_center().rounded(7).text_size(12)
-      .when(folds, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.folds.set(state, !open); cx.notify(); }))
-      .child(h_flex().w(14).flex_none().justify_center().child(issues[0].type === "started" ? dot.bg(color) : dot.border(1.5).border_color(color)))
-      .child(div().min_w(0).truncate().font_medium().child(state)).child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(issues.length)))
+      .when(folds, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => { this.folds.set(state, !open); cx.notify(); }))
+      .child(h_flex().w(14).flex_none().justify_center()
+        .child(issues[0].type === "started" ? dot.bg(color) : dot.border(1.5).border_color(color)))
+      .child(div().min_w(0).truncate().font_medium().child(state))
+      .child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(issues.length)))
       .child(div().flex_1()).when(folds, (el) => el.child(icon(open ? "chevron-down" : "chevron-right", 12).text_color(t.dim)));
   }
 
@@ -66,27 +69,34 @@ export default class Linear {
       .when(Boolean(agent) && agent.status !== "idle", (el) => el.child(this.agentMark(t, issue, agent)));
   }
 
-  details(t, issue, agent) {
-    const tasks = this.tasks.list(), task = issueTask(issue, tasks ?? []);
-    const pull = pullMark(issue, listed(shared("status.pulls")), this.data());
-    const can = task ? canStartIssue() : Boolean(tasks);
-    const tip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
+  startButton(t, issue, task) {
+    const tasks = this.tasks.list(), can = task ? canStartIssue() : Boolean(tasks);
+    const tooltip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
       : can ? "In .agents/tasks/ of the focused folder's repo" : "Focus a folder in a git repo first";
     const begin = (_e, cx) => task ? startIssue(this, cx, issue, task) : createIssueTask(this, cx, issue, this.tasks);
-    const start = detailButton(t, "issue-start", task ? startLabel(task) : "Create task", { tooltip: tip, click: can ? begin : null, solid: true });
-    const tabs = workTabs(t, [
+    return detailButton(t, "issue-start", task ? startLabel(task) : "Create task", { tooltip, click: can ? begin : null, solid: true });
+  }
+
+  detailTabs(t, issue, task) {
+    const pull = pullMark(issue, listed(shared("status.pulls")), this.data());
+    return workTabs(t, [
       task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
       { panel: "linear", label: issue.id },
-      pull && { panel: "pulls", label: pull.number, tooltip: `Show ${pull.name}`, click: () => openPull(pull.url), status: pull.text, color: t[pull.color] },
+      pull && { panel: "pulls", label: pull.number, tooltip: `Show ${pull.name}`, click: () => openPull(pull.url),
+        status: pull.text, color: t[pull.color] },
     ].filter(Boolean));
-    return v_flex().id("issue-details").flex_none().border_t(1).border_color(t.border).child(tabs)
+  }
+
+  details(t, issue, agent) {
+    const task = issueTask(issue, this.tasks.list() ?? []), start = this.startButton(t, issue, task);
+    const priority = PRIORITY[issue.priority], priorityColor = t[{ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted"];
+    return v_flex().id("issue-details").flex_none().border_t(1).border_color(t.border).child(this.detailTabs(t, issue, task))
       .child(v_flex().px(14).pt(10).pb(12).gap(10)
         .child(v_flex().gap(4)
           .child(div().line_height("18px").font_medium().child(issue.title))
-          .when(Boolean(issue.branch), (el) => el.child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
-            .child(div().id("issue-branch").min_w(0).truncate().tooltip(issue.branch).child(issue.branch)))))
+          .when(Boolean(issue.branch), (el) => el.child(branchName(t, "issue-branch", issue.branch))))
         .child(h_flex().flex_wrap().gap(5).child(stateChip(stateColor(issue), issue.state))
-          .when(Boolean(PRIORITY[issue.priority]), (el) => el.child(stateChip(t[{ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted"], PRIORITY[issue.priority])))))
+          .when(Boolean(priority), (el) => el.child(stateChip(priorityColor, priority)))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border)
         .child(h_flex().gap(8)
           .child(detailButton(t, "issue-open", "Open in Linear", { click: () => openUrl(issue.url) }))
@@ -104,17 +114,20 @@ export default class Linear {
       this.picked = uuid;
     });
     const t = theme(), data = this.data(), issues = data?.issues ?? [];
-    const text = this.input.value(), list = filtered(issues, text), groups = grouped(list, this.folds, text), shown = shownIssue(groups, this.picked);
+    const text = this.input.value(), list = filtered(issues, text), groups = grouped(list, this.folds, text);
+    const shown = shownIssue(groups, this.picked);
     const pulls = listed(shared("status.pulls")), agentOf = this.agentsOnIssues();
+    const rows = (g) => g.issues.map((x) => this.issue(t, x, x === shown, pulls, agentOf(x)));
     const message = !data ? "Loading issues…" : !data.key ? "No LINEAR_API_KEY in this folder"
       : data.error ? null : !issues.length ? "No open issues assigned to you" : !list.length ? "No matching issues" : null;
     return v_flex().id("linear").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(4).items_center()
         .child(filterField(t, "linear-filter", this.input)).child(refreshButton(t, "linear-refresh", "Read the issues again", data?.at)))
       .child(v_flex().id("issue-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
-        .when(Boolean(data?.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked).child(`Cannot read Linear: ${data.error}`)))
+        .when(Boolean(data?.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked)
+          .child(`Cannot read Linear: ${data.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message)))
-        .children(groups.flatMap((g) => [this.heading(t, g), ...(g.open ? g.issues.map((x) => this.issue(t, x, x === shown, pulls, agentOf(x))) : [])]))
+        .children(groups.flatMap((g) => [this.heading(t, g), ...(g.open ? rows(g) : [])]))
         // Also without a match: the issue can be among those left out.
         .when(Boolean(data?.more), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.dim)
           .child(`You have more open issues. Only ${issues.length} are read, and the filter only searches those.`))))

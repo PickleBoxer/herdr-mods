@@ -83,7 +83,8 @@ function withState({ number, url, state, mergeable, statusCheckRollup, folder })
     if (c.status ? c.status !== "COMPLETED" : ["PENDING", "EXPECTED"].includes(c.state)) return "running";
     return PASSED.includes(c.status ? c.conclusion : c.state) ? "passed" : "failed";
   });
-  return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null, conflicts: mergeable === "CONFLICTING", folder };
+  return { number, url, state: ["failed", "running", "passed"].find((x) => results.includes(x)) ?? null,
+    conflicts: mergeable === "CONFLICTING", folder };
 }
 
 // Returns { value, at }: the pull request or null, and when gh last answered. Result is null when it didn't run or timed
@@ -118,7 +119,8 @@ function reviewOf({ reviewDecision, latestOpinionatedReviews }) {
 
 // Source is the repo the branch is in: a fork, or null when that was deleted.
 const pull = (x) => ({
-  repo: x.repository.nameWithOwner, source: x.headRepository?.nameWithOwner ?? null, number: x.number, title: x.title, url: x.url, author: x.author?.login ?? "ghost",
+  repo: x.repository.nameWithOwner, source: x.headRepository?.nameWithOwner ?? null, number: x.number, title: x.title, url: x.url,
+  author: x.author?.login ?? "ghost",
   branch: x.headRefName, draft: x.isDraft, review: reviewOf(x), conflicts: x.mergeable === "CONFLICTING",
   checks: CHECKS[x.commits.nodes[0]?.commit.statusCheckRollup?.state] ?? null,
   unresolved: x.reviewThreads?.nodes.filter((thread) => thread?.isResolved === false).length ?? 0,

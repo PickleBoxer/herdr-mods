@@ -42,7 +42,8 @@ export class StartMessage {
         .child(div().truncate().text_size(12).text_color(t.muted).child(`${argv.join(" ")} in ${shortPath(folder)}`)))
       .child(v_flex().px(20).py(16).gap(8)
         .child(div().text_size(12).line_height("17px").text_color(t.dim).child(openingOf(task, this.text).trim()))
-        .child(Textarea.new(this.field).h(190).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground)))
+        .child(Textarea.new(this.field).h(190).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background)
+          .text_size(12.5).text_color(t.foreground)))
       .child(h_flex().px(20).py(12).gap(8).justify_end().border_t(1).border_color(t.border)
         .child(button(t, "start-cancel", "Cancel", false, () => this.close()))
         .child(button(t, "start-run", this.button, true, (_e, cx) => this.run(cx))));

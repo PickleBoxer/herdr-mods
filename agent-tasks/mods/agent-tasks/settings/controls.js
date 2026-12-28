@@ -45,7 +45,8 @@ export function textButton(t, id, label, click) {
 // Options are [value, label].
 export function segmented(t, id, options, value, pick) {
   return Tabs.new(id).flex().flex_none().p(2).gap(2).rounded(8).border_1().border_color(t.border).bg(t.background)
-    .children(options.map(([x, label], i) => Tab.new(`${id}-${i}`).selected(x === value).px(10).py(3).rounded(6).text_size(12).cursor_pointer()
+    .children(options.map(([x, label], i) => Tab.new(`${id}-${i}`).selected(x === value)
+      .px(10).py(3).rounded(6).text_size(12).cursor_pointer()
       .border_1().border_color(x === value ? t.border : "#00000000").text_color(x === value ? t.foreground : t.muted)
       .when(x === value, (el) => el.bg(t.raised)).when(x !== value, (el) => el.hover((s) => s.text_color(t.foreground)))
       .on_click((_e, cx) => pick(x, cx)).child(label)));
@@ -54,13 +55,16 @@ export function segmented(t, id, options, value, pick) {
 // Options are [value, label]. The view keeps whether it is open.
 export function dropdown(t, id, options, { value, open, setOpen, pick }) {
   const label = options.find(([x]) => x === value)?.[1] ?? value;
-  const trigger = Button.new(id).w(200).flex().items_center().gap(8).px(12).py(6).rounded(7).border_1().border_color(open ? t.accent : t.border)
+  const trigger = Button.new(id).w(200).flex().items_center().gap(8).px(12).py(6).rounded(7)
+    .border_1().border_color(open ? t.accent : t.border)
     .bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => setOpen(!open, cx))
     .child(div().flex_1().min_w(0).truncate().text_size(13).child(label)).child(icon("chevron-down", 12).text_color(t.dim));
-  const item = ([x, name], i) => Button.new(`${id}-${i}`).w_full().flex().items_center().px(10).py(6).rounded(6).text_size(13).cursor_pointer()
+  const item = ([x, name], i) => Button.new(`${id}-${i}`).w_full().flex().items_center().px(10).py(6).rounded(6)
+    .text_size(13).cursor_pointer()
     .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { pick(x); setOpen(false, cx); })
     .child(div().flex_1().min_w(0).truncate().child(name)).when(x === value, (el) => el.child(icon("check", 13).text_color(t.accent)));
-  return Popup.new(`${id}-popup`, trigger).when(open, (el) => el.content(v_flex().id(`${id}-list`).w(200).max_h(240).overflow_y_scrollbar().p(4)
+  return Popup.new(`${id}-popup`, trigger).when(open, (el) => el.content(v_flex().id(`${id}-list`)
+    .w(200).max_h(240).overflow_y_scrollbar().p(4)
     .rounded(8).border_1().border_color(t.border).bg(t.popover).text_color(t.foreground)
     .on_mouse_down_out((_e, cx) => setOpen(false, cx)).children(options.map(item))));
 }

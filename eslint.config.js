@@ -14,4 +14,6 @@ export default [
       "no-use-before-define": ["error", { functions: false }],
     },
   },
+  // Not in the tests, because their rows of made-up data read better on one line.
+  { files: ["agent-tasks/mods/**"], rules: { "max-len": ["error", { code: 140 }] } },
 ];

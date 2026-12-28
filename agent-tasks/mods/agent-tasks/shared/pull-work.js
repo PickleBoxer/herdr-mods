@@ -13,7 +13,9 @@ import { agentsOn } from "./task-agents.js";
 function here() {
   const all = spaces(), on = activeSpace()?.machine ?? null;
   const spaceOfTab = new Map(all.filter((s) => s.machine === on).flatMap((s) => s.tabs.map((x) => [x.id, s.id])));
-  return { on, folders: panes().filter((p) => p.cwd && spaceOfTab.has(p.tab)).map((p) => ({ pane: p.pane, cwd: p.cwd, space: spaceOfTab.get(p.tab) })) };
+  const folders = panes().filter((p) => p.cwd && spaceOfTab.has(p.tab))
+    .map((p) => ({ pane: p.pane, cwd: p.cwd, space: spaceOfTab.get(p.tab) }));
+  return { on, folders };
 }
 
 // Leaves out the agents without a pane, such as helpers, because they have no folder here.
@@ -21,8 +23,9 @@ function agentsHere() {
   const { folders } = here(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().flatMap((a) => {
     const cwd = folders.find((f) => f.pane === a.pane)?.cwd;
-    const labels = terms.get(a.address)?.labels;
-    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd, task: labels?.task ?? null, pull: labels?.pull ?? null }] : [];
+    if (!cwd) return [];
+    const { task = null, pull = null } = terms.get(a.address)?.labels ?? {};
+    return [{ address: a.address, status: a.status, since: a.since, cwd, task, pull }];
   });
 }
 
@@ -83,6 +86,7 @@ export class PullWork {
   // Not in an idle agent, because that one can still be full of other work.
   start(view, cx, job, pull, { place, task }) {
     const { on, folders } = here(), space = spaceOf(place, this.checkouts, folders) ?? activeSpace()?.id;
-    startAgent(view, cx, { space, on }, (known, settings) => jobTab(job, pull, place, known, settings, pullIssue(pull, shared("status.linear"))?.issue, task));
+    const issue = () => pullIssue(pull, shared("status.linear"))?.issue;
+    startAgent(view, cx, { space, on }, (known, settings) => jobTab(job, pull, place, known, settings, issue(), task));
   }
 }

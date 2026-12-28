@@ -22,7 +22,10 @@ export const REMOTES = String.raw`git config --get-regexp '^(remote\..*\.url|bra
 const repoIn = (address) => address?.match(/[:/]([^/:]+\/[^/:]+?)(?:\.git)?\/?$/)?.[1].toLowerCase() ?? null;
 
 // The lines of REMOTES by name.
-export const configOf = (lines) => new Map(lines.filter(Boolean).map((l) => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1)]; }));
+export const configOf = (lines) => new Map(lines.filter(Boolean).map((line) => {
+  const at = line.indexOf(" ");
+  return [line.slice(0, at), line.slice(at + 1)];
+}));
 
 // Returns each repo as owner/name, in lowercase.
 export const remotesOf = (config) => [...config].filter(([key]) => key.startsWith("remote.")).map(([, url]) => repoIn(url)).filter(Boolean);
@@ -57,7 +60,8 @@ export function inTab({ requested, draft, review, unresolved, conflicts, checks 
 export function status(x) {
   const { requested, draft, review, conflicts, checks } = x;
   if (requested) return ["Review", "accent"];
-  const [first, ...more] = [checks === "failed" && "Checks failed", review === "CHANGES_REQUESTED" && "Changes requested", conflicts && "Conflicts"].filter(Boolean);
+  const [first, ...more] = [checks === "failed" && "Checks failed", review === "CHANGES_REQUESTED" && "Changes requested",
+    conflicts && "Conflicts"].filter(Boolean);
   if (first) return [more.length ? `${first} +${more.length}` : first, "ansi1"];
   if (draft) return ["Draft", "dim"];
   if (inTab(x, "ready")) return ["Ready to merge", "ansi2"];

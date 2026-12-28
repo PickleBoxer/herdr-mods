@@ -1,5 +1,7 @@
 // Reads agents' task folders for the Tasks panel. Agents write them (pickle's
-// skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one for a Linear issue (create-task.js) and can move a done one to the Trash (tasks/trash.js). They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
+// skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one
+// for a Linear issue (create-task.js) and can move a done one to the Trash (tasks/trash.js). They live in
+// <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
 //   todo.md    title, "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
 //              "Decision:", "Deviation:", "Assumption:" and "Not done:" lines
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
@@ -166,7 +168,8 @@ export function parseOutput(output) {
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
       const todo = parseTodo(body), branch = todo.branch ?? checkout.branch, onBranch = branch === checkout.branch;
-      task = { dir, slug, checkout: checkout.path, updated: null, overview: null, ...todo, branch, ownBranch: Boolean(todo.branch), onBranch, place: placeOf(checkouts, { branch, onBranch }) };
+      const place = placeOf(checkouts, { branch, onBranch }), ownBranch = Boolean(todo.branch);
+      task = { dir, slug, checkout: checkout.path, updated: null, overview: null, ...todo, branch, ownBranch, onBranch, place };
       if (todo.branch && onBranch) own.add(task);
       tasks.push(task);
     } else if (kind === "M") {

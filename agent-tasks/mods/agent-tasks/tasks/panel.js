@@ -25,7 +25,8 @@ const OPEN = 'open -a "Visual Studio Code" "$1" || open -t "$1" || xdg-open "$1"
 // The bar hides below this width (at zoom 1), so the title keeps its room.
 const BAR_MIN_WIDTH = 320;
 const NOTE = {
-  decision: "Decision", deviation: "Deviation", assumption: "Assumption", note: "Note", undone: "Not done", question: "Question", risk: "Risk",
+  decision: "Decision", deviation: "Deviation", assumption: "Assumption", note: "Note", undone: "Not done",
+  question: "Question", risk: "Risk",
 };
 
 const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.stdout; };
@@ -57,7 +58,13 @@ export default class Tasks {
     this.starting = false;
     redrawAges(cx, "tasks");
     // Polled: watchFolder can't watch other machines' folders.
-    everyWhileVisible(cx, "tasks", POLL, (cx) => { this.tasks.read(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); });
+    everyWhileVisible(cx, "tasks", POLL, (cx) => {
+      this.tasks.read(cx);
+      this.refreshBranches(cx);
+      this.wantIssues();
+      this.wantPrs();
+      this.readQuestions(cx, this.waiting);
+    });
   }
 
   // Runs on every poll, because an agent can ask its next question without working in between.
@@ -78,7 +85,8 @@ export default class Tasks {
   wantIssues() {
     if (!this.tasks.isRead() || !shared("status.linear")?.key) return;
     const { cwd, on } = location();
-    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.list().map((x) => sourceKey(x.source)).filter(Boolean))].slice(0, 100) };
+    const keys = this.list().map((x) => sourceKey(x.source)).filter(Boolean);
+    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(keys)].slice(0, 100) };
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
@@ -125,7 +133,8 @@ export default class Tasks {
     if (typeof shared("status.refreshing") !== "boolean") return null;
     const read = shared("status.github.at") ?? {};
     const times = this.list().map((x) => read[prKey(x)]).filter(Boolean);
-    return refreshButton(t, "tasks-refresh", "Read the pull requests again", times.length ? Math.min(...times) : null).h(24).px(6).rounded(6);
+    const at = times.length ? Math.min(...times) : null;
+    return refreshButton(t, "tasks-refresh", "Read the pull requests again", at).h(24).px(6).rounded(6);
   }
 
   foldRow(t, key, open) {
@@ -149,7 +158,8 @@ export default class Tasks {
 
   // In a new tab, not in an idle agent: that one can still be full of other work.
   start(task, cx) {
-    startAgent(this, cx, { space: activeSpace().id, on: location().on }, (known, settings) => startTab(task, known, settings, this.issueOf(task)));
+    startAgent(this, cx, { space: activeSpace().id, on: location().on },
+      (known, settings) => startTab(task, known, settings, this.issueOf(task)));
   }
 
   rowButton(t, id, label, glyph, click) {
@@ -161,9 +171,25 @@ export default class Tasks {
     return agentChip(t, h_flex().id(`agent-${task.dir}`).tooltip(this.questions.get(agent.address) ?? "Go to the agent"), agent);
   }
 
+  // The buttons of the row under the pointer.
+  rowActions(t, task, agent, idle) {
+    const { dir } = task, done = task.status === "done", mine = (name) => svg(`mods/agent-tasks/icons/${name}.svg`).size(13);
+    const start = task.status === "in-progress" ? "Continue with an agent" : "Start an agent";
+    // Those on the files are only for this computer's.
+    const local = !location().on;
+    return [
+      // Only without a mark, which goes to an agent too.
+      !agent && idle && this.rowButton(t, `agent-${dir}`, "Go to the idle agent", icon("terminal", 13), () => goToAgent(idle.address)),
+      !done && this.canStart(agent) && this.rowButton(t, `start-${dir}`, start, mine("play"), (cx) => this.start(task, cx)),
+      local && this.rowButton(t, `open-${dir}`, "Open todo.md", icon("square-pen", 13),
+        () => exec("sh", ["-c", OPEN, "sh", `${dir}/todo.md`])),
+      local && done && this.rowButton(t, `remove-${dir}`, "Move to Trash", mine("trash"), (cx) => this.remove(task, cx)),
+    ].filter(Boolean);
+  }
+
   taskRow(t, task, key, open, agent, idle) {
-    const hovered = this.hovered === task.dir, done = task.status === "done";
-    const total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
+    const done = task.status === "done", total = task.steps.length, finished = task.steps.filter((s) => s.state === "done").length;
+    const hasBar = total > 0 && (this.width ?? Infinity) / settings().zoom >= BAR_MIN_WIDTH;
     return this.foldRow(t, key, open).h(30).tooltip(task.branch ?? "detached")
       .on_hover((over, cx) => {
         if (over) this.hovered = task.dir;
@@ -173,17 +199,8 @@ export default class Tasks {
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
       .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
-      // Only without a mark, which goes to an agent too.
-      .when(hovered && !agent && Boolean(idle), (el) => el
-        .child(this.rowButton(t, `agent-${task.dir}`, "Go to the idle agent", icon("terminal", 13), () => goToAgent(idle.address))))
-      .when(hovered && !done && this.canStart(agent), (el) => el
-        .child(this.rowButton(t, `start-${task.dir}`, task.status === "in-progress" ? "Continue with an agent" : "Start an agent", svg("mods/agent-tasks/icons/play.svg").size(13), (cx) => this.start(task, cx))))
-      // These work on this computer's files.
-      .when(hovered && !location().on, (el) => el
-        .child(this.rowButton(t, `open-${task.dir}`, "Open todo.md", icon("square-pen", 13), () => exec("sh", ["-c", OPEN, "sh", `${task.dir}/todo.md`])))
-        .when(done, (el) => el.child(this.rowButton(t, `remove-${task.dir}`, "Move to Trash",
-          svg("mods/agent-tasks/icons/trash.svg").size(13), (cx) => this.remove(task, cx)))))
-      .when(total > 0 && (this.width ?? Infinity) / settings().zoom >= BAR_MIN_WIDTH, (el) => el.child(h_flex().w(44).h(4).flex_none().rounded(2).bg(t.selected)
+      .children(this.hovered === task.dir ? this.rowActions(t, task, agent, idle) : [])
+      .when(hasBar, (el) => el.child(h_flex().w(44).h(4).flex_none().rounded(2).bg(t.selected)
         .child(div().h(4).w(44 * finished / total).rounded(2).bg(done ? t.ansi2 : t.working))))
       .child(div().flex_none().text_size(11.5).text_color(done ? t.ansi2 : t.dim).child(`${finished}/${total}`));
   }
@@ -191,9 +208,10 @@ export default class Tasks {
   // The same marks as in the agents list.
   step(t, { text, state }) {
     const dot = div().size(7).rounded_full();
+    const mark = state === "done" ? icon("check", 12).text_color(t.ansi2) : state === "now" ? dot.bg(t.working)
+      : dot.border(1.5).border_color(t.idle ?? t.dim);
     return h_flex().px(8).py(4).gap(7).flex_none().items_start()
-      .child(h_flex().w(14).h(18).flex_none().items_center().justify_center().text_color(t.dim)
-        .child(state === "done" ? icon("check", 12).text_color(t.ansi2) : state === "now" ? dot.bg(t.working) : dot.border(1.5).border_color(t.idle ?? t.dim)))
+      .child(h_flex().w(14).h(18).flex_none().items_center().justify_center().text_color(t.dim).child(mark))
       .child(div().flex_1().min_w(0).line_height("18px")
         .text_color(state === "now" ? t.foreground : state === "done" ? t.dim : t.muted).child(text));
   }
@@ -214,7 +232,8 @@ export default class Tasks {
       .when(Boolean(counts), (el) => el.child(div().id(`counts-${task.dir}`).min_w(0).truncate().tooltip(counts).child(counts)))
       .when(add > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`+${add}`)))
       .when(del > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`−${del}`)))
-      .when(Boolean(pr), (el) => el.child(div().id(`pr-${task.dir}`).ml(4).flex_none().cursor_pointer().text_color(alert ? t.ansi1 : t.accent)
+      .when(Boolean(pr), (el) => el.child(div().id(`pr-${task.dir}`).ml(4).flex_none().cursor_pointer()
+        .text_color(alert ? t.ansi1 : t.accent)
         .tooltip(alert ?? "Show the pull request").on_click(() => openPull(pr.url)).child(`#${pr.number}`)))
       .when(files > 0 && canOpenTab(location().on), (el) => el.child(div().flex_1())
         .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
@@ -222,32 +241,51 @@ export default class Tasks {
           .on_click(() => run("tab.new", { space: activeSpace().id, ...diffTab(task, prFolder(task)) })).child("Review diff")));
   }
 
-  task(t, task, agent, idle) {
-    const key = `task-${task.dir}`, notesKey = `notes-${task.dir}`;
-    const open = this.isOpen(task), notesOpen = this.folds.get(notesKey) ?? this.startsOpen(task);
-    const row = this.taskRow(t, task, key, open, agent, idle);
-    if (!open) return [row];
-    const issue = this.issueOf(task), source = parseSource(task.source), label = source.label, url = source.url ?? issue?.url;
+  // The issue, the branch and the last change.
+  originLine(t, task) {
+    const issue = this.issueOf(task), source = parseSource(task.source), url = source.url ?? issue?.url;
+    return h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
+      .when(Boolean(source.label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(source.label)
+        .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground))
+          .tooltip(issue?.title ?? url).on_click(() => openIssue(sourceKey(task.source), url)))))
+      .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
+      .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated))));
+  }
+
+  question(t, task, agent, text) {
+    return div().id(`asks-${task.dir}`).mx(8).my(4).px(8).py(5).flex_none().rounded(6).cursor_pointer()
+      .bg(t.blocked + "1a").text_size(12.5).line_height("18px").hover((s) => s.bg(t.blocked + "2b")).tooltip("Go to the agent")
+      .on_click(() => goToAgent(agent.address)).child(text);
+  }
+
+  // Returns elements for children().
+  notes(t, task) {
+    if (!task.notes.length) return [];
+    const key = `notes-${task.dir}`, open = this.folds.get(key) ?? this.startsOpen(task);
+    return [this.foldRow(t, key, open).text_color(t.dim)
+      .child(h_flex().w(14).flex_none().justify_center().child(chevron(open)))
+      .child("Notes").child(div().text_size(11.5).child(String(task.notes.length))),
+    ...(open ? task.notes.map((n) => this.note(t, n)) : [])];
+  }
+
+  taskBody(t, task, agent) {
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
     const changes = this.branches.get(changesKey(task))?.value, pr = shared("status.github")?.[prKey(task)];
-    return [row, v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
-      .child(h_flex().px(8).py(3).gap(5).flex_none().items_center().text_size(11.5).text_color(t.dim)
-        .when(Boolean(label), (el) => el.child(div().id(`source-${task.dir}`).max_w(140).flex_none().truncate().child(label)
-          .when(Boolean(url), (el) => el.text_color(t.accent).cursor_pointer().hover((s) => s.text_color(t.foreground)).tooltip(issue?.title ?? url)
-            .on_click(() => openIssue(sourceKey(task.source), url)))))
-        .child(icon("git-branch", 11)).child(div().min_w(0).truncate().child(task.branch ?? "detached"))
-        .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated)))))
-      .when(Boolean(asks), (el) => el.child(div().id(`asks-${task.dir}`).mx(8).my(4).px(8).py(5).flex_none().rounded(6).cursor_pointer()
-        .bg(t.blocked + "1a").text_size(12.5).line_height("18px").hover((s) => s.bg(t.blocked + "2b")).tooltip("Go to the agent")
-        .on_click(() => goToAgent(agent.address)).child(asks)))
+    return v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
+      .child(this.originLine(t, task))
+      .when(Boolean(asks), (el) => el.child(this.question(t, task, agent, asks)))
       .when(Boolean(changes || pr), (el) => el.child(this.branchLine(t, task, changes, pr)))
-      .when(Boolean(task.overview), (el) => el.child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
+      .when(Boolean(task.overview), (el) => el
+        .child(div().px(8).py(4).text_size(12.5).line_height("18px").text_color(t.muted).child(task.overview)))
       .children(task.steps.map((s) => this.step(t, s)))
       .when(!task.steps.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No steps in todo.md")))
-      .when(task.notes.length > 0, (el) => el.child(this.foldRow(t, notesKey, notesOpen).text_color(t.dim)
-        .child(h_flex().w(14).flex_none().justify_center().child(chevron(notesOpen)))
-        .child("Notes").child(div().text_size(11.5).child(String(task.notes.length)))))
-      .when(notesOpen, (el) => el.children(task.notes.map((n) => this.note(t, n))))];
+      .children(this.notes(t, task));
+  }
+
+  // Returns the row and, when it is open, the body.
+  task(t, task, agent, idle) {
+    const open = this.isOpen(task), row = this.taskRow(t, task, `task-${task.dir}`, open, agent, idle);
+    return open ? [row, this.taskBody(t, task, agent)] : [row];
   }
 
   // A link can open the panel before the tasks are read.
@@ -273,7 +311,8 @@ export default class Tasks {
       this.readQuestions(cx, unread);
     }
 
-    return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); }).size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+    return v_flex().id("agent-tasks").on_size_change(({ width }, cx) => { this.width = width; cx.notify(); })
+      .size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().h(32).flex_none().pl(14).pr(8).items_center().text_size(12.5).child(div().flex_1().font_medium().child("Tasks"))
         .when(Boolean(refresh), (el) => el.child(refresh)))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).px(6).pb(6)

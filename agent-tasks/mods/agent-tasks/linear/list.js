@@ -30,7 +30,8 @@ export function filtered(issues, text) {
 export function grouped(list, folds, text) {
   const groups = new Map();
   for (const x of list) groups.set(x.state, [...(groups.get(x.state) ?? []), x]);
-  return [...groups].map(([state, issues]) => ({ state, open: Boolean(text.trim()) || (folds.get(state) ?? startsOpen(issues[0])), issues }));
+  const isOpen = (state, issues) => Boolean(text.trim()) || (folds.get(state) ?? startsOpen(issues[0]));
+  return [...groups].map(([state, issues]) => ({ state, open: isOpen(state, issues), issues }));
 }
 
 export const shownIssue = (groups, picked) => picked === null ? null
@@ -50,7 +51,8 @@ export function issuePull(issue, pulls, data) {
 // Returns { url, name, number, text, color }, or null. Text is null when the PRs panel doesn't list the pull request,
 // such as a merged one.
 export function pullMark(issue, pulls, data) {
-  const pull = issuePull(issue, pulls, data), open = pulls.find((x) => x.url === pull?.url), [text, color] = open ? status(open) : [null, "dim"];
+  const pull = issuePull(issue, pulls, data), open = pulls.find((x) => x.url === pull?.url);
+  const [text, color] = open ? status(open) : [null, "dim"];
   return pull && { ...pull, number: `#${pull.name.split("#")[1]}`, text, color };
 }
 

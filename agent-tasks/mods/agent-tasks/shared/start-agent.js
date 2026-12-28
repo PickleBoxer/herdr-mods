@@ -33,7 +33,8 @@ export function startAgent(view, cx, { space, on }, tabFor) {
       if (!tab) notify({ title: "Cannot start an agent", body: "No agent is installed on this machine", level: "error" });
       else {
         const { text, button, ...args } = tab, start = { space, ...args };
-        if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings", start, text, button } });
+        const dialog = { panel: "settings", start, text, button };
+        if (settings.editBeforeStart) openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: dialog });
         else await openAgentTab(start);
       }
     } catch (e) { notify({ title: "Cannot start an agent", body: String(e), level: "error" }); }

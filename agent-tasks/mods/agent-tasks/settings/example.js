@@ -7,7 +7,8 @@ import { startTab } from "../shared/task-agents.js";
 const KNOWN = [{ key: "claude", installed: true, run: ["claude"] }];
 const TASK = { title: "Export orders", slug: "order-export", dir: "/shop/.agents/tasks/order-export", checkout: "/shop", steps: [{}] };
 // Every job applies to it.
-const PULL = { url: "https://github.com/acme/shop/pull/42", title: "Export orders", checks: "failed", review: "CHANGES_REQUESTED", unresolved: 1, conflicts: true };
+const PULL = { url: "https://github.com/acme/shop/pull/42", title: "Export orders",
+  checks: "failed", review: "CHANGES_REQUESTED", unresolved: 1, conflicts: true };
 
 // Id is the prompt's, and typed the text in its field. As when it is saved, an empty one means the default.
 export function exampleMessage(id, typed) {

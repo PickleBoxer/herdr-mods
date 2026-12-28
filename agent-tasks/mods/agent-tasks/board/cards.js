@@ -1,7 +1,8 @@
 // Joins the agents, Linear issues and pull requests of the same work into cards, and sorts them into the board's columns.
 // No Herdr imports, so node can test it.
 //
-// A card is { issue, pulls, agents, task }. Issue can be null. Task is the folder of the first agent's task, or null. Agents are the active ones, else the last idle one.
+// A card is { issue, pulls, agents, task }. Issue can be null. Task is the folder of the first agent's task, or null.
+// Agents are the active ones, else the last idle one.
 
 import { byLatest, byUrgency, isActive, urgencyOf } from "../shared/agent.js";
 import { isIssue, issueByKey, keysIn, kindOf, listedIssue, pullIssue } from "../shared/issues.js";
@@ -9,7 +10,9 @@ import { inTab, pullId, wantsPr } from "../shared/pulls.js";
 import { agentsOn, idleOn } from "../shared/task-agents.js";
 import { sourceKey } from "../shared/task-files.js";
 
-const COLUMNS = [["needs", "Needs you", "blocked"], ["progress", "In progress", "working"], ["review", "In review", "done"], ["todo", "Todo", "dim"]];
+const COLUMNS = [
+  ["needs", "Needs you", "blocked"], ["progress", "In progress", "working"], ["review", "In review", "done"], ["todo", "Todo", "dim"],
+];
 
 // Drops the status glyph that agents put before their title.
 const clean = (title) => (title ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").trim();
@@ -58,7 +61,8 @@ export function cardsOf({ agents, linear, pulls, tasks, checkouts, on }) {
   for (const issue of linear?.issues ?? []) if (kindOf(issue) !== "later") ofIssue(issue);
   for (const pull of pulls) if (!pull.requested) ofPull(pull);
 
-  const onTask = new Map([...idleOn(tasks, here), ...agentsOn(tasks, checkouts, here)].map(([dir, agent]) => [agent.address, tasks.find((x) => x.dir === dir)]));
+  const onTask = new Map([...idleOn(tasks, here), ...agentsOn(tasks, checkouts, here)]
+    .map(([dir, agent]) => [agent.address, tasks.find((x) => x.dir === dir)]));
   // What the agent was started on, then its task, then the branch in its folder. Two repos can have the same branch, so
   // that counts only for one pull request.
   const find = (agent) => {
@@ -90,7 +94,8 @@ export function cardsOf({ agents, linear, pulls, tasks, checkouts, on }) {
   return cards;
 }
 
-export const columns = (cards) => COLUMNS.map(([id, name, color]) => ({ id, name, color, cards: cards.filter((c) => columnOf(c) === id).toSorted(byOrder) }));
+export const columns = (cards) => COLUMNS.map(([id, name, color]) =>
+  ({ id, name, color, cards: cards.filter((c) => columnOf(c) === id).toSorted(byOrder) }));
 
 // The panel with a card's details and what to pick there, or null. The Linear panel lists only your open issues.
 export function detailsOf({ issue, pulls, task }, linear) {
@@ -101,4 +106,5 @@ export function detailsOf({ issue, pulls, task }, linear) {
 }
 
 // Whether a card offers to start an agent on its issue. With an agent or a pull request, the panels have the buttons.
-export const canBegin = ({ issue, pulls, agents }) => Boolean(issue) && !pulls.length && !agents.length && ["active", "todo"].includes(kindOf(issue));
+export const canBegin = ({ issue, pulls, agents }) =>
+  Boolean(issue) && !pulls.length && !agents.length && ["active", "todo"].includes(kindOf(issue));

@@ -67,6 +67,12 @@ export function detailButton(t, id, label, { tooltip, click, solid = false }) {
 
 // Glyph is the name of an icon, and optional.
 export function stateChip(color, text, glyph = null) {
-  return h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(color + "26").text_color(color).text_size(10.5).font_semibold()
+  return h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(color + "26").text_color(color)
+    .text_size(10.5).font_semibold()
     .when(Boolean(glyph), (el) => el.child(icon(glyph, 11).when(glyph === "spinner", (el) => el.spin(900)))).child(text);
+}
+
+export function branchName(t, id, branch) {
+  return h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
+    .child(div().id(id).min_w(0).truncate().tooltip(branch).child(branch));
 }

@@ -24,5 +24,6 @@ export function createIssueTask(view, cx, issue, tasks) {
 }
 
 export function startIssue(view, cx, issue, task) {
-  startAgent(view, cx, { space: activeSpace().id, on: shared("status.linear").on }, (known, settings) => startTab(task, known, settings, issue));
+  startAgent(view, cx, { space: activeSpace().id, on: shared("status.linear").on },
+    (known, settings) => startTab(task, known, settings, issue));
 }

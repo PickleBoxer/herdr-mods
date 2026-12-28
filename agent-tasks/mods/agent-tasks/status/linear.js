@@ -6,7 +6,9 @@ import { lastErrorOf, withDirenv } from "../shared/shell.js";
 
 const ISSUE = "id identifier previousIdentifiers title url branchName priority state { name type color }";
 const QUERY = `query ($ids: [ID!], $urls: [String!]) {
-  viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) { nodes { ${ISSUE} attachments(first: 10, filter: { sourceType: { eq: "github" } }) { nodes { url } } } pageInfo { hasNextPage } } }
+  viewer { assignedIssues(first: 100, filter: { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }) {
+    nodes { ${ISSUE} attachments(first: 10, filter: { sourceType: { eq: "github" } }) { nodes { url } } } pageInfo { hasNextPage }
+  } }
   issues(first: 200, includeArchived: true, filter: { id: { in: $ids } }) { nodes { ${ISSUE} } }
   attachments(first: 250, filter: { sourceType: { eq: "github" }, url: { in: $urls } }) { nodes { url issue { ${ISSUE} } } }
 }`;
@@ -27,7 +29,8 @@ export function linearArgs(ids = [], urls = []) {
 
 // Id is the key, such as ENG-123. Previous has the keys from before it moved to another team.
 const issue = ({ id, identifier, previousIdentifiers, title, url, branchName, priority, state }) =>
-  ({ id: identifier, uuid: id, previous: previousIdentifiers, title, url, branch: branchName, priority, state: state.name, type: state.type, color: state.color });
+  ({ id: identifier, uuid: id, previous: previousIdentifiers, title, url, branch: branchName, priority,
+    state: state.name, type: state.type, color: state.color });
 
 // Issues are your open ones, named the ones asked for by key, and attached { pull, url, issue } for each link to a pull
 // request: those asked for by address and those of your open issues. More is whether you have open issues beyond the
@@ -42,7 +45,8 @@ export function parseLinear({ code, stdout, stderr }) {
   if (error) return failed(error.extensions?.userPresentableMessage ?? error.message);
   const { nodes, pageInfo } = answer.data?.viewer?.assignedIssues ?? {};
   if (!nodes) return failed("Linear's answer has no issues");
-  const links = [...answer.data.attachments?.nodes ?? [], ...nodes.flatMap((x) => (x.attachments?.nodes ?? []).map(({ url }) => ({ url, issue: x })))];
+  const links = [...answer.data.attachments?.nodes ?? [],
+    ...nodes.flatMap((x) => (x.attachments?.nodes ?? []).map(({ url }) => ({ url, issue: x })))];
   return {
     key: true, error: null, issues: nodes.map(issue), named: (answer.data.issues?.nodes ?? []).map(issue),
     attached: links.map((x) => ({ pull: pullId(x.url), url: x.url, issue: issue(x.issue) })).filter((x) => x.pull),

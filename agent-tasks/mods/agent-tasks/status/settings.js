@@ -38,7 +38,8 @@ export function parseSettings(text) {
 // flags. Throws when the result can't be used.
 export function patched(text, { prompts, agent, flags, editBeforeStart }) {
   const file = read(text);
-  const merged = (old, change) => Object.fromEntries(Object.entries({ ...(isObject(old) ? old : {}), ...change }).filter(([, x]) => x !== null));
+  const merged = (old, change) => Object.fromEntries(Object.entries({ ...(isObject(old) ? old : {}), ...change })
+    .filter(([, x]) => x !== null));
   if (prompts) file.prompts = merged(file.prompts, prompts);
   if (flags) file.flags = merged(file.flags, flags);
   if (agent) file.agent = agent;
