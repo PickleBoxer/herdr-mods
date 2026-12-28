@@ -11,7 +11,7 @@ This repo is public. Do not put private names, company names, keys or real issue
 
 Before you write a helper, a UI part or a shell call, look for an existing one in this order:
 
-1. `agent-tasks/mods/agent-tasks/shared/`: this repo's helpers, mainly `herdr.js` and `ui.js`.
+1. `agent-tasks/mods/agent-tasks/shared/`: this repo's helpers, mainly `herdr.js`, `navigate.js`, `start-agent.js` and `ui.js`.
 2. `~/.config/herdr-app/herdr.d.ts`: every function of the `herdr` module. It is short, so read it whole.
 3. `herdr-app commands`: every command for `run()`, with its arguments. Search the output.
 4. `~/.config/herdr-app/gpui-kit.d.ts`: UI elements, styles and components. It is very long, so only search it.
