@@ -5,6 +5,7 @@
 //   isTaskName    whether a file name (without .md) can be a task name. Herdr's terminal names have the same rule
 //   parseTask     the task and a list of errors. Use the task only when there are none. maxLate is in minutes, and
 //                 the optional fields are null when they are not set
+//   setEnabled    the text of a file with its "enabled" field set to true or false, and nothing else changed
 //
 // No Herdr imports, so node can load it. It uses no node modules either, so the mod can load it too.
 
@@ -86,6 +87,15 @@ export function parseTask(text) {
 
   const { folder, schedule, enabled = false, permissions = null, deny = null, check = null, max_late: maxLate = null } = values;
   return { task: { folder, schedule, enabled, permissions, deny, check, maxLate, prompt }, errors };
+}
+
+export function setEnabled(text, enabled) {
+  const lines = text.split("\n");
+  const end = lines.findIndex((line, i) => i > 0 && line.trimEnd() === "---");
+  if (end < 0) return text;
+  const at = lines.findIndex((line, i) => i > 0 && i < end && /^enabled:/.test(line));
+  const line = `enabled: ${enabled}${lines[end].endsWith("\r") ? "\r" : ""}`;
+  return (at < 0 ? lines.toSpliced(end, 0, line) : lines.with(at, line)).join("\n");
 }
 
 // Returns null after an error, so that the field still counts as set.

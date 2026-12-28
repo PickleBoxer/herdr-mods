@@ -29,6 +29,7 @@ const label = command === "bootstrap" ? path.basename(plist, ".plist") : path.ba
 if (command === "list") console.log(["PID\\tStatus\\tLabel", ...Object.entries(jobs).map(([l, pid]) => pid + "\\t0\\t" + l)].join("\\n"));
 else if ((command === "bootstrap") === (label in jobs)) { console.error("wrong " + command); process.exit(5); }
 else if (command === "bootstrap") jobs[label] = "-";
+else if (command === "kickstart") fs.appendFileSync(__dirname + "/started", label + "\\n");
 else delete jobs[label];
 fs.writeFileSync(file, JSON.stringify(jobs));
 `;
@@ -59,6 +60,7 @@ export function fakeHome(t) {
     },
     hcCalls: () => lines("calls").map((line) => JSON.parse(line)),
     notifications: () => lines("notifications"),
+    startedJobs: () => lines("started"),
     loadedJobs: () => JSON.parse(readFileSync(join(bin, "jobs"), "utf8")),
     setJobs: (jobs) => writeFileSync(join(bin, "jobs"), JSON.stringify(jobs)),
     agentSchedule: (...args) => start(args),

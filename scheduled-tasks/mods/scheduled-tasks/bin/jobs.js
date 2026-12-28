@@ -1,9 +1,9 @@
 // The launchd jobs that start the tasks: one for each task, dev.agent-schedule.<name>.plist in ~/Library/LaunchAgents.
 // Other jobs are never changed. A running job isn't either, because removing it from launchd stops its runner.
 //
-//   syncJobs      makes the jobs match a list of { name, task, hash }, and removes the jobs of names that are not in
-//                 keep. Returns [name, what it did] for each one
-//   removeJobs    removes all jobs, and returns the same
+//   syncJobs            makes the jobs of a list of { name, task, hash } match it. Returns [name, what it did] for each
+//   removeJobsExcept    removes the jobs of all other names, and returns the same
+//   startJob            starts a task's job now. Throws when the job is missing, old or running
 
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readdirSync, rmSync } from "node:fs";
@@ -18,10 +18,10 @@ const RUNNING = "not updated, because it is running. Run sync again later";
 
 const jobFile = (name) => join(JOBS, `${PREFIX}${name}.plist`);
 
-export function syncJobs(tasks, keep, script) {
+export function syncJobs(tasks, script) {
   const hc = findProgram("hc");
   const loaded = loadedJobs();
-  const synced = tasks.map(({ name, task, hash }) => {
+  return tasks.map(({ name, task, hash }) => {
     const plist = jobPlist({ name, task, hash, script, hc });
     const before = readText(jobFile(name));
     if (before === plist && loaded.has(name)) return [name, "unchanged"];
@@ -31,12 +31,19 @@ export function syncJobs(tasks, keep, script) {
     launchctl("bootstrap", domain(), jobFile(name));
     return [name, before === null ? "added" : "updated"];
   });
-  return [...synced, ...removeExcept(keep, loaded)];
 }
 
-export const removeJobs = () => removeExcept([], loadedJobs());
+export function startJob(name, hash) {
+  const loaded = loadedJobs();
+  if (loaded.get(name)) throw new Error("it is already running");
+  if (!loaded.has(name) || !readText(jobFile(name))?.includes(hash)) {
+    throw new Error("the task file is new or changed. Run agent-schedule sync first");
+  }
+  launchctl("kickstart", `${domain()}/${PREFIX}${name}`);
+}
 
-function removeExcept(keep, loaded) {
+export function removeJobsExcept(keep) {
+  const loaded = loadedJobs();
   const files = unlessMissing(() => readdirSync(JOBS)) ?? [];
   const saved = files.filter((file) => file.startsWith(PREFIX) && file.endsWith(".plist")).map((file) => file.slice(PREFIX.length, -6));
   const extra = [...new Set([...saved, ...loaded.keys()])].filter((name) => !keep.includes(name)).sort();

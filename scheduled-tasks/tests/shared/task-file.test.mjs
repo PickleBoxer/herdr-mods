@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isTaskName, parseTask } from "../../mods/scheduled-tasks/shared/task-file.js";
+import { isTaskName, parseTask, setEnabled } from "../../mods/scheduled-tasks/shared/task-file.js";
 
 const file = (fields, prompt = "/example") => `---\n${fields}\n---\n${prompt}\n`;
 const NEEDED = "folder: ~/code/example\nschedule: manual";
@@ -74,4 +74,12 @@ test("reports everything that is missing", () => {
 test("task names", () => {
   assert.ok(["a", "morning-brief_2", "a".repeat(32)].every(isTaskName));
   assert.ok(!["", "A", "a.b", "../a", "a b", "a".repeat(33), "a\n"].some(isTaskName));
+});
+
+test("pausing changes only the enabled field", () => {
+  const prompt = "enabled: true\n---\n";
+  assert.equal(setEnabled(file("enabled: true\nfolder: /a", prompt), false), file("enabled: false\nfolder: /a", prompt));
+  assert.equal(setEnabled(file("folder: /a", prompt), true), file("folder: /a\nenabled: true", prompt));
+  assert.equal(setEnabled("---\r\nfolder: /a\r\n---\r\nx", true), "---\r\nfolder: /a\r\nenabled: true\r\n---\r\nx");
+  assert.equal(setEnabled("no fields", true), "no fields");
 });

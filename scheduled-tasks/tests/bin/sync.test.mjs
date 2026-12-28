@@ -92,7 +92,7 @@ test("a scheduled run of a changed file is skipped until the next sync", (t) => 
   assert.equal(scheduledRun("example", old).out, "example: skipped: the task file changed. Run agent-schedule sync");
   assert.deepEqual(hcCalls(), []);
   assert.match(agentSchedule("list", "example").out, /skipped .*the task file changed/);
-  writeTask("example", { prompt: "/other" });
+  writeTask("example", { prompt: "/other", fields: "enabled: true" });
   agentSchedule("sync");
   assert.match(scheduledRun("example", hash()).out, /example: finished$/);
 });

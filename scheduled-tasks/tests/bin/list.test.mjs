@@ -7,7 +7,7 @@ import { fakeHome } from "./fake-home.mjs";
 
 const DONE = { ended: true, reason: "status", status: "done", turn: 1 };
 const FINISHED = { ls: [{ terminals: [] }], run: [{ address: "t1" }], wait: [DONE] };
-const RUNNING = { status: "running", reason: null, started: "2026-01-02T08:00:00.000Z", ended: null, terminal: "t1", session: "s1", pid: 99_999_999 };
+const RUNNING = { status: "running", reason: null, started: "2026-01-02T08:00:00.000Z", ended: null, terminal: "t1", session: "s1", byHand: false, pid: 99_999_999 };
 const ENDED = { ...RUNNING, status: "finished", ended: "2026-01-02T08:02:26.000Z", pid: null };
 
 // A home with the task "example", and its saved status and history.
@@ -38,7 +38,7 @@ test("a finished run is saved with its times, terminal and session", (t) => {
   const { status, history } = saved();
   assert.deepEqual(history, [status]);
   const { started, ended, session, ...rest } = status;
-  assert.deepEqual(rest, { status: "finished", reason: null, terminal: "t1", pid: null });
+  assert.deepEqual(rest, { status: "finished", reason: null, terminal: "t1", byHand: true, pid: null });
   assert.ok(out.includes(session));
   assert.ok(new Date(started) <= new Date(ended));
 });
@@ -109,8 +109,8 @@ new      enabled  no runs yet` });
 test("lists the past runs of a task, the newest first, also after it was deleted", (t) => {
   const skipped = { ...ENDED, status: "skipped", reason: "the last run still works", started: "2026-01-03T08:00:00.000Z", ended: "2026-01-03T08:00:00.000Z", terminal: null, session: null };
   const { writeTask, agentSchedule } = setUp(t, { history: [ENDED, skipped] });
-  assert.equal(agentSchedule("list", "example").out, `2026-01-03 08:00  skipped   0s              the last run still works
-2026-01-02 08:00  finished  2m 26s  t1  s1`);
+  assert.equal(agentSchedule("list", "example").out, `2026-01-03 08:00  skipped   scheduled  0s              the last run still works
+2026-01-02 08:00  finished  scheduled  2m 26s  t1  s1`);
   writeTask("new");
   assert.equal(agentSchedule("list", "new").out, "new: no runs yet");
   assert.match(agentSchedule("list", "missing").err, /missing.md does not exist$/);

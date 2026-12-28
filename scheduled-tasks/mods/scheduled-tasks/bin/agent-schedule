@@ -3,14 +3,14 @@
 // The tasks are files in ~/.config/agent-schedule/tasks/, and shared/task-file.js reads their format.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { isTaskName, parseTask } from "../shared/task-file.js";
+import { isTaskName, parseTask, setEnabled } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
-import { removeJobs, syncJobs } from "./jobs.js";
+import { removeJobsExcept, startJob, syncJobs } from "./jobs.js";
 import { notify } from "./notify.js";
-import { addToHistory, isRunning, lastRun, pastRuns, saveRun } from "./run-state.js";
+import { addToHistory, clearStart, isRunning, lastRun, markStart, pastRuns, saveRun, takeStart } from "./run-state.js";
 import { runTask } from "./run-task.js";
 
 const USAGE = `usage: agent-schedule <command> [<name>]
@@ -18,17 +18,25 @@ const USAGE = `usage: agent-schedule <command> [<name>]
   list            show every task with its last status
   list <name>     show the past runs of a task, the newest first
   check <name>    validate a task file without running it
+  start <name>    run a task now in the background, also a paused one
   run <name>      run a task now, and wait until Claude is done
+  enable <name>   run a task on its schedule, and sync it
+  disable <name>  pause a task, and sync it
   sync            make the launchd jobs match the task files. A changed file does not run before this
   uninstall       remove all launchd jobs, and keep the task files`;
 const TASKS = join(homedir(), ".config/agent-schedule/tasks");
+const SCRIPT = realpathSync(process.argv[1]);
 
 const now = () => new Date().toISOString();
 
 // Swedish dates are 2026-01-31 08:00.
 const localTime = (iso) => new Date(iso).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
 
-const COMMANDS = { check, list, run, sync, uninstall };
+const COMMANDS = {
+  check, list, run, start, sync, uninstall,
+  enable: (name) => pauseOrResume(name, true),
+  disable: (name) => pauseOrResume(name, false),
+};
 // How many arguments a command can have. The others need one.
 const ARGUMENTS = { list: [0, 1], sync: [0], uninstall: [0] };
 
@@ -51,7 +59,8 @@ function list(name) {
   if (!exists && !runs.length) return fail(name, errors);
   if (!runs.length) return console.log(`${name}: no runs yet`);
   printTable(runs.map((run) =>
-    [localTime(run.started), run.status, duration(run), run.terminal ?? "", run.session ?? "", run.reason ?? ""]));
+    [localTime(run.started), run.status, run.byHand ? "by hand" : "scheduled", duration(run), run.terminal ?? "",
+      run.session ?? "", run.reason ?? ""]));
 }
 
 const taskNames = () =>
@@ -73,16 +82,43 @@ function listTasks() {
 function sync() {
   const tasks = taskNames().map((name) => ({ name, ...readTask(name) }));
   const good = tasks.filter(({ errors }) => !errors.length);
-  const done = syncJobs(good, tasks.map(({ name }) => name), realpathSync(process.argv[1]));
+  const done = [...syncJobs(good, SCRIPT), ...removeJobsExcept(tasks.map(({ name }) => name))];
   if (done.length) printTable(done);
   for (const { name, errors } of tasks) if (errors.length) fail(name, errors);
   if (!tasks.length && !done.length) console.log(`no tasks in ${TASKS}`);
 }
 
 function uninstall() {
-  const done = removeJobs();
+  const done = removeJobsExcept([]);
   if (done.length) printTable(done);
   else console.log("no launchd jobs");
+}
+
+function start(name) {
+  const { hash, errors } = readTask(name);
+  if (errors.length) return fail(name, errors);
+  if (isRunning(name)) return fail(name, ["it is already running"]);
+  markStart(name);
+  try {
+    startJob(name, hash);
+  } catch (e) {
+    clearStart(name);
+    return fail(name, [e.message]);
+  }
+  console.log(`${name}: started`);
+}
+
+// Pausing also works for a broken task, but enabling does not.
+function pauseOrResume(name, enabled) {
+  const { exists, errors } = readTask(name);
+  if (!exists || (enabled && errors.length)) return fail(name, errors);
+  const file = join(TASKS, `${name}.md`);
+  // Written in place, because the file can be a symlink.
+  writeFileSync(file, setEnabled(readText(file), enabled));
+  const changed = readTask(name);
+  if (changed.errors.length) return fail(name, changed.errors);
+  const [[, done]] = syncJobs([{ name, ...changed }], SCRIPT);
+  console.log(`${name}: ${enabled ? "enabled" : "paused"}, job ${done}`);
 }
 
 function printTable(rows) {
@@ -99,18 +135,24 @@ function duration({ started, ended }) {
 async function run(name) {
   const { exists, task, hash, errors } = readTask(name);
   if (!exists) return fail(name, errors);
-  let record = { status: "running", reason: null, started: now(), ended: null, terminal: null, session: null, pid: process.pid };
+  // The launchd job gives a hash, also after "start". A person who uses "run" does not.
+  const byHand = approvedHash === undefined || takeStart(name);
+  let record = { status: "running", reason: null, started: now(), ended: null, terminal: null, session: null, byHand, pid: process.pid };
   const end = (result) => ({ ...record, ...result, ended: now(), pid: null });
+  const skip = (reason) => {
+    const skipped = { status: "skipped", reason };
+    saveRun(name, end(skipped));
+    printResult(name, skipped);
+  };
   if (isRunning(name)) {
     const skipped = { status: "skipped", reason: "the last run still works" };
     addToHistory(name, end(skipped));
     return printResult(name, skipped);
   }
   if (approvedHash !== undefined && approvedHash !== hash) {
-    const skipped = { status: "skipped", reason: "the task file changed. Run agent-schedule sync" };
-    saveRun(name, end(skipped));
-    return printResult(name, skipped);
+    return skip("the task file changed. Run agent-schedule sync");
   }
+  if (!byHand && task?.enabled === false && !errors.length) return skip("the task is paused");
   // Not built yet. Ignoring them would run a task that should not run.
   if (task && task.check !== null) errors.push("check: run does not support this yet");
   if (task && task.maxLate !== null) errors.push("max_late: run does not support this yet");

@@ -2,25 +2,32 @@
 //   <name>.json             the current or last run
 //   <name>.history.jsonl    the last 50 runs that ended or were skipped, the newest last
 //
-// A run is { status, reason, started, ended, terminal, session, pid }. Status is "running", "needs you",
-// "finished", "skipped" or "failed". The times are ISO strings. Pid is the runner's process, and null after the run.
+// A run is { status, reason, started, ended, terminal, session, byHand, pid }. Status is "running", "needs
+// you", "finished", "skipped" or "failed". The times are ISO strings. Pid is the runner's process, and null after the run.
 //
 //   lastRun         the current or last run, or null. It is "failed" when its runner died
 //   pastRuns        all known runs, the newest first
 //   saveRun         writes the task's status, and also its history when the run ended
 //   addToHistory    for a run that is skipped while the last one works, because the status file belongs to that one
 //   isRunning       whether the task's runner is alive
+//   markStart       leaves a note that the next run of the launchd job is started by hand, in <name>.start
+//   clearStart      removes the note
+//   takeStart       removes the note, and returns whether it was there and is less than a minute old. An old one is
+//                   left over from a start that failed, and must not turn a scheduled run into one by hand
 
 import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readText, writeText } from "./files.js";
 
 const STATE = join(homedir(), ".local/state/agent-schedule");
 const KEEP = 50;
+const START_AGE = 60_000;
 
 const statusFile = (name) => join(STATE, `${name}.json`);
 const historyFile = (name) => join(STATE, `${name}.history.jsonl`);
+const startFile = (name) => join(STATE, `${name}.start`);
 
 function readStatus(name) {
   const text = readText(statusFile(name));
@@ -64,4 +71,18 @@ export function saveRun(name, run) {
 export function addToHistory(name, run) {
   const runs = [...readHistory(name), run].slice(-KEEP);
   writeText(historyFile(name), runs.map((r) => `${JSON.stringify(r)}\n`).join(""));
+}
+
+export function markStart(name) {
+  writeText(startFile(name), new Date().toISOString());
+}
+
+export function clearStart(name) {
+  rmSync(startFile(name), { force: true });
+}
+
+export function takeStart(name) {
+  const time = readText(startFile(name));
+  clearStart(name);
+  return time !== null && Date.now() - new Date(time) < START_AGE;
 }
