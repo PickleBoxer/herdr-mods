@@ -5,11 +5,12 @@ import { v_flex, h_flex, Button, InputState } from "gpui-base";
 import { exec, notify, shared, spaces, theme } from "herdr";
 import { FolderTasks } from "../shared/folder-tasks.js";
 import { allAgents, everyWhileVisible, goToAgent, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { stateColor } from "../shared/issues.js";
 import { listed } from "../shared/pulls.js";
 import { startLabel, startTab } from "../shared/task-agents.js";
 import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
 import { CREATE, issueTask, newTask } from "./create-task.js";
-import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor, taskAgents } from "./list.js";
+import { filtered, grouped, issueAgent, pullMark, shownIssue, taskAgents } from "./list.js";
 
 const POLL = 10_000;
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };

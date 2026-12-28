@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filtered, grouped, issueAgent, issuePull, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor, taskAgents } from "../../mods/agent-tasks/linear/list.js";
+import { filtered, grouped, issueAgent, issuePull, pullMark, shownIssue, sorted, startsOpen, taskAgents } from "../../mods/agent-tasks/linear/list.js";
+import { kindOf, stateColor } from "../../mods/agent-tasks/shared/issues.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);

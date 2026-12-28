@@ -2,23 +2,10 @@
 // No Herdr imports, so node can test it.
 
 import { mostUrgent } from "../shared/agent.js";
-import { isIssue, pullIssue } from "../shared/issues.js";
+import { isIssue, kindOf, pullIssue } from "../shared/issues.js";
 import { pullId, status } from "../shared/pulls.js";
 import { agentsOn, idleOn } from "../shared/task-agents.js";
 import { sourceKey } from "../shared/task-files.js";
-
-export function kindOf({ state, type }) {
-  if (type === "started") return /block/i.test(state) ? "blocked" : /review/i.test(state) ? "review" : "active";
-  return type === "unstarted" ? "todo" : "later";
-}
-
-const APP_COLORS = {
-  "#bec2c8": "#959597", "#e2e2e2": "#959597", "#95a2b3": "#959597", "#f2c94c": "#f0bf00", "#4cb782": "#41ba56", "#26b5ce": "#00b8cc",
-  "#eb5757": "#f34e52", "#fc7840": "#f88a3e",
-};
-
-// Shared state outlives an update, so an issue can miss its color until the next read.
-export const stateColor = ({ color }) => APP_COLORS[color?.toLowerCase()] ?? color ?? "#959597";
 
 // Those with something to do now start unfolded.
 export const startsOpen = (issue) => ["active", "review", "todo"].includes(kindOf(issue));

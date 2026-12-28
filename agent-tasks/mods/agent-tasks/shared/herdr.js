@@ -18,8 +18,9 @@ export function allAgents() {
   const all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
   return agents().map(({ address, status, since, pane, space_name, tab_name, pane_name, title, program }) => {
     const { task = null, issue = null, pull = null } = terms.get(address)?.labels ?? {};
+    const at = all.find((p) => p.pane === pane);
     return { address, status, since, on: address.includes("/") ? address.split("/")[0] : null, task, issue, pull,
-      cwd: all.find((p) => p.pane === pane)?.cwd ?? null, space: space_name, tab: tab_name, name: pane_name, title, program };
+      cwd: at?.cwd ?? null, branch: at?.branch ?? null, space: space_name, tab: tab_name, name: pane_name, title, program };
   });
 }
 

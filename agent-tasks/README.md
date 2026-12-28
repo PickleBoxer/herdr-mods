@@ -25,7 +25,7 @@ To update, run `git -C herdr-mods pull` and copy the files again. If an agent in
 
 The mods `agent-settings`, `linear`, `pulls` and `status` are now part of `agent-tasks`. If you installed them before, delete those four folders from `~/.config/herdr-app/mods/`.
 
-Click **Tasks** at the top right to open the panel, and **Board** at the top left to see [all your active agents](#see-all-agents-on-the-board).
+Click **Tasks** at the top right to open the panel, and **Board** at the top left to see [all your work](#see-all-work-on-the-board).
 
 ### Keep your own layout
 
@@ -37,16 +37,22 @@ Copy `mods/agent-tasks`, then open the panel in one of these ways:
 
 Pull requests, **Fix CI** and the Linear and PRs panels also need the `status` view. It draws nothing, but it only runs in a layout that shows it. Add it as a small block, at the bottom for example: `{ "id": "status", "type": "block", "size": { "px": 8 }, "content": { "mod": "agent-tasks", "props": { "panel": "status" } } }`. The Linear and PRs panels are blocks with `linear` and `pulls` as the `panel`.
 
-## See all agents on the board
+## See all work on the board
 
-Click **Board** before the tabs. It shows in place of the terminals, with a card for each active agent of all spaces. The tabs and side panels stay as they are.
+Click **Board** before the tabs. It shows in place of the terminals, with a card per piece of work. The tabs and side panels stay as they are.
 
-| Column | Agents |
+| Column | Work |
 |---|---|
-| **Needs you** | Those that wait for you, then the finished ones you haven't looked at |
-| **In progress** | Those that work |
+| **Needs you** | With an agent that waits for you, or a finished one you haven't looked at |
+| **In progress** | With a working agent. Also your started issues, the blocked ones last, and draft pull requests without one |
+| **In review** | Your other open pull requests, and issues in a review state |
+| **Todo** | Your unstarted issues, the urgent ones first. No backlog or triage |
 
-Idle agents have no card. The red number on **Board** counts only the agents that wait for you, not the finished ones.
+An agent, its Linear issue and its pull request are one card. An agent belongs to the issue or pull request it was started on, else to that of its [task](#set-up-your-agents), else to the pull request of its branch, else to the issue whose key is in its branch. When two of your pull requests have the same branch, that branch doesn't count.
+
+Agents come from all spaces. Issues need a [Linear key](#set-up-linear) and pull requests need `gh`, both of the focused pane's folder, so they change with the focus. Unlike in the PRs panel, the pull requests are those of all repos of that account, without the ones that request your review.
+
+An idle agent shows only on the card of an issue or pull request. The red number on **Board** counts only the agents that wait for you, not the finished ones.
 
 To go back, click **Terminals**, any tab, or **Open** on a card. The board also closes when another pane gets the focus, such as after a click on another agent in the sidebar. A click there on the agent that already has the focus does nothing, because Herdr doesn't tell mods about it.
 
