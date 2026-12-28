@@ -8,7 +8,7 @@ exec ${gh}`;
 
 // Prints a part after each \x1d for every repo that can have the pull request of branch $1: "folder <path>", its git
 // config, then after each \x1e an answer of gh. A workspace folder can hold several repos. Skips those inside when the
-// folder's own repo knows the branch, and inside the home folder, as in pulls/checkouts.js. gh can name a local
+// folder's own repo knows the branch, and inside the home folder, as in shared/pull-checkouts.js. gh can name a local
 // branch owner/name, so it also asks for the name that it tracks.
 // Not "gh pr view" without a number: its match changes with git's push.default, and it fails during a rebase.
 const BRANCH = String.raw`

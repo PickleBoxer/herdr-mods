@@ -59,7 +59,7 @@ const STACK = "main-stack";
 export const panelShown = (panel) => shownIn(layout(), panel) === true;
 
 // The focused pane gets the keyboard back from the board.
-export function showTerminals() {
+function showTerminals() {
   if (!panelShown("board")) return;
   run("layout.select", { stack: STACK, child: "main" });
   const pane = focused()?.pane;

@@ -1,5 +1,5 @@
 // Reads agents' task folders for the Tasks panel. Agents write them (pickle's
-// skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one for a Linear issue (linear/create-task.js) and can move a done one to the Trash (tasks/trash.js). They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
+// skills/planning-and-task-breakdown/references/task-files.md defines the format); the panels read them, can create one for a Linear issue (create-task.js) and can move a done one to the Trash (tasks/trash.js). They live in <repo>/.agents/tasks/<slug>/, in every worktree, kept out of git:
 //   todo.md    title, "Source:", "Branch:", the steps ("## Task N" blocks or checkboxes), and "## Notes":
 //              "Decision:", "Deviation:", "Assumption:" and "Not done:" lines
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
@@ -21,7 +21,7 @@ import { wantsPr } from "./pulls.js";
 
 // Records start with \x1e and a letter: C the current checkout, W, B and G a checkout as in checkouts.js, T a todo.md,
 // M when it was last changed, and P its plan.md. The checkouts of the repos directly inside come last, without their
-// tasks: an agent on a task of a workspace folder often works in one. Skips the home folder, as in pulls/checkouts.js.
+// tasks: an agent on a task of a workspace folder often works in one. Skips the home folder, as in pull-checkouts.js.
 export const SCRIPT = String.raw`${WORKTREES}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 3
 printf '\036C%s\n' "$top"
