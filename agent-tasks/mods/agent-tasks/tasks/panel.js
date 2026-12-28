@@ -3,10 +3,10 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, agents, checking, exec, hc, notify, run, setShared, settings, shared, terminals, theme } from "herdr";
+import { spaces, checking, exec, hc, notify, run, setShared, settings, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { parseWorktrees } from "../shared/checkouts.js";
-import { everyWhileVisible, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
+import { allAgents, everyWhileVisible, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
 import { isDue } from "../shared/show.js";
@@ -38,11 +38,8 @@ const prFolder = (task) => shared("status.github")?.[prKey(task)]?.folder ?? nul
 const changesKey = (task) => JSON.stringify(["changes", location().on, task.checkout, task.branch, prFolder(task)]);
 
 function agentsHere() {
-  const { on } = location(), all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
-  return agents().filter((a) => (a.address.includes("/") ? a.address.split("/")[0] : null) === on)
-    .map((a) => ({ address: a.address, status: a.status, since: a.since,
-      task: terms.get(a.address)?.labels?.task ?? null, pull: terms.get(a.address)?.labels?.pull ?? null,
-      cwd: all.find((p) => p.pane === a.pane)?.cwd ?? null }));
+  const { on } = location();
+  return allAgents().filter((a) => a.on === on);
 }
 
 export default class Tasks {

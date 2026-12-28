@@ -128,7 +128,7 @@ For one repo, add it to the repo's `CLAUDE.md` or `AGENTS.md` instead.
 
 The panels label the agents they start with their task. An agent that you start yourself shows on a task only when its folder is on the task's `Branch:`, so never on `main`. This hook labels the agent with the task's folder when it changes a `todo.md`, also one in another worktree. So an agent on `main` shows on its task after the first change.
 
-When `Source:` has a Linear issue, the Linear panel then shows the agent on it too. It needs `jq`.
+When `Source:` has a Linear issue, the Linear panel shows the agent on it too, while the focused folder's repo has the task. The hook needs `jq`.
 
 ```sh
 mkdir -p ~/.claude/hooks

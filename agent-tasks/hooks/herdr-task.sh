@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Labels this Herdr terminal with the folder of the task that Claude Code works on, and with the task's Linear issue, so
-# the panels show this agent on them. Does nothing outside a Herdr terminal. Needs jq and git. Runs after Edit, Write and
-# Bash: the task is the one whose todo.md the tool just changed. Naming a task isn't enough, because agents also read
-# other tasks' files.
+# Labels this Herdr terminal with the folder of the task that Claude Code works on, so the panels show this agent on the
+# task and its Linear issue. Does nothing outside a Herdr terminal. Needs jq and git. Runs after Edit, Write and Bash: the
+# task is the one whose todo.md the tool just changed. Naming a task isn't enough, because agents also read other tasks'
+# files.
 #
 # Install: copy this file to ~/.claude/hooks/ and add this to ~/.claude/settings.json. If you already have a PostToolUse
 # list, add only the object inside it.
@@ -43,29 +43,13 @@ folders() {
     done
 }
 
-# The Linear key in the "Source:" of the todo.md $1, as sourceKey in shared/task-files.js finds it.
-issue_key() {
-    local source url="" key=""
-    source="$(grep -im1 '^Source:' "$1" | sed 's/^[^:]*:[[:space:]]*//')"
-    [[ "$source" =~ [Hh][Tt][Tt][Pp][Ss]?://[^[:space:]\)\>]+ ]] && url="${BASH_REMATCH[0]}"
-    # Another tracker's keys can look the same.
-    [[ -z "$url" || "$url" =~ ^[Hh][Tt][Tt][Pp][Ss]?://[Ll][Ii][Nn][Ee][Aa][Rr]\.[Aa][Pp][Pp]/ ]] || return
-    if [[ "$url" =~ /issue/([A-Za-z][A-Za-z0-9]*-[0-9]+) ]]; then key="${BASH_REMATCH[1]}"
-    elif [[ "$(sed 's/^[[*`]*//' <<<"$source")" =~ ^([A-Za-z][A-Za-z0-9]*-[0-9]+)([^A-Za-z0-9_]|$) ]]; then key="${BASH_REMATCH[1]}"; fi
-    tr '[:lower:]' '[:upper:]' <<<"$key"
-}
-
 # Labels the terminal with the task folder $1. The full folder, because worktrees can have tasks with the same name.
+# After another task it clears the labels that a panel set for that one. Without a task before, a panel can be setting
+# its labels right now, so leave those.
 label() {
-    local before key labels=("task=$1")
+    local before labels=("task=$1")
     before="$(hc get "$HC_TERMINAL_ID" --json 2>/dev/null | jq -r '.labels.task // empty' 2>/dev/null)"
-    key="$(issue_key "$1/todo.md")"
-    [ -n "$key" ] && labels+=("issue=$key")
-    # Without a task before, a panel can be setting its labels right now, so leave those.
-    if [ -n "$before" ] && [ "${before%/}" != "$1" ]; then
-        [ -n "$key" ] || labels+=("issue=")
-        labels+=("pull=")
-    fi
+    [ -n "$before" ] && [ "${before%/}" != "$1" ] && labels+=("issue=" "pull=")
     hc label "$HC_TERMINAL_ID" "${labels[@]}" >/dev/null 2>&1
 }
 

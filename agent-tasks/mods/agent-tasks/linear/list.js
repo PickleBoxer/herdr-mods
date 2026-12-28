@@ -4,6 +4,8 @@
 import { mostUrgent } from "../shared/agent.js";
 import { isIssue, pullIssue } from "../shared/issues.js";
 import { pullId, status } from "../shared/pulls.js";
+import { agentsOn, idleOn } from "../shared/task-agents.js";
+import { sourceKey } from "../shared/task-files.js";
 
 export function kindOf({ state, type }) {
   if (type === "started") return /block/i.test(state) ? "blocked" : /review/i.test(state) ? "review" : "active";
@@ -65,5 +67,12 @@ export function pullMark(issue, pulls, data) {
   return pull && { ...pull, number: `#${pull.name.split("#")[1]}`, text, color };
 }
 
-// Agents are { address, status, since, issue }, with issue the terminal's "issue" label.
-export const issueAgent = (issue, agents) => mostUrgent(agents.filter((a) => isIssue(issue, a.issue)));
+// The agents on tasks, each as { key, agent }, with key the issue that the task names.
+export function taskAgents(tasks, checkouts, agents) {
+  const active = agentsOn(tasks, checkouts, agents), idle = idleOn(tasks, agents);
+  return tasks.map(({ dir, source }) => ({ key: sourceKey(source), agent: active.get(dir) ?? idle.get(dir) })).filter((x) => x.agent);
+}
+
+// Agents have the terminal's "issue" label as issue. OnTasks is from taskAgents.
+export const issueAgent = (issue, agents, onTasks = []) => mostUrgent([
+  ...agents.filter((a) => isIssue(issue, a.issue)), ...onTasks.filter((x) => isIssue(issue, x.key)).map((x) => x.agent)]);

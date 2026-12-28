@@ -1,6 +1,6 @@
 // What several views do through Herdr.
 
-import { appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
+import { agents, appHome, checking, exec, focused, hc, knownAgents, layout, notify, openOverlay, panes, props, run, setShared, shared, spaces, terminals, window } from "herdr";
 import { listedIssue } from "./issues.js";
 import { listed } from "./pulls.js";
 import { shownIn, stepsTo } from "./show.js";
@@ -11,6 +11,16 @@ export function location() {
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+}
+
+// On every machine, with the terminal's labels task, issue and pull. An agent without a pane has no cwd.
+export function allAgents() {
+  const all = panes(), terms = new Map(terminals().map((x) => [x.address, x]));
+  return agents().map(({ address, status, since, pane }) => {
+    const { task = null, issue = null, pull = null } = terms.get(address)?.labels ?? {};
+    return { address, status, since, on: address.includes("/") ? address.split("/")[0] : null, task, issue, pull,
+      cwd: all.find((p) => p.pane === pane)?.cwd ?? null };
+  });
 }
 
 // Panes() doesn't say which panel a pane has, so any pane of this mod in the shown tab counts.

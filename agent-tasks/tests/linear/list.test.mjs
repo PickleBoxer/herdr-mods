@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filtered, grouped, issueAgent, issuePull, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor } from "../../mods/agent-tasks/linear/list.js";
+import { filtered, grouped, issueAgent, issuePull, kindOf, pullMark, shownIssue, sorted, startsOpen, stateColor, taskAgents } from "../../mods/agent-tasks/linear/list.js";
 
 const issue = (id, state, type, priority = 0, title = "") => ({ id, uuid: `u-${id}`, previous: [], state, type, priority, title });
 const ids = (list) => list.map((x) => x.id);
@@ -91,4 +91,19 @@ test("the agent on an issue: by its label, the most urgent first", () => {
   assert.equal(issueAgent(issue, agents.slice(2)), null);
   // Agents from before the UUID have the key, and the issue can have moved to another team since.
   for (const old of ["ENG-1", "OLD-9"]) assert.equal(issueAgent(issue, [agent("5", old, "idle")])?.address, "5", old);
+});
+
+test("the agent on an issue: also the one on a task that names it in Source:, idle ones included", () => {
+  const issue = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"] }, other = { id: "ENG-2", uuid: "u-2", previous: [] };
+  const task = (slug, source, more) => ({ dir: `/r/.agents/tasks/${slug}`, source, status: "in-progress", branch: "main", ownBranch: false, updated: 1, ...more });
+  const agent = (address, status, more) => ({ address, status, since: 2, cwd: "/r", task: null, pull: null, ...more });
+  const tasks = [task("a", "ENG-1"), task("b", "OLD-9", { branch: "ana/b", ownBranch: true }), task("c", "ENG-2"), task("d", null)];
+  const checkouts = [{ path: "/r", branch: "main" }, { path: "/r/shop", branch: "ana/b" }];
+  const on = (issue, ...agents) => issueAgent(issue, agents, taskAgents(tasks, checkouts, agents))?.address ?? null;
+  const labelled = agent("t1", "idle", { task: tasks[0].dir }), byBranch = agent("t2", "working", { cwd: "/r/shop" });
+  assert.equal(on(issue, labelled), "t1");
+  assert.equal(on(issue, byBranch), "t2", "by the task's branch, with an old key");
+  assert.equal(on(issue, labelled, byBranch), "t2", "the most urgent of several tasks");
+  assert.equal(on(other, labelled, byBranch), null);
+  assert.equal(on(issue, agent("t3", "working", { task: tasks[3].dir })), null, "a task without an issue");
 });

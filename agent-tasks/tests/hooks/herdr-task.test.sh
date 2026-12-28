@@ -64,30 +64,17 @@ check "a file in another worktree" "label t7 task=$base/my tree/.agents/tasks/th
 check "a command in another worktree, with the same folder name here" "label t7 task=$base/my tree/.agents/tasks/mine" '{"command":"cd \"../my tree\" && echo x >> .agents/tasks/mine/todo.md"}'
 check "a file in another repo" "label t7 task=$base/else/.agents/tasks/away" "{\"file_path\":\"$base/else/.agents/tasks/away/todo.md\"}"
 
-# The issue and pull labels.
+# The labels that a panel set.
 folder="$base/repo/.agents/tasks/mine"
 edit="{\"file_path\":\"$folder/todo.md\"}"
-source_is() { task mine 0 repo "$1"; }
 before() { jq -n --arg task "$1" '{labels: {task: $task, issue: "u-1", pull: "acme/shop#4"}}' >"$base/terminal"; }
 
-source_is "ENG-12 (https://linear.app/acme/issue/ENG-12)"
-check "an issue with its address" "label t7 task=$folder issue=ENG-12" "$edit"
-source_is "[the export](https://linear.app/acme/issue/eng-12/order-export)"
-check "an issue's address only" "label t7 task=$folder issue=ENG-12" "$edit"
-source_is '**`ENG-12`**'
-check "an issue's key only" "label t7 task=$folder issue=ENG-12" "$edit"
-source_is "SHOP-3 (https://acme.atlassian.net/browse/SHOP-3)"
-check "another tracker's issue" "label t7 task=$folder" "$edit"
-source_is "a talk with Ana about utf-8"
-check "a source without an issue" "label t7 task=$folder" "$edit"
+task mine 0 repo "ENG-12 (https://linear.app/acme/issue/ENG-12)"
+check "a task with an issue" "label t7 task=$folder" "$edit"
 before "$base/repo/.agents/tasks/other"
-check "from another task to one without an issue" "label t7 task=$folder issue= pull=" "$edit"
+check "from another task" "label t7 task=$folder issue= pull=" "$edit"
 before "$folder"
 check "the same task again" "label t7 task=$folder" "$edit"
-source_is "ENG-12"
-before "$base/repo/.agents/tasks/other"
-check "from another task to one with an issue" "label t7 task=$folder issue=ENG-12 pull=" "$edit"
 echo "no JSON" >"$base/terminal"
-check "when hc can't say the labels" "label t7 task=$folder issue=ENG-12" "$edit"
-
+check "when hc can't say the labels" "label t7 task=$folder" "$edit"
 exit $failed

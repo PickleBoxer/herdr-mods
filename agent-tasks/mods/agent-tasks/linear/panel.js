@@ -2,23 +2,17 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Button, InputState } from "gpui-base";
-import { agents, exec, notify, run, shared, spaces, terminals, theme } from "herdr";
+import { exec, notify, run, shared, spaces, theme } from "herdr";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { everyWhileVisible, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { allAgents, everyWhileVisible, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
 import { listed } from "../shared/pulls.js";
 import { startLabel, startTab } from "../shared/task-agents.js";
 import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
 import { CREATE, issueTask, newTask } from "./create-task.js";
-import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor } from "./list.js";
+import { filtered, grouped, issueAgent, pullMark, shownIssue, stateColor, taskAgents } from "./list.js";
 
 const POLL = 10_000;
 const PRIORITY = { 1: "Urgent", 2: "High", 3: "Medium", 4: "Low" };
-
-// On every machine, because an issue belongs to none.
-function labelledAgents() {
-  const terms = new Map(terminals().map((x) => [x.address, x]));
-  return agents().map((a) => ({ address: a.address, status: a.status, since: a.since, issue: terms.get(a.address)?.labels?.issue }));
-}
 
 export default class Linear {
   init(cx) {
@@ -34,6 +28,13 @@ export default class Linear {
   }
 
   data() { return shared("status.linear"); }
+
+  // Labels count on every machine, because an issue belongs to none. Tasks are on the machine of their folder.
+  agentsOnIssues() {
+    const all = allAgents(), on = this.data()?.on ?? null;
+    const onTasks = taskAgents(this.tasks.list() ?? [], this.tasks.checkouts, all.filter((a) => a.on === on));
+    return (issue) => issueAgent(issue, all, onTasks);
+  }
 
   // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
   canStart() { return spaces().some((s) => s.active && s.machine === this.data()?.on); }
@@ -69,8 +70,8 @@ export default class Linear {
     return agentChip(t, Button.new(`issue-agent-${issue.id}`).flex().cursor_pointer().tooltip("Go to the agent"), agent);
   }
 
-  issue(t, issue, shown, pulls, all) {
-    const pull = pullMark(issue, pulls, this.data()), agent = issueAgent(issue, all);
+  issue(t, issue, shown, pulls, agent) {
+    const pull = pullMark(issue, pulls, this.data());
     return h_flex().id(`issue-${issue.id}`).h(30).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer()
       .when(shown, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).tooltip(issue.title)
       .on_click((_e, cx) => { this.picked = shown ? null : issue.uuid; cx.notify(); })
@@ -82,8 +83,8 @@ export default class Linear {
       .when(Boolean(agent) && agent.status !== "idle", (el) => el.child(this.agentMark(t, issue, agent)));
   }
 
-  details(t, issue) {
-    const agent = issueAgent(issue, labelledAgents()), tasks = this.tasks.list(), task = issueTask(issue, tasks ?? []);
+  details(t, issue, agent) {
+    const tasks = this.tasks.list(), task = issueTask(issue, tasks ?? []);
     const pull = pullMark(issue, listed(shared("status.pulls")), this.data());
     const can = task ? this.canStart() : Boolean(tasks);
     const tip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
@@ -127,7 +128,7 @@ export default class Linear {
     });
     const t = theme(), data = this.data(), issues = data?.issues ?? [];
     const text = this.input.value(), list = filtered(issues, text), groups = grouped(list, this.folds, text), shown = shownIssue(groups, this.picked);
-    const pulls = listed(shared("status.pulls")), all = labelledAgents();
+    const pulls = listed(shared("status.pulls")), agentOf = this.agentsOnIssues();
     const message = !data ? "Loading issues…" : !data.key ? "No LINEAR_API_KEY in this folder"
       : data.error ? null : !issues.length ? "No open issues assigned to you" : !list.length ? "No matching issues" : null;
     return v_flex().id("linear").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
@@ -136,10 +137,10 @@ export default class Linear {
       .child(v_flex().id("issue-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
         .when(Boolean(data?.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked).child(`Cannot read Linear: ${data.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message)))
-        .children(groups.flatMap((g) => [this.heading(t, g), ...(g.open ? g.issues.map((x) => this.issue(t, x, x === shown, pulls, all)) : [])]))
+        .children(groups.flatMap((g) => [this.heading(t, g), ...(g.open ? g.issues.map((x) => this.issue(t, x, x === shown, pulls, agentOf(x))) : [])]))
         // Also without a match: the issue can be among those left out.
         .when(Boolean(data?.more), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.dim)
           .child(`You have more open issues. Only ${issues.length} are read, and the filter only searches those.`))))
-      .when(Boolean(shown), (el) => el.child(this.details(t, shown)));
+      .when(Boolean(shown), (el) => el.child(this.details(t, shown, agentOf(shown))));
   }
 }
