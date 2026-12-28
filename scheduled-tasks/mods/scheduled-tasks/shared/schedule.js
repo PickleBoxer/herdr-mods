@@ -1,0 +1,30 @@
+// Works with the schedule of a task, as parseTask in task-file.js returns it. All times are in this computer's time zone.
+//
+//   minutesLate    how many minutes ago the schedule's last time was. 0 for a manual one, which has no times
+//
+// No Herdr imports, so node can load it.
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+export function minutesLate(schedule, now) {
+  // launchd could start a job slightly early. Without the extra minute, that would count from the time before.
+  const last = lastTime(schedule, new Date(now.getTime() + MINUTE));
+  return last ? Math.max(0, Math.floor((now - last) / MINUTE)) : 0;
+}
+
+function lastTime({ type, days, hour, minute }, now) {
+  if (type === "manual") return null;
+  if (type === "hourly") {
+    const time = new Date(now);
+    time.setMinutes(minute, 0, 0);
+    return time > now ? new Date(time - HOUR) : time;
+  }
+  // Goes back by date and not by 24 hours, because a day with a clock change is shorter or longer. The same weekday last
+  // week is 7 days ago.
+  for (let ago = 0; ago <= 7; ago++) {
+    const time = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago, hour, minute);
+    if (time <= now && days.includes(time.getDay())) return time;
+  }
+  return null;
+}

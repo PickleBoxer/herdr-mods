@@ -6,11 +6,13 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { minutesLate } from "../shared/schedule.js";
 import { isTaskName, parseTask, setEnabled } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
 import { removeJobsExcept, startJob, syncJobs } from "./jobs.js";
 import { notify } from "./notify.js";
 import { addToHistory, clearStart, isRunning, lastRun, markStart, pastRuns, saveRun, takeStart } from "./run-state.js";
+import { runCheck } from "./run-check.js";
 import { runTask } from "./run-task.js";
 
 const USAGE = `usage: agent-schedule <command> [<name>]
@@ -153,16 +155,21 @@ async function run(name) {
     return skip("the task file changed. Run agent-schedule sync");
   }
   if (!byHand && task?.enabled === false && !errors.length) return skip("the task is paused");
-  // Not built yet. Ignoring them would run a task that should not run.
-  if (task && task.check !== null) errors.push("check: run does not support this yet");
-  if (task && task.maxLate !== null) errors.push("max_late: run does not support this yet");
   if (errors.length) {
     const failed = { status: "failed", reason: errors.join("; ") };
     saveRun(name, end(failed));
     notifyResult(name, failed);
     return fail(name, errors);
   }
+  if (!byHand && task.maxLate !== null) {
+    const late = minutesLate(task.schedule, new Date(record.started));
+    if (late > task.maxLate) return skip(`it is ${late} minutes late, and max_late is ${task.maxLate}`);
+  }
   saveRun(name, record);
+  if (task.check !== null) {
+    const problem = await runCheck(task.check, task.folder);
+    if (problem) return skip(problem);
+  }
   const result = await runTask(name, task, {
     onStart(ids) {
       record = { ...record, ...ids };

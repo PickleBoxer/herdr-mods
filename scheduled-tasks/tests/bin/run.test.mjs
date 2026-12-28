@@ -65,11 +65,8 @@ test("says why a run failed", (t) => {
   assert.deepEqual(failure({ hc: false }), [1, "example: failed: hc is not on the PATH"]);
 });
 
-test("does not start a broken task, or one with a field that run does not support yet", (t) => {
-  for (const [fields, error] of [["denny: [Write]", "denny: unknown field"], ["check: true", "check: run does not support this yet"],
-    ["max_late: 3h", "max_late: run does not support this yet"]]) {
-    const { code, err, calls, notifications } = runTask(t, { fields });
-    assert.deepEqual([code, err, calls], [1, `example: ${error}`, []]);
-    assert.deepEqual(notifications, [`example: Failed: ${error}`]);
-  }
+test("does not start a broken task", (t) => {
+  const { code, err, calls, notifications } = runTask(t, { fields: "denny: [Write]" });
+  assert.deepEqual([code, err, calls], [1, "example: denny: unknown field", []]);
+  assert.deepEqual(notifications, ["example: Failed: denny: unknown field"]);
 });
