@@ -44,14 +44,16 @@ test("which tabs a pull request is in", () => {
   assert.deepEqual(tabs({ checks: "failed" }), ["all", "needs"]);
   assert.deepEqual(tabs({ review: "CHANGES_REQUESTED", checks: "passed" }), ["all", "needs"]);
   assert.deepEqual(tabs({ conflicts: true }), ["all", "needs"]);
+  assert.deepEqual(tabs({ unresolved: 1 }), ["all", "needs"]);
   assert.deepEqual(tabs({ review: "APPROVED", checks: "passed" }), ["all", "ready"]);
   for (const checks of [null, "running"]) assert.deepEqual(tabs({ review: "APPROVED", checks }), ["all"]);
   assert.deepEqual(tabs({ checks: "passed" }), ["all"]);
   // Approved and passing, but it can't be merged yet.
   assert.deepEqual(tabs({ review: "APPROVED", checks: "passed", conflicts: true }), ["all", "needs"]);
+  assert.deepEqual(tabs({ review: "APPROVED", checks: "passed", unresolved: 1 }), ["all", "needs"]);
   assert.deepEqual(tabs({ review: "APPROVED", checks: "passed", draft: true }), ["all"]);
   // Someone else's: its problems and its merge are theirs.
-  assert.deepEqual(tabs({ requested: true, checks: "failed", conflicts: true }), ["all", "reviews"]);
+  assert.deepEqual(tabs({ requested: true, checks: "failed", unresolved: 1, conflicts: true }), ["all", "reviews"]);
   assert.deepEqual(tabs({ requested: true, review: "APPROVED", checks: "passed" }), ["all", "reviews"]);
 });
 

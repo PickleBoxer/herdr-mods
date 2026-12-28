@@ -11,6 +11,8 @@ test("what an agent can do for your own pull requests, while none works or waits
   assert.deepEqual(jobs({ checks: "passed" }), []);
   assert.deepEqual(jobs({ checks: null, review: "CHANGES_REQUESTED" }), ["Address review"]);
   assert.deepEqual(jobs({ checks: null, review: "REVIEW_REQUIRED" }), []);
+  assert.deepEqual(jobs({ checks: null, review: "APPROVED", unresolved: 1 }), ["Address review"]);
+  assert.deepEqual(jobs({ checks: null, unresolved: 0 }), []);
   assert.deepEqual(jobs({ checks: null, conflicts: true }), ["Resolve conflicts"]);
   const all = { review: "CHANGES_REQUESTED", conflicts: true };
   assert.deepEqual(jobs(all), ["Fix CI", "Address review", "Resolve conflicts"]);
@@ -49,6 +51,13 @@ test("your instructions replace a job's default ones, but not the opening line",
     `A reviewer requested changes on ${x.url}. Its branch is checked out in this folder. Two`,
     `${x.url} has conflicts with its base branch. Its branch is checked out in this folder. Three`,
   ]);
+});
+
+test("the message for a review says whether changes were requested or comments are unresolved", () => {
+  const known = [{ key: "claude", installed: true, run: ["claude"] }];
+  const task = (more) => { const x = pull({ checks: null, ...more }); return jobTab(jobsFor(x, [])[0], x, { path: "/r" }, known).task; };
+  assert.match(task({ unresolved: 2 }), /^There are unresolved review comments on https:\S+\/42\. .*isResolved/);
+  assert.match(task({ unresolved: 2, review: "CHANGES_REQUESTED" }), /^A reviewer requested changes on https:/);
 });
 
 test("starts the agent you chose with its flags, else the usual one", () => {

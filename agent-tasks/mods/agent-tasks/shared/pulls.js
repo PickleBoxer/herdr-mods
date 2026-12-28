@@ -46,11 +46,11 @@ export function hasBranch({ branch, remotes, upstream }, pull) {
   return branch === pull.branch && remotes.includes(source);
 }
 
-export function inTab({ requested, draft, review, conflicts, checks }, tab) {
+export function inTab({ requested, draft, review, unresolved, conflicts, checks }, tab) {
   if (tab === "all") return true;
   if (tab === "reviews" || requested) return requested && tab === "reviews";
-  if (tab === "needs") return checks === "failed" || review === "CHANGES_REQUESTED" || conflicts;
-  return review === "APPROVED" && checks === "passed" && !conflicts && !draft;
+  if (tab === "needs") return checks === "failed" || review === "CHANGES_REQUESTED" || unresolved > 0 || conflicts;
+  return review === "APPROVED" && checks === "passed" && !(unresolved > 0) && !conflicts && !draft;
 }
 
 // Returns [text, name of a theme color].

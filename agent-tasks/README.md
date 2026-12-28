@@ -92,9 +92,9 @@ Click **PRs** at the top right. The panel lists your open pull requests, then th
 | Tab | What it lists |
 |---|---|
 | **All** | Everything |
-| **Needs you** | Your own with failed checks, requested changes or conflicts |
+| **Needs you** | Your own with failed checks, requested changes, unresolved comments or conflicts |
 | **Reviews** | The ones that request your review |
-| **Ready** | Your own that are approved, with passed checks and no conflicts. Drafts don't count |
+| **Ready** | Your own that are approved, with passed checks, no unresolved comments and no conflicts. Drafts don't count |
 
 A pull request without checks is never in **Ready**.
 
@@ -102,7 +102,7 @@ These buttons show when the panel finds the repo here:
 
 - **Go to agent:** when an agent was started on this pull request, is on its task, or runs in that checkout.
 - **Fix CI:** starts an agent on the failed checks of your own pull request, in a new tab.
-- **Address review:** the same, for requested changes. The agent checks each comment and tells you which ones it left out.
+- **Address review:** the same, for requested changes or unresolved comments. The agent checks each comment and tells you which ones it left out.
 - **Resolve conflicts:** the same, for conflicts. The agent first asks you whether to merge the base branch or rebase, with a recommendation.
 
 When the branch isn't checked out, the agent starts in the repo's main checkout. It is told to switch to the branch first, and to ask you if uncommitted work or another agent is in the way.
