@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
 import { closeOverlay, notify, theme } from "herdr";
 import { openAgentTab } from "../shared/herdr.js";
-import { shortPath } from "./controls.js";
+import { button, shortPath } from "./controls.js";
 import { openingOf, withText } from "./message.js";
 
 export class StartMessage {
@@ -35,8 +35,6 @@ export class StartMessage {
 
   render() {
     const t = theme(), { name, folder, argv, task } = this.start;
-    const button = (id, label, solid, click) => h_flex().id(id).h(32).px(14).items_center().rounded(8).text_size(12)
-      .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).cursor_pointer().on_click(click).child(label);
     return v_flex().id("agent-start").w_full().bg(t.popover).text_color(t.foreground).text_size(13)
       .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.close(); } })
       .child(v_flex().px(20).pt(18).pb(14).gap(4).border_b(1).border_color(t.border)
@@ -46,7 +44,7 @@ export class StartMessage {
         .child(div().text_size(12).line_height("17px").text_color(t.dim).child(openingOf(task, this.text).trim()))
         .child(Textarea.new(this.field).h(190).px(10).py(8).rounded(8).border_1().border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground)))
       .child(h_flex().px(20).py(12).gap(8).justify_end().border_t(1).border_color(t.border)
-        .child(button("start-cancel", "Cancel", false, () => this.close()))
-        .child(button("start-run", this.button, true, (_e, cx) => this.run(cx))));
+        .child(button(t, "start-cancel", "Cancel", false, () => this.close()))
+        .child(button(t, "start-run", this.button, true, (_e, cx) => this.run(cx))));
   }
 }

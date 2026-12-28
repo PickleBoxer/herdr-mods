@@ -9,7 +9,7 @@ import { everyWhileVisible, goToAgent, hasPanel, openIssue, openUrl, redrawAges,
 import { keysIn, pullIssue } from "../shared/issues.js";
 import { PullWork } from "../shared/pull-work.js";
 import { inTab, listed, status } from "../shared/pulls.js";
-import { filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
+import { detailButton, filterField, icon, refreshButton, stateChip, workTabs } from "../shared/ui.js";
 import { TABS, cut, filtered, inRepos, message, nameOf, numberColor, shownPull, states } from "./list.js";
 
 const POLL = 30_000;
@@ -57,11 +57,6 @@ export default class Pulls {
 
   details(t, x, name) {
     const linked = pullIssue(x, shared("status.linear")), work = this.work.of(x), { task, agent, jobs } = work;
-    const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
-      .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
-      .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
-    const chip = ({ icon: glyph, color, text }) => h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(t[color] + "26").text_color(t[color])
-      .text_size(10.5).font_semibold().child(icon(glyph, 11).when(glyph === "spinner", (el) => el.spin(900))).child(text);
     const tabs = workTabs(t, [
       task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
       linked && { panel: "linear", label: linked.issue.id, click: () => openIssue(linked.issue.id, linked.issue.url),
@@ -74,18 +69,18 @@ export default class Pulls {
           .child(div().line_height("18px").font_medium().child(x.title))
           .child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
             .child(div().id("pull-branch").min_w(0).truncate().tooltip(x.branch).child(x.branch))))
-        .child(h_flex().flex_wrap().gap(5).children(states(x).map(chip)))
+        .child(h_flex().flex_wrap().gap(5).children(states(x).map((s) => stateChip(t[s.color], s.text, s.icon))))
         // Herdr keeps the last pull requests in a file, so after an update these can be missing until the next read.
         .when(Boolean(x.updated), (el) => el.child(h_flex().gap(14).text_size(11.5).text_color(t.dim)
           .child(h_flex().gap(5).items_center().child(icon("file-text", 11)).child(`${x.files} file${x.files === 1 ? "" : "s"}`)
             .child(div().text_color(t.ansi2).child(`+${x.add}`)).child(div().text_color(t.ansi1).child(`−${x.del}`)))
           .child(h_flex().id("pull-updated").gap(5).items_center().tooltip("Last change on GitHub").child(icon("clock", 11)).child(ago(x.updated))))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border).child(h_flex().gap(8)
-        .child(button("pull-open", "Open on GitHub", "Open on GitHub", () => openUrl(x.url)))
-        .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}`,
-          () => goToAgent(agent.address)))))
+        .child(detailButton(t, "pull-open", "Open on GitHub", { tooltip: "Open on GitHub", click: () => openUrl(x.url) }))
+        .when(Boolean(agent), (el) => el.child(detailButton(t, "pull-agent", "Go to agent", { click: () => goToAgent(agent.address),
+          tooltip: `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}` }))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
-          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.work.start(this, cx, job, x, work), true))))));
+          detailButton(t, `pull-job-${job.name}`, job.name, { tooltip: job.tip, click: (_e, cx) => this.work.start(this, cx, job, x, work), solid: true }))))));
   }
 
   render(cx) {

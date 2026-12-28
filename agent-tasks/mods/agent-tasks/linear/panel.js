@@ -10,7 +10,7 @@ import { canStartIssue, createIssueTask, startIssue } from "../shared/issue-work
 import { stateColor } from "../shared/issues.js";
 import { listed } from "../shared/pulls.js";
 import { startLabel } from "../shared/task-agents.js";
-import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
+import { agentChip, detailButton, filterField, icon, refreshButton, stateChip, workTabs } from "../shared/ui.js";
 import { filtered, grouped, issueAgent, pullMark, shownIssue, taskAgents } from "./list.js";
 
 const POLL = 10_000;
@@ -71,12 +71,8 @@ export default class Linear {
     const can = task ? canStartIssue() : Boolean(tasks);
     const tip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
       : can ? "In .agents/tasks/ of the focused folder's repo" : "Focus a folder in a git repo first";
-    const start = h_flex().id("issue-start").h(32).flex_1().items_center().justify_center().rounded(8).text_size(12)
-      .bg(can ? t.solid : t.raised).text_color(can ? t.solid_foreground : t.dim).tooltip(tip)
-      .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => task ? startIssue(this, cx, issue, task) : createIssueTask(this, cx, issue, this.tasks)))
-      .child(task ? startLabel(task) : "Create task");
-    const chip = (color, text) => h_flex().h(20).px(6).flex_none().items_center().rounded(5).bg(color + "26").text_color(color)
-      .text_size(10.5).font_semibold().child(text);
+    const begin = (_e, cx) => task ? startIssue(this, cx, issue, task) : createIssueTask(this, cx, issue, this.tasks);
+    const start = detailButton(t, "issue-start", task ? startLabel(task) : "Create task", { tooltip: tip, click: can ? begin : null, solid: true });
     const tabs = workTabs(t, [
       task && hasPanel("tasks") && { panel: "tasks", label: "Task", tooltip: task.title, click: () => showPanel("tasks", task.dir) },
       { panel: "linear", label: issue.id },
@@ -88,15 +84,13 @@ export default class Linear {
           .child(div().line_height("18px").font_medium().child(issue.title))
           .when(Boolean(issue.branch), (el) => el.child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.dim).child(icon("git-branch", 11))
             .child(div().id("issue-branch").min_w(0).truncate().tooltip(issue.branch).child(issue.branch)))))
-        .child(h_flex().flex_wrap().gap(5).child(chip(stateColor(issue), issue.state))
-          .when(Boolean(PRIORITY[issue.priority]), (el) => el.child(chip(t[{ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted"], PRIORITY[issue.priority])))))
+        .child(h_flex().flex_wrap().gap(5).child(stateChip(stateColor(issue), issue.state))
+          .when(Boolean(PRIORITY[issue.priority]), (el) => el.child(stateChip(t[{ 1: "blocked", 2: "foreground" }[issue.priority] ?? "muted"], PRIORITY[issue.priority])))))
       .child(v_flex().p(10).gap(8).border_t(1).border_color(t.border)
         .child(h_flex().gap(8)
-          .child(h_flex().id("issue-open").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
-            .hover((s) => s.bg(t.hover)).on_click(() => openUrl(issue.url)).child("Open in Linear"))
-          .child(agent ? h_flex().id("issue-agent").h(32).flex_1().items_center().justify_center().rounded(8).bg(t.raised).text_size(12).cursor_pointer()
-            .hover((s) => s.bg(t.hover)).tooltip(`The agent on this issue: ${agent.status}`)
-            .on_click(() => goToAgent(agent.address)).child("Go to agent") : start))
+          .child(detailButton(t, "issue-open", "Open in Linear", { click: () => openUrl(issue.url) }))
+          .child(!agent ? start : detailButton(t, "issue-agent", "Go to agent",
+            { tooltip: `The agent on this issue: ${agent.status}`, click: () => goToAgent(agent.address) })))
         .when(Boolean(agent) && !["working", "blocked"].includes(agent.status), (el) => el.child(h_flex().child(start))));
   }
 

@@ -53,3 +53,20 @@ export function workTabs(t, tabs) {
       .child(svg(`mods/agent-tasks/icons/${panel}.svg`).size(12).flex_none()).child(label)
       .when(Boolean(status), (el) => el.child(div().text_size(11.5).text_color(color).child(status)))));
 }
+
+// A button at the bottom of a panel's details, which shares the row's width with the others. Gray without a click.
+export function detailButton(t, id, label, { tooltip, click, solid = false }) {
+  const filled = solid && Boolean(click);
+  return h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8).text_size(12)
+    .bg(filled ? t.solid : t.raised).text_color(!click ? t.dim : filled ? t.solid_foreground : t.foreground)
+    .when(Boolean(tooltip), (el) => el.tooltip(tooltip))
+    .when(Boolean(click), (el) => el.cursor_pointer().on_click(click))
+    .when(Boolean(click) && !solid, (el) => el.hover((s) => s.bg(t.hover)))
+    .child(div().min_w(0).truncate().child(label));
+}
+
+// Glyph is the name of an icon, and optional.
+export function stateChip(color, text, glyph = null) {
+  return h_flex().h(20).px(6).gap(4).flex_none().items_center().rounded(5).bg(color + "26").text_color(color).text_size(10.5).font_semibold()
+    .when(Boolean(glyph), (el) => el.child(icon(glyph, 11).when(glyph === "spinner", (el) => el.spin(900)))).child(text);
+}
