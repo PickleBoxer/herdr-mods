@@ -1,7 +1,7 @@
 // The board that shows in place of the terminals: a card per piece of work, with its agents, issue and pull requests.
 
 import { div } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
+import { h_flex, v_flex, Button } from "gpui-base";
 import { shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { issueTask } from "../shared/create-task.js";
@@ -43,7 +43,7 @@ export default class Board {
 
   // Stops the click, because the card has its own.
   button(t, id, label, tooltip, click, solid = false) {
-    return h_flex().id(id).h(22).px(8).flex_none().items_center().rounded(5).text_size(11).cursor_pointer().tooltip(tooltip)
+    return Button.new(id).tooltip(tooltip).flex().h(22).px(8).flex_none().items_center().rounded(5).text_size(11).cursor_pointer()
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(label);
