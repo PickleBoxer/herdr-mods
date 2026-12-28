@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkoutOf } from "../../mods/agent-tasks/pulls/checkouts.js";
+import { checkoutOf } from "../../mods/agent-tasks/shared/pull-checkouts.js";
 import { hasBranch, listed, pullId, status, wantsPr } from "../../mods/agent-tasks/shared/pulls.js";
 
 const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export",

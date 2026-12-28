@@ -1,9 +1,9 @@
-// Reads the checkouts for the PRs panel, and finds a pull request's checkout, task, agent and a place for a new agent.
+// Reads the checkouts of the open panes' repos, and finds a pull request's checkout, task, agent and a place for a new agent.
 // No Herdr imports, so node can test it.
 
-import { mostUrgent } from "../shared/agent.js";
-import { WORKTREES, checkoutAt, parseWorktrees } from "../shared/checkouts.js";
-import { REMOTES, configOf, hasBranch, pullId, remotesOf, upstreamOf, wantsPr } from "../shared/pulls.js";
+import { mostUrgent } from "./agent.js";
+import { WORKTREES, checkoutAt, parseWorktrees } from "./checkouts.js";
+import { REMOTES, configOf, hasBranch, pullId, remotesOf, upstreamOf, wantsPr } from "./pulls.js";
 
 // A checkout here also has { from, remotes, upstream }: from is the folder it was found through, remotes are the repos
 // (owner/name, lowercase) of its git remotes, and upstream is the { repo, ref } that the branch tracks, or null.

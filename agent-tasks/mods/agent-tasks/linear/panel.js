@@ -2,14 +2,15 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Button, InputState } from "gpui-base";
-import { exec, notify, shared, spaces, theme } from "herdr";
+import { shared, theme } from "herdr";
+import { issueTask } from "../shared/create-task.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { allAgents, everyWhileVisible, goToAgent, hasPanel, openPull, openUrl, redrawAges, showPanel, startAgent, takePick } from "../shared/herdr.js";
+import { allAgents, everyWhileVisible, goToAgent, hasPanel, openPull, openUrl, redrawAges, showPanel, takePick } from "../shared/herdr.js";
+import { canStartIssue, createIssueTask, startIssue } from "../shared/issue-work.js";
 import { stateColor } from "../shared/issues.js";
 import { listed } from "../shared/pulls.js";
-import { startLabel, startTab } from "../shared/task-agents.js";
+import { startLabel } from "../shared/task-agents.js";
 import { agentChip, filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
-import { CREATE, issueTask, newTask } from "./create-task.js";
 import { filtered, grouped, issueAgent, pullMark, shownIssue, taskAgents } from "./list.js";
 
 const POLL = 10_000;
@@ -35,26 +36,6 @@ export default class Linear {
     const all = allAgents(), on = this.data()?.on ?? null;
     const onTasks = taskAgents(this.tasks.list() ?? [], this.tasks.checkouts, all.filter((a) => a.on === on));
     return (issue) => issueAgent(issue, all, onTasks);
-  }
-
-  // A tab starts on its space's machine, so not when the panel follows a terminal on another one.
-  canStart() { return spaces().some((s) => s.active && s.machine === this.data()?.on); }
-
-  create(issue, cx) {
-    if (this.creating) return;
-    this.creating = true;
-    const { cwd, on } = this.data(), { slug, text } = newTask(issue);
-    cx.spawn(async (cx) => {
-      const r = await exec("sh", ["-c", CREATE, "sh", slug, text], { cwd, on }).catch((e) => ({ code: 1, stderr: String(e) }));
-      this.creating = false;
-      if (r.code !== 0) notify({ title: "Cannot create the task", level: "error",
-        body: r.code === 4 ? `.agents/tasks/${slug} exists, but doesn't name ${issue.id}` : r.stderr.trim() || `exit code ${r.code}` });
-      this.tasks.read(cx);
-    });
-  }
-
-  start(issue, task, cx) {
-    startAgent(this, cx, { space: spaces().find((s) => s.active).id, on: this.data().on }, (known, settings) => startTab(task, known, settings, issue));
   }
 
   // Doesn't fold while the filter has text, because that shows every match.
@@ -87,12 +68,12 @@ export default class Linear {
   details(t, issue, agent) {
     const tasks = this.tasks.list(), task = issueTask(issue, tasks ?? []);
     const pull = pullMark(issue, listed(shared("status.pulls")), this.data());
-    const can = task ? this.canStart() : Boolean(tasks);
+    const can = task ? canStartIssue() : Boolean(tasks);
     const tip = task ? (can ? "In a new tab, in the task's checkout" : "The focused terminal is on another machine than its space")
       : can ? "In .agents/tasks/ of the focused folder's repo" : "Focus a folder in a git repo first";
     const start = h_flex().id("issue-start").h(32).flex_1().items_center().justify_center().rounded(8).text_size(12)
       .bg(can ? t.solid : t.raised).text_color(can ? t.solid_foreground : t.dim).tooltip(tip)
-      .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => task ? this.start(issue, task, cx) : this.create(issue, cx)))
+      .when(can, (el) => el.cursor_pointer().on_click((_e, cx) => task ? startIssue(this, cx, issue, task) : createIssueTask(this, cx, issue, this.tasks)))
       .child(task ? startLabel(task) : "Create task");
     const chip = (color, text) => h_flex().h(20).px(6).flex_none().items_center().rounded(5).bg(color + "26").text_color(color)
       .text_size(10.5).font_semibold().child(text);

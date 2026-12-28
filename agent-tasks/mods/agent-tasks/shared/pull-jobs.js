@@ -1,8 +1,8 @@
-// The jobs that an agent can do for a pull request in the PRs panel, such as Fix CI, and the tab that starts one.
+// The jobs that an agent can do for a pull request, such as Fix CI, and the tab that starts one.
 // No Herdr imports, so node can test it.
 
-import { agentArgv } from "../shared/agent.js";
-import { pullId } from "../shared/pulls.js";
+import { agentArgv } from "./agent.js";
+import { pullId } from "./pulls.js";
 
 const where = ({ away }, url) => away ? `Its branch isn't checked out in this folder. Before your first edit, switch to it with "gh pr checkout ${url}". `
   + "If uncommitted work is in the way, another agent may be working in this folder or another worktree has the branch, ask me first."

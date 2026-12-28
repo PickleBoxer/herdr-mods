@@ -1,8 +1,8 @@
-// Creates the task of a Linear issue for the Linear panel, and finds the one it has.
+// Creates the task of a Linear issue and finds the one it has.
 // No Herdr imports, so node can test it.
 
-import { isIssue } from "../shared/issues.js";
-import { sourceKey } from "../shared/task-files.js";
+import { isIssue } from "./issues.js";
+import { sourceKey } from "./task-files.js";
 
 // Makes the folder $1 with $2 as its todo.md. Exits with 3 outside a git repo, and with 4 when the folder exists,
 // because that can be other work.

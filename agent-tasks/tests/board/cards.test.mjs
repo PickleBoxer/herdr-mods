@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentTitle, cardTitle, cardsOf, columns } from "../../mods/agent-tasks/board/cards.js";
+import { agentTitle, canBegin, cardTitle, cardsOf, columns, detailsOf } from "../../mods/agent-tasks/board/cards.js";
 
 const agent = (address, status, more) => ({ address, status, since: 1, on: null, cwd: "/r", branch: null, task: null, issue: null, pull: null, title: address, ...more });
 const issue = (id, type = "unstarted", more) => ({ id, uuid: `u-${id}`, previous: [], title: `Issue ${id}`, state: { unstarted: "Todo", started: "In Progress", backlog: "Backlog", triage: "Triage" }[type], type, priority: 0, ...more });
@@ -91,4 +91,25 @@ test("a name that a person gave wins over the agent's title", () => {
   assert.equal(agentTitle({ name: null, tab: "2", title, program }), "Export orders");
   assert.equal(agentTitle({ name: null, tab: "Claude Code", title, program }), "Export orders");
   assert.equal(agentTitle({ name: null, tab: "2", title: "✳", program }), "Claude Code");
+});
+
+test("a card's details: its issue when the Linear panel lists it, else its pull request, else its agent's task", () => {
+  const mine = issue("A-1"), other = issue("A-2"), linear = { issues: [mine], named: [other] }, dir = "/r/.agents/tasks/a";
+  assert.deepEqual(detailsOf({ issue: mine, pulls: [pull(1)], task: dir }, linear), { panel: "linear", pick: "u-A-1" });
+  assert.deepEqual(detailsOf({ issue: other, pulls: [pull(1)], task: dir }, linear), { panel: "pulls", pick: pull(1).url });
+  assert.deepEqual(detailsOf({ issue: null, pulls: [], task: dir }, linear), { panel: "tasks", pick: dir });
+  assert.equal(detailsOf({ issue: null, pulls: [], task: null }, linear), null);
+});
+
+test("a card knows its agent's task", () => {
+  const tasks = [task("a")], on = (more) => cardsOf({ agents: [agent("a", "working", more)], linear: null, pulls: [], tasks, checkouts: [], on: null })[0].task;
+  assert.equal(on({ task: tasks[0].dir }), tasks[0].dir);
+  assert.equal(on({}), null);
+});
+
+test("an agent can start from a card with only an issue that is unstarted or in progress", () => {
+  const can = (issue, more) => canBegin({ issue, pulls: [], agents: [], ...more });
+  assert.deepEqual([can(issue("A-1")), can(issue("A-1", "started"))], [true, true]);
+  assert.deepEqual([can(issue("A-1", "started", { state: "Blocked" })), can(issue("A-1", "started", { state: "In Review" })), can(null)], [false, false, false]);
+  assert.deepEqual([can(issue("A-1"), { pulls: [pull(1)] }), can(issue("A-1"), { agents: [agent("a", "idle")] })], [false, false]);
 });

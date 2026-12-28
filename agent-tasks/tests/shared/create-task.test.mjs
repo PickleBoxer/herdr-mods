@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CREATE, issueTask, newTask } from "../../mods/agent-tasks/linear/create-task.js";
+import { CREATE, issueTask, newTask } from "../../mods/agent-tasks/shared/create-task.js";
 import { parseTodo } from "../../mods/agent-tasks/shared/task-files.js";
 
 const linear = { id: "ENG-1", uuid: "u-1", previous: ["OLD-9"], title: "Export  orders\n as CSV", url: "https://linear.app/acme/issue/ENG-1/export", branch: "ana/eng-1-export-orders-as-csv" };

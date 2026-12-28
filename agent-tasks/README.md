@@ -52,6 +52,16 @@ An agent, its Linear issue and its pull request are one card. An agent belongs t
 
 Agents come from all spaces. Issues need a [Linear key](#set-up-linear) and pull requests need `gh`, both of the focused pane's folder, so they change with the focus. Unlike in the PRs panel, the pull requests are those of all repos of that account, without the ones that request your review.
 
+Click a card to see its details in the side panel: its issue in the [Linear panel](#set-up-linear), else its pull request in the [PRs panel](#see-your-pull-requests), else its agent's task in the Tasks panel. A card without any of these has no click.
+
+The buttons on a card do the same as in those panels:
+
+- **Start agent** or **Continue:** on an issue with a task in the focused pane's repo, without an agent or pull request.
+- **Create task:** the same, on an issue without a task. It makes the task in the focused pane's repo, so focus the right one first. The tooltip has the folder.
+- **Fix CI**, **Address review** and **Resolve conflicts:** on a pull request that needs it, when its repo is open in a pane and no agent works on it.
+
+Blocked issues and those in review have no button on the card.
+
 An idle agent shows only on the card of an issue or pull request. The red number on **Board** counts only the agents that wait for you, not the finished ones.
 
 To go back, click **Terminals**, any tab, or **Open** on a card. The board also closes when another pane gets the focus, such as after a click on another agent in the sidebar. A click there on the agent that already has the focus does nothing, because Herdr doesn't tell mods about it.

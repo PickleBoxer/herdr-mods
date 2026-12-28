@@ -2,36 +2,17 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState } from "gpui-base";
-import { agents, checking, exec, panes, setShared, shared, spaces, terminals, theme } from "herdr";
+import { checking, setShared, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
-import { everyWhileVisible, goToAgent, hasPanel, openIssue, openUrl, redrawAges, showPanel, startAgent, takePick, visible } from "../shared/herdr.js";
+import { everyWhileVisible, goToAgent, hasPanel, openIssue, openUrl, redrawAges, showPanel, takePick } from "../shared/herdr.js";
 import { keysIn, pullIssue } from "../shared/issues.js";
+import { PullWork } from "../shared/pull-work.js";
 import { inTab, listed, status } from "../shared/pulls.js";
-import { isDue } from "../shared/show.js";
-import { agentsOn } from "../shared/task-agents.js";
 import { filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
-import { CHECKOUTS, agentIn, agentOn, checkoutOf, parseCheckouts, parseRepos, pullTask, spaceOf, workplaceOf } from "./checkouts.js";
-import { jobTab, jobsFor } from "./jobs.js";
 import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "./list.js";
 
 const POLL = 30_000;
-
-function here() {
-  const all = spaces(), on = all.find((s) => s.active)?.machine ?? null;
-  const spaceOfTab = new Map(all.filter((s) => s.machine === on).flatMap((s) => s.tabs.map((x) => [x.id, s.id])));
-  return { on, folders: panes().filter((p) => p.cwd && spaceOfTab.has(p.tab)).map((p) => ({ pane: p.pane, cwd: p.cwd, space: spaceOfTab.get(p.tab) })) };
-}
-
-// Leaves out the agents without a pane, such as helpers, because they have no folder here.
-function agentsHere() {
-  const { folders } = here(), terms = new Map(terminals().map((x) => [x.address, x]));
-  return agents().flatMap((a) => {
-    const cwd = folders.find((f) => f.pane === a.pane)?.cwd;
-    const labels = terms.get(a.address)?.labels;
-    return cwd ? [{ address: a.address, status: a.status, since: a.since, cwd, task: labels?.task ?? null, pull: labels?.pull ?? null }] : [];
-  });
-}
 
 export default class Pulls {
   init(cx) {
@@ -40,45 +21,11 @@ export default class Pulls {
     this.linked = null; // { url, folder } of the one that a link asked for.
     this.input = InputState.new({ placeholder: "Filter pull requests" });
     this.input.on("change", (_e, cx) => cx.notify());
-    this.checkouts = [];
-    this.repos = {}; // From parseRepos. Null when they can't be read.
     this.tasks = new FolderTasks("pulls", POLL, () => shared("status.pulls"));
-    this.readAt = 0;
+    this.work = new PullWork("pulls", POLL, this.tasks);
     this.starting = false;
     redrawAges(cx, "pulls");
-    everyWhileVisible(cx, "pulls", POLL, (cx) => { this.readCheckouts(cx); this.tasks.read(cx); });
-  }
-
-  // The focused folder isn't always a pane's, such as in a space without one.
-  wanted() {
-    const { on, folders } = here(), data = shared("status.pulls");
-    return JSON.stringify([on, [...new Set([...folders.map((f) => f.cwd), ...(data?.on === on ? [data.cwd] : [])])].sort()]);
-  }
-
-  // None when the focused terminal is on another machine than its space.
-  reposHere(data) { return !data || data.on === here().on ? this.repos && this.repos[data?.cwd] : []; }
-
-  readCheckouts(cx) {
-    if (checking() || !visible("pulls") || !listed(shared("status.pulls")).length) return;
-    const want = this.wanted(), [on, folders] = JSON.parse(want);
-    if (this.reading === want) return;
-    if (on !== this.on) { this.on = on; this.checkouts = []; this.repos = {}; }
-    this.reading = this.read = want;
-    this.readAt = Date.now();
-    cx.spawn(async (cx) => {
-      // Runs in the home folder, because a pane's folder can be gone.
-      const r = folders.length ? await exec("sh", ["-c", CHECKOUTS, "sh", ...folders], { on }).catch(() => null) : { code: 0, stdout: "" };
-      if (this.reading === want) this.reading = null;
-      if (this.read !== want) return;
-      const ok = r?.code === 0, data = shared("status.pulls");
-      // After a failed read, the last ones are the best guess.
-      if (!ok && this.repos?.[data?.cwd]) return;
-      const checkouts = ok ? parseCheckouts(r.stdout) : this.checkouts, repos = ok ? parseRepos(r.stdout) : null;
-      if (JSON.stringify([checkouts, repos]) === JSON.stringify([this.checkouts, this.repos])) return;
-      this.checkouts = checkouts;
-      this.repos = repos;
-      cx.notify();
-    });
+    everyWhileVisible(cx, "pulls", POLL, (cx) => { this.work.read(cx); this.tasks.read(cx); });
   }
 
   wantIssues(cx, pulls, data) {
@@ -87,12 +34,6 @@ export default class Pulls {
     const keys = [...pulls.map((x) => x.branch), ...pulls.map((x) => x.title)].flatMap(keysIn);
     const want = { at: JSON.stringify([data.on, data.cwd]), ids: [...new Set(keys)].slice(0, 100), urls: pulls.map((x) => x.url) };
     if (JSON.stringify(shared("status.linear.want.pulls")) !== JSON.stringify(want)) cx.spawn(async () => setShared("status.linear.want.pulls", want));
-  }
-
-  // Not in an idle agent, because that one can still be full of other work.
-  start(job, x, checkout, task, cx) {
-    const { on, folders } = here(), space = spaceOf(checkout, this.checkouts, folders) ?? spaces().find((s) => s.active)?.id;
-    startAgent(this, cx, { space, on }, (known, settings) => jobTab(job, x, checkout, known, settings, pullIssue(x, shared("status.linear"))?.issue, task));
   }
 
   tabs(t, pulls) {
@@ -115,10 +56,7 @@ export default class Pulls {
   }
 
   details(t, x, name) {
-    const linked = pullIssue(x, shared("status.linear")), checkout = checkoutOf(x, this.checkouts), all = agentsHere();
-    const tasks = this.tasks.list() ?? [], task = pullTask(x, tasks), onTask = task && agentsOn(tasks, this.tasks.checkouts, all).get(task.dir);
-    const agent = agentOn(x, checkout, this.checkouts, all, onTask);
-    const place = workplaceOf(x, this.checkouts), jobs = place ? jobsFor(x, [agent, onTask, agentIn(place, this.checkouts, all)], place) : [];
+    const linked = pullIssue(x, shared("status.linear")), work = this.work.of(x), { task, agent, jobs } = work;
     const button = (id, label, tooltip, click, solid = false) => h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8)
       .bg(solid ? t.solid : t.raised).text_color(solid ? t.solid_foreground : t.foreground).text_size(12).cursor_pointer().tooltip(tooltip)
       .when(!solid, (el) => el.hover((s) => s.bg(t.hover))).on_click(click).child(div().min_w(0).truncate().child(label));
@@ -147,13 +85,13 @@ export default class Pulls {
         .when(Boolean(agent), (el) => el.child(button("pull-agent", "Go to agent", `The agent ${{ label: "on this pull request", task: "on its task", folder: "in this checkout" }[agent.by]}: ${agent.status}`,
           () => goToAgent(agent.address)))))
         .when(jobs.length > 0, (el) => el.child(h_flex().gap(8).children(jobs.map((job) =>
-          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.start(job, x, place, task, cx), true))))));
+          button(`pull-job-${job.name}`, job.name, job.tip, (_e, cx) => this.work.start(this, cx, job, x, work), true))))));
   }
 
   render(cx) {
-    if (visible("pulls") && isDue(this.wanted(), this.read, this.readAt, POLL)) this.readCheckouts(cx);
+    this.work.follow(cx);
     this.tasks.follow(cx);
-    const t = theme(), data = shared("status.pulls"), repos = this.reposHere(data), folder = JSON.stringify([data?.on, data?.cwd]);
+    const t = theme(), data = shared("status.pulls"), repos = this.work.reposHere(data), folder = JSON.stringify([data?.on, data?.cwd]);
     takePick(cx, "pulls", (url) => { this.tab = "all"; this.input.set_value(""); this.picked = url; this.linked = { url, folder }; });
     const pulls = inRepos(listed(data), repos, this.linked?.folder === folder ? this.linked.url : null);
     this.wantIssues(cx, inRepos(pulls, repos), data);

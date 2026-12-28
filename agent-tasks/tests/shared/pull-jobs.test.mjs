@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { jobTab, jobsFor } from "../../mods/agent-tasks/pulls/jobs.js";
+import { jobTab, jobsFor } from "../../mods/agent-tasks/shared/pull-jobs.js";
 
 const pull = (more = {}) => ({ repo: "acme/shop", source: "acme/shop", number: 42, branch: "export", title: "Export orders",
   url: "https://github.com/acme/shop/pull/42", checks: "failed", requested: false, ...more });

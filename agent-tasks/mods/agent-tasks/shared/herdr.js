@@ -56,18 +56,18 @@ export function showPanel(panel, pick) {
 // The stack in layouts/tasks.json that shows either the terminals or the board.
 const STACK = "main-stack";
 
-const boardShown = () => shownIn(layout(), "board") === true;
+export const panelShown = (panel) => shownIn(layout(), panel) === true;
 
 // The focused pane gets the keyboard back from the board.
 export function showTerminals() {
-  if (!boardShown()) return;
+  if (!panelShown("board")) return;
   run("layout.select", { stack: STACK, child: "main" });
   const pane = focused()?.pane;
   if (pane) run("pane.focus", { pane });
 }
 
 export function switchBoard() {
-  if (boardShown()) showTerminals();
+  if (panelShown("board")) showTerminals();
   else for (const [name, args] of stepsTo(layout(), "board") ?? []) run(name, args);
 }
 
