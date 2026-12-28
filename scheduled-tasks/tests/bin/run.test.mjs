@@ -8,11 +8,11 @@ const DONE = status("done");
 
 // Runs a task against a fake hc. Without a "wait" answer, Claude is done at once.
 function runTask(t, { fields = "", prompt = "/example", ls = [], run = { address: "t1" }, wait = [DONE], hc = true } = {}) {
-  const { home, writeTask, fakeHc, hcCalls, agentSchedule } = fakeHome(t);
+  const { home, writeTask, fakeHc, hcCalls, notifications, agentSchedule } = fakeHome(t);
   writeTask("example", { fields, prompt });
   if (hc) fakeHc({ ls: [{ terminals: ls }], run: [run], wait });
   const result = agentSchedule("run", "example"), calls = hcCalls();
-  return { home, ...result, calls, commands: calls.map(([c, a]) => c === "kill" || c === "rm" ? `${c} ${a}` : c) };
+  return { home, ...result, calls, notifications: notifications(), commands: calls.map(([c, a]) => c === "kill" || c === "rm" ? `${c} ${a}` : c) };
 }
 
 test("starts Claude in the folder, with the permissions and denied tools", (t) => {
@@ -33,10 +33,11 @@ test("without permissions and deny, Claude's own settings apply", (t) => {
 
 test("waits while Claude starts, works for long and needs the user", (t) => {
   const timeout = { ended: false, reason: "timeout", status: "working", turn: 0 };
-  const { code, out, commands } = runTask(t, { wait: [status("idle", 0), timeout, timeout, status("blocked", 0), status("blocked", 0), timeout, DONE] });
+  const { code, out, commands, notifications } = runTask(t, { wait: [status("idle", 0), timeout, timeout, status("blocked", 0), status("blocked", 0), timeout, DONE] });
   assert.equal(code, 0);
   assert.equal(commands.filter((c) => c === "wait").length, 7);
-  assert.match(out, /^example: started .*\nexample: needs you\nexample: finished$/);
+  assert.match(out, /^example: started .*\nexample: needs you\nexample: running\nexample: finished$/);
+  assert.deepEqual(notifications, ["example: Needs you", "example: Finished"]);
 });
 
 test("an interrupted turn ends the run", (t) => {
@@ -50,8 +51,9 @@ test("closes the last run's terminals first", (t) => {
 
 test("skips the run while the last one works or waits for the user", (t) => {
   for (const status of ["working", "blocked"]) {
-    const { code, out, commands } = runTask(t, { ls: [{ address: "t6", state: "finished", status: null }, { address: "t7", state: "live", status }] });
+    const { code, out, commands, notifications } = runTask(t, { ls: [{ address: "t6", state: "finished", status: null }, { address: "t7", state: "live", status }] });
     assert.deepEqual([code, out, commands], [0, "example: skipped: the last run still works", ["ls"]]);
+    assert.deepEqual(notifications, []);
   }
 });
 
@@ -66,7 +68,8 @@ test("says why a run failed", (t) => {
 test("does not start a broken task, or one with a field that run does not support yet", (t) => {
   for (const [fields, error] of [["denny: [Write]", "denny: unknown field"], ["check: true", "check: run does not support this yet"],
     ["max_late: 3h", "max_late: run does not support this yet"]]) {
-    const { code, err, calls } = runTask(t, { fields });
+    const { code, err, calls, notifications } = runTask(t, { fields });
     assert.deepEqual([code, err, calls], [1, `example: ${error}`, []]);
+    assert.deepEqual(notifications, [`example: Failed: ${error}`]);
   }
 });

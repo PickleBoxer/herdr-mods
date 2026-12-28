@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isTaskName, parseTask } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
+import { notify } from "./notify.js";
 import { addToHistory, isRunning, lastRun, pastRuns, saveRun } from "./run-state.js";
 import { runTask } from "./run-task.js";
 
@@ -79,7 +80,9 @@ async function run(name) {
   if (task && task.check !== null) errors.push("check: run does not support this yet");
   if (task && task.maxLate !== null) errors.push("max_late: run does not support this yet");
   if (errors.length) {
-    saveRun(name, end({ status: "failed", reason: errors.join("; ") }));
+    const failed = { status: "failed", reason: errors.join("; ") };
+    saveRun(name, end(failed));
+    notifyResult(name, failed);
     return fail(name, errors);
   }
   saveRun(name, record);
@@ -89,10 +92,21 @@ async function run(name) {
       saveRun(name, record);
       console.log(`${name}: started in terminal ${ids.terminal}, Claude session ${ids.session}`);
     },
-    onBlocked: () => console.log(`${name}: needs you`),
+    onStatus(status) {
+      record = { ...record, status };
+      saveRun(name, record);
+      console.log(`${name}: ${status}`);
+      if (status === "needs you") notify(name, "Needs you");
+    },
   });
   saveRun(name, end(result));
+  notifyResult(name, result);
   printResult(name, result);
+}
+
+function notifyResult(name, { status, reason }) {
+  if (status === "finished") notify(name, "Finished");
+  if (status === "failed") notify(name, `Failed: ${reason}`);
 }
 
 function printResult(name, { status, reason }) {

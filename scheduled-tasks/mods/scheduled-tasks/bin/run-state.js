@@ -2,8 +2,8 @@
 //   <name>.json             the current or last run
 //   <name>.history.jsonl    the last 50 runs that ended or were skipped, the newest last
 //
-// A run is { status, reason, started, ended, terminal, session, pid }. Status is "running", "finished", "skipped" or
-// "failed". The times are ISO strings, and pid is the runner's process, only while it runs.
+// A run is { status, reason, started, ended, terminal, session, pid }. Status is "running", "needs you",
+// "finished", "skipped" or "failed". The times are ISO strings. Pid is the runner's process, and null after the run.
 //
 //   lastRun         the current or last run, or null. It is "failed" when its runner died
 //   pastRuns        all known runs, the newest first
@@ -38,26 +38,26 @@ function isRunner(pid, name) {
 
 export function isRunning(name) {
   const run = readStatus(name);
-  return run?.status === "running" && isRunner(run.pid, name);
+  return Boolean(run?.pid) && isRunner(run.pid, name);
 }
 
 export function lastRun(name) {
   const run = readStatus(name);
-  if (run?.status !== "running" || isRunner(run.pid, name)) return run;
+  if (!run?.pid || isRunner(run.pid, name)) return run;
   return { ...run, status: "failed", reason: "the runner stopped before Claude was done", pid: null };
 }
 
 export function pastRuns(name) {
   const history = readHistory(name).reverse();
   // Until the next run, the history does not have a run whose runner died.
-  return readStatus(name)?.status === "running" ? [lastRun(name), ...history] : history;
+  return readStatus(name)?.pid ? [lastRun(name), ...history] : history;
 }
 
 export function saveRun(name, run) {
   const before = lastRun(name);
   // The last runner died, so it could not add its run.
-  if (before?.status === "failed" && readStatus(name).status === "running") addToHistory(name, before);
-  if (run.status !== "running") addToHistory(name, run);
+  if (before && !before.pid && readStatus(name).pid) addToHistory(name, before);
+  if (!run.pid) addToHistory(name, run);
   writeText(statusFile(name), `${JSON.stringify(run)}\n`);
 }
 

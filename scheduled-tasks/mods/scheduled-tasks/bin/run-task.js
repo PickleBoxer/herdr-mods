@@ -1,6 +1,7 @@
 // Runs one task in a Herdr terminal, and waits until Claude is done.
 //
-//   runTask    calls onStart({ terminal, session }) and onBlocked(), and returns { status, reason }. Status is
+//   runTask    calls onStart({ terminal, session }), then onStatus("needs you") when Claude waits for the user and
+//              onStatus("running") when it goes on. Returns { status, reason }. Status is
 //              "finished", "skipped" or "failed", and reason is null when it finished. The terminal stays open until
 //              the task's next run
 
@@ -11,16 +12,17 @@ import { setTimeout as sleep } from "node:timers/promises";
 // Marks the terminals of a task. Another terminal can have the task's name, and must not be closed.
 const LABEL = "agent-schedule";
 const PAUSE = 1000;
+const BLOCKED_PAUSE = 3000;
 const START_LIMIT = 60_000;
 
-export async function runTask(name, task, { onStart, onBlocked }) {
+export async function runTask(name, task, { onStart, onStatus }) {
   try {
     if (!closeLastRun(name)) return { status: "skipped", reason: "the last run still works" };
     const session = randomUUID();
     const { address } = hc("run", "--bg", "--no-parent", "--name", name, "--label", `${LABEL}=${name}`, "--cwd", task.folder,
       "--", "claude", ...claudeArgs(task, session));
     onStart({ terminal: address, session });
-    return await waitForAgent(address, onBlocked);
+    return await waitForAgent(address, onStatus);
   } catch (e) {
     return { status: "failed", reason: e.message };
   }
@@ -44,18 +46,21 @@ function closeLastRun(name) {
 }
 
 // hc wait also returns when its own time is up, and at once while Claude starts or waits for the user.
-async function waitForAgent(address, onBlocked) {
+async function waitForAgent(address, onStatus) {
   const started = Date.now();
   let blocked = false;
   for (;;) {
-    const { ended, reason, status, turn } = hc("wait", address);
+    // A short wait after a question, to see soon that Claude goes on.
+    const { ended, reason, status, turn } = hc("wait", address, ...(blocked ? ["--timeout", "2"] : []));
     if (reason === "exit") return { status: "failed", reason: "the terminal closed before Claude was done" };
     if (status === "error") return { status: "failed", reason: "Claude stopped with an error" };
     if (status === "done" || (status === "idle" && turn > 0)) return { status: "finished", reason: null };
     if (status === "idle" && Date.now() - started > START_LIMIT) return { status: "failed", reason: "Claude did not start on the prompt" };
-    if (status === "blocked" && !blocked) onBlocked();
-    blocked = status === "blocked";
-    if (ended) await sleep(PAUSE);
+    if (blocked !== (status === "blocked")) {
+      blocked = !blocked;
+      onStatus(blocked ? "needs you" : "running");
+    }
+    if (ended) await sleep(blocked ? BLOCKED_PAUSE : PAUSE);
   }
 }
 

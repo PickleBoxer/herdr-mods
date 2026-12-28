@@ -72,14 +72,19 @@ test("a run that is skipped because the runner is alive leaves its status alone"
 
 test("a run is failed when its runner died, and the next run adds it to the history", (t) => {
   // The second ID belongs to a process that is not the runner of this task.
-  for (const pid of [RUNNING.pid, startRunner(t, "example-2")]) {
-    const { fakeHc, agentSchedule, saved } = setUp(t, { status: { ...RUNNING, pid } });
+  for (const run of [{}, { pid: startRunner(t, "example-2") }, { status: "needs you" }]) {
+    const { fakeHc, agentSchedule, saved } = setUp(t, { status: { ...RUNNING, ...run } });
     fakeHc(FINISHED);
     assert.match(agentSchedule("list").out, /^example {2}paused {2}failed {2}2026-01-02 08:00 {2}the runner stopped/);
     assert.match(agentSchedule("list", "example").out, /^2026-01-02 08:00 {2}failed .*the runner stopped/);
     agentSchedule("run", "example");
     assert.deepEqual(saved().history.map((run) => run.status), ["failed", "finished"]);
   }
+});
+
+test("lists a run that waits for the user", (t) => {
+  const { agentSchedule } = setUp(t, { status: { ...RUNNING, status: "needs you", pid: startRunner(t, "example") } });
+  assert.match(agentSchedule("list").out, /^example {2}paused {2}needs you {2}2026/);
 });
 
 test("the history keeps the last 50 runs", (t) => {

@@ -1,4 +1,4 @@
-// A home folder with task files and a fake hc, to run the real script in.
+// A home folder with task files, a fake hc and a fake osascript, to run the real script in.
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,12 +17,22 @@ if (answer.error) { console.error(JSON.stringify({ error: { message: answer.erro
 console.log(JSON.stringify(answer));
 `;
 
+const FAKE_OSASCRIPT = `#!${process.execPath}
+require("node:fs").appendFileSync(__dirname + "/notifications", process.argv.slice(4).join(": ") + "\\n");
+`;
+
 export function fakeHome(t) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "agent-schedule-")));
   t.after(() => rmSync(home, { recursive: true }));
   const bin = join(home, "bin"), tasks = join(home, ".config/agent-schedule/tasks"), state = join(home, ".local/state/agent-schedule");
   for (const dir of [bin, tasks, state, join(home, "code")]) mkdirSync(dir, { recursive: true });
   writeFileSync(join(home, ".claude.json"), JSON.stringify({ projects: { [home]: { hasTrustDialogAccepted: true } } }));
+  const program = (name, code) => {
+    writeFileSync(join(bin, name), code);
+    chmodSync(join(bin, name), 0o755);
+  };
+  program("osascript", FAKE_OSASCRIPT);
+  const lines = (file) => existsSync(join(bin, file)) ? readFileSync(join(bin, file), "utf8").trim().split("\n") : [];
   return {
     home, tasks, state,
     writeTask(name, { fields = "", prompt = "/example" } = {}) {
@@ -31,13 +41,10 @@ export function fakeHome(t) {
     // The answers of hc, a list for each of its commands.
     fakeHc(answers) {
       writeFileSync(join(bin, "answers"), JSON.stringify(answers));
-      writeFileSync(join(bin, "hc"), FAKE_HC);
-      chmodSync(join(bin, "hc"), 0o755);
+      program("hc", FAKE_HC);
     },
-    hcCalls() {
-      const log = join(bin, "calls");
-      return existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
-    },
+    hcCalls: () => lines("calls").map((line) => JSON.parse(line)),
+    notifications: () => lines("notifications"),
     agentSchedule(...args) {
       const env = { HOME: home, PATH: bin, TZ: "UTC" };
       const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], { env, encoding: "utf8", timeout: 20_000 });
