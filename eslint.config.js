@@ -5,7 +5,7 @@ export default [
   js.configs.recommended,
   { files: ["*/tests/**"], languageOptions: { globals: { process: "readonly", URL: "readonly" } } },
   // Named in full, because ESLint skips a file without an extension when only a wildcard matches it.
-  { files: ["*/mods/*/bin/agent-schedule"], languageOptions: { globals: { console: "readonly", process: "readonly" } } },
+  { files: ["*/mods/*/bin/agent-schedule", "*/mods/*/bin/*.js"], languageOptions: { globals: { console: "readonly", process: "readonly" } } },
   {
     rules: {
       "no-empty": ["error", { allowEmptyCatch: true }],

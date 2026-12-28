@@ -1,43 +1,18 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-
-const SCRIPT = resolve(import.meta.dirname, "../../mods/scheduled-tasks/bin/agent-schedule");
-
-// Logs its arguments, and gives the next answer for its command: JSON for stdout, or { error } to fail.
-const FAKE_HC = `#!${process.execPath}
-const fs = require("node:fs"), dir = __dirname, args = process.argv.slice(2);
-fs.appendFileSync(dir + "/calls", JSON.stringify(args) + "\\n");
-const answers = JSON.parse(fs.readFileSync(dir + "/answers", "utf8"));
-const answer = answers[args[0]]?.shift() ?? {};
-fs.writeFileSync(dir + "/answers", JSON.stringify(answers));
-if (answer.error) { console.error(JSON.stringify({ error: { message: answer.error } })); process.exit(1); }
-console.log(JSON.stringify(answer));
-`;
+import { fakeHome } from "./fake-home.mjs";
 
 const status = (status, turn = 1) => ({ ended: true, reason: "status", status, turn });
 const DONE = status("done");
 
 // Runs a task against a fake hc. Without a "wait" answer, Claude is done at once.
 function runTask(t, { fields = "", prompt = "/example", ls = [], run = { address: "t1" }, wait = [DONE], hc = true } = {}) {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "agent-schedule-")));
-  t.after(() => rmSync(home, { recursive: true }));
-  const bin = join(home, "bin"), tasks = join(home, ".config/agent-schedule/tasks");
-  for (const dir of [bin, tasks, join(home, "code")]) mkdirSync(dir, { recursive: true });
-  writeFileSync(join(home, ".claude.json"), JSON.stringify({ projects: { [home]: { hasTrustDialogAccepted: true } } }));
-  writeFileSync(join(tasks, "example.md"), `---\nfolder: ~/code\nschedule: manual\n${fields}\n---\n${prompt}\n`);
-  writeFileSync(join(bin, "answers"), JSON.stringify({ ls: [{ terminals: ls }], run: [run], wait }));
-  if (hc) {
-    writeFileSync(join(bin, "hc"), FAKE_HC);
-    chmodSync(join(bin, "hc"), 0o755);
-  }
-  const result = spawnSync(process.execPath, [SCRIPT, "run", "example"], { env: { HOME: home, PATH: bin }, encoding: "utf8", timeout: 20_000 });
-  const log = join(bin, "calls");
-  const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
-  return { home, code: result.status, out: result.stdout.trim(), err: result.stderr.trim(), calls, commands: calls.map(([c, a]) => c === "kill" || c === "rm" ? `${c} ${a}` : c) };
+  const { home, writeTask, fakeHc, hcCalls, agentSchedule } = fakeHome(t);
+  writeTask("example", { fields, prompt });
+  if (hc) fakeHc({ ls: [{ terminals: ls }], run: [run], wait });
+  const result = agentSchedule("run", "example"), calls = hcCalls();
+  return { home, ...result, calls, commands: calls.map(([c, a]) => c === "kill" || c === "rm" ? `${c} ${a}` : c) };
 }
 
 test("starts Claude in the folder, with the permissions and denied tools", (t) => {

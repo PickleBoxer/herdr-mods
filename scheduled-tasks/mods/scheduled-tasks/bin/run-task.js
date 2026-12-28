@@ -1,7 +1,8 @@
 // Runs one task in a Herdr terminal, and waits until Claude is done.
 //
-//   runTask    returns { status, reason }, where status is "finished", "skipped" or "failed". Reason is null when it
-//              finished. The terminal stays open until the task's next run
+//   runTask    calls onStart({ terminal, session }) and onBlocked(), and returns { status, reason }. Status is
+//              "finished", "skipped" or "failed", and reason is null when it finished. The terminal stays open until
+//              the task's next run
 
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -12,14 +13,14 @@ const LABEL = "agent-schedule";
 const PAUSE = 1000;
 const START_LIMIT = 60_000;
 
-export async function runTask(name, task, log) {
+export async function runTask(name, task, { onStart, onBlocked }) {
   try {
     if (!closeLastRun(name)) return { status: "skipped", reason: "the last run still works" };
     const session = randomUUID();
     const { address } = hc("run", "--bg", "--no-parent", "--name", name, "--label", `${LABEL}=${name}`, "--cwd", task.folder,
       "--", "claude", ...claudeArgs(task, session));
-    log(`started in terminal ${address}, Claude session ${session}`);
-    return await waitForAgent(address, log);
+    onStart({ terminal: address, session });
+    return await waitForAgent(address, onBlocked);
   } catch (e) {
     return { status: "failed", reason: e.message };
   }
@@ -43,7 +44,7 @@ function closeLastRun(name) {
 }
 
 // hc wait also returns when its own time is up, and at once while Claude starts or waits for the user.
-async function waitForAgent(address, log) {
+async function waitForAgent(address, onBlocked) {
   const started = Date.now();
   let blocked = false;
   for (;;) {
@@ -52,7 +53,7 @@ async function waitForAgent(address, log) {
     if (status === "error") return { status: "failed", reason: "Claude stopped with an error" };
     if (status === "done" || (status === "idle" && turn > 0)) return { status: "finished", reason: null };
     if (status === "idle" && Date.now() - started > START_LIMIT) return { status: "failed", reason: "Claude did not start on the prompt" };
-    if (status === "blocked" && !blocked) log("needs you");
+    if (status === "blocked" && !blocked) onBlocked();
     blocked = status === "blocked";
     if (ended) await sleep(PAUSE);
   }

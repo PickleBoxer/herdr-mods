@@ -2,19 +2,28 @@
 // Scheduled tasks for Claude Code in Herdr. It works without the mod's panel.
 // The tasks are files in ~/.config/agent-schedule/tasks/, and shared/task-file.js reads their format.
 
-import { mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isTaskName, parseTask } from "../shared/task-file.js";
+import { readText, unlessMissing } from "./files.js";
+import { addToHistory, isRunning, lastRun, pastRuns, saveRun } from "./run-state.js";
 import { runTask } from "./run-task.js";
 
-const USAGE = `usage: agent-schedule <command> <name>
+const USAGE = `usage: agent-schedule <command> [<name>]
 
+  list            show every task with its last status
+  list <name>     show the past runs of a task, the newest first
   check <name>    validate a task file without running it
   run <name>      run a task now, and wait until Claude is done`;
 const TASKS = join(homedir(), ".config/agent-schedule/tasks");
 
-const COMMANDS = { check, run };
+const now = () => new Date().toISOString();
+
+// Swedish dates are 2026-01-31 08:00.
+const localTime = (iso) => new Date(iso).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
+
+const COMMANDS = { check, list, run };
 
 function check(name) {
   const { errors } = readTask(name);
@@ -22,13 +31,71 @@ function check(name) {
   else console.log(`${name}: ok`);
 }
 
+function list(name) {
+  if (name === undefined) return listTasks();
+  const { exists, errors } = readTask(name);
+  const runs = isTaskName(name) ? pastRuns(name) : [];
+  // The runs of a deleted task can still be read.
+  if (!exists && !runs.length) return fail(name, errors);
+  if (!runs.length) return console.log(`${name}: no runs yet`);
+  printTable(runs.map((run) =>
+    [localTime(run.started), run.status, duration(run), run.terminal ?? "", run.session ?? "", run.reason ?? ""]));
+}
+
+function listTasks() {
+  const names = readdirSync(TASKS).filter((file) => /^[^.].*\.md$/.test(file)).map((file) => file.slice(0, -3)).sort();
+  if (!names.length) return console.log(`no tasks in ${TASKS}`);
+  printTable(names.map((name) => {
+    const { task, errors } = readTask(name);
+    if (errors.length) return [name, "broken", "", "", errors.join("; ")];
+    const run = lastRun(name);
+    const state = task.enabled ? "enabled" : "paused";
+    return run ? [name, state, run.status, localTime(run.started), run.reason ?? ""] : [name, state, "no runs yet", "", ""];
+  }));
+}
+
+function printTable(rows) {
+  const widths = rows[0].map((_, i) => Math.max(...rows.map((row) => row[i].length)));
+  for (const row of rows) console.log(row.map((cell, i) => cell.padEnd(widths[i])).join("  ").trimEnd());
+}
+
+function duration({ started, ended }) {
+  if (!ended) return "";
+  const seconds = Math.round((new Date(ended) - new Date(started)) / 1000);
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
 async function run(name) {
-  const { task, errors } = readTask(name);
-  if (errors.length) return fail(name, errors);
+  const { exists, task, errors } = readTask(name);
+  if (!exists) return fail(name, errors);
+  let record = { status: "running", reason: null, started: now(), ended: null, terminal: null, session: null, pid: process.pid };
+  const end = (result) => ({ ...record, ...result, ended: now(), pid: null });
+  if (isRunning(name)) {
+    const skipped = { status: "skipped", reason: "the last run still works" };
+    addToHistory(name, end(skipped));
+    return printResult(name, skipped);
+  }
   // Not built yet. Ignoring them would run a task that should not run.
-  const unsupported = [task.check !== null && "check", task.maxLate !== null && "max_late"].filter(Boolean);
-  if (unsupported.length) return fail(name, unsupported.map((field) => `${field}: run does not support this yet`));
-  const { status, reason } = await runTask(name, task, (text) => console.log(`${name}: ${text}`));
+  if (task && task.check !== null) errors.push("check: run does not support this yet");
+  if (task && task.maxLate !== null) errors.push("max_late: run does not support this yet");
+  if (errors.length) {
+    saveRun(name, end({ status: "failed", reason: errors.join("; ") }));
+    return fail(name, errors);
+  }
+  saveRun(name, record);
+  const result = await runTask(name, task, {
+    onStart(ids) {
+      record = { ...record, ...ids };
+      saveRun(name, record);
+      console.log(`${name}: started in terminal ${ids.terminal}, Claude session ${ids.session}`);
+    },
+    onBlocked: () => console.log(`${name}: needs you`),
+  });
+  saveRun(name, end(result));
+  printResult(name, result);
+}
+
+function printResult(name, { status, reason }) {
   if (status === "failed") return fail(name, [`failed: ${reason}`]);
   console.log(`${name}: ${reason ? `${status}: ${reason}` : status}`);
 }
@@ -38,17 +105,17 @@ function fail(name, errors) {
   process.exitCode = 1;
 }
 
-// The task, with the full path of its folder, and everything that is wrong with it.
+// The task, with the full path of its folder, and everything that is wrong with it. Exists is false without a task file.
 function readTask(name) {
-  if (!isTaskName(name)) return { task: null, errors: ["a task name is 1 to 32 of a-z 0-9 - _"] };
+  if (!isTaskName(name)) return { exists: false, task: null, errors: ["a task name is 1 to 32 of a-z 0-9 - _"] };
   const file = join(TASKS, `${name}.md`);
-  const text = unlessMissing(() => readFileSync(file, "utf8"));
-  if (text === null) return { task: null, errors: [`${file} does not exist`] };
+  const text = readText(file);
+  if (text === null) return { exists: false, task: null, errors: [`${file} does not exist`] };
   const { task, errors } = parseTask(text);
-  if (!task?.folder) return { task, errors };
+  if (!task?.folder) return { exists: true, task, errors };
   const folder = task.folder.replace(/^~/, homedir());
   const problem = folderProblem(folder);
-  return { task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
+  return { exists: true, task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
 }
 
 function folderProblem(folder) {
@@ -59,7 +126,7 @@ function folderProblem(folder) {
 
 // In an untrusted folder, Claude would wait at its trust question. Trust also covers the folders inside.
 function isTrusted(folder) {
-  const config = unlessMissing(() => readFileSync(join(homedir(), ".claude.json"), "utf8"));
+  const config = readText(join(homedir(), ".claude.json"));
   const projects = config ? JSON.parse(config).projects ?? {} : {};
   for (let dir = folder; ; dir = dirname(dir)) {
     if (projects[dir]?.hasTrustDialogAccepted === true) return true;
@@ -67,17 +134,9 @@ function isTrusted(folder) {
   }
 }
 
-function unlessMissing(read) {
-  try {
-    return read();
-  } catch (e) {
-    if (e.code === "ENOENT" || e.code === "ENOTDIR") return null;
-    throw e;
-  }
-}
-
 const [command, ...args] = process.argv.slice(2);
-if (!Object.hasOwn(COMMANDS, command ?? "") || args.length !== 1) {
+const complete = args.length === 1 || (command === "list" && !args.length);
+if (!Object.hasOwn(COMMANDS, command ?? "") || !complete) {
   console.error(USAGE);
   process.exit(2);
 }
