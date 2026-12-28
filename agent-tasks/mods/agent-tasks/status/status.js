@@ -29,6 +29,7 @@ import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTe
 import { everyWhileVisible, location } from "../shared/herdr.js";
 import { switchBoard } from "../shared/navigate.js";
 import { failedRun } from "../shared/shell.js";
+import { TimedReads } from "../shared/timed-reads.js";
 import { SEARCHES, branchArgs, prAfter, pullsAfter, pullsArgs } from "./github.js";
 import { linearArgs, parseLinear } from "./linear.js";
 import { parseSettings, patched } from "./settings.js";
@@ -42,6 +43,12 @@ function wanted() {
   return JSON.stringify([on, cwd, ...WANTS.map((name) => shared(name)), shared("status.settings.update")?.at]);
 }
 
+// The focused folder, or null.
+function folderId() {
+  const { cwd, on } = location();
+  return cwd ? JSON.stringify([on, cwd]) : null;
+}
+
 // Setting a shared value redraws every mod, so only when it changed.
 function publish(key, value) {
   if (JSON.stringify(shared(key) ?? null) !== JSON.stringify(value)) setShared(key, value);
@@ -49,9 +56,10 @@ function publish(key, value) {
 
 export default class Status {
   init(cx) {
-    this.linear = new Map(); // { at, running, ids, urls, value } by folder: folders can have different keys.
-    this.prs = new Map(); // { at, running, read } by branch, with read from prAfter.
-    this.pulls = new Map(); // { at, running, value } by folder: folders can have different gh accounts.
+    this.linear = new TimedReads(LINEAR_POLL); // By folder: folders can have different keys.
+    this.linearAsked = new Map(); // The { ids, urls } of the last read, by folder.
+    this.prs = new TimedReads(PR_POLL, { value: null, at: null }); // By branch, from prAfter.
+    this.pulls = new TimedReads(PULLS_POLL); // By folder: folders can have different gh accounts.
     this.asked = shared("status.refresh") ?? 0; // The last refresh by hand that ran. Shared state outlives a restart.
     this.byHand = false;
     this.settingsAt = shared("status.settings.update")?.at ?? 0; // The last update that ran, the same way.
@@ -116,67 +124,53 @@ export default class Status {
 
   // Only for a refresh by hand, so the panels' icons don't spin every 3 minutes.
   showProgress() {
-    if (![...this.prs.values(), ...this.linear.values(), ...this.pulls.values()].some((x) => x.running)) this.byHand = false;
+    if (![this.prs, this.linear, this.pulls].some((x) => x.isRunning())) this.byHand = false;
     publish("status.refreshing", this.byHand);
   }
 
   readPr(cx, branch, now) {
-    const last = this.prs.get(branch);
-    if (last && (last.running || (!now && Date.now() - last.at < PR_POLL))) return;
-    const next = { at: Date.now(), running: true, read: last?.read ?? { value: null, at: null } }, [on, cwd, name] = JSON.parse(branch);
-    this.prs.set(branch, next);
-    cx.spawn(async () => {
-      next.read = prAfter(name, await exec("sh", branchArgs(name), { cwd, on }).catch(() => null), next.read);
-      next.running = false;
-      publish("status.github", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.read.value])));
-      publish("status.github.at", Object.fromEntries([...this.prs].map(([k, x]) => [k, x.read.at])));
+    const [on, cwd, name] = JSON.parse(branch);
+    const read = async (last) => prAfter(name, await exec("sh", branchArgs(name), { cwd, on }).catch(() => null), last);
+    this.prs.read(cx, branch, read, () => {
+      publish("status.github", Object.fromEntries(this.prs.values().map(([key, x]) => [key, x.value])));
+      publish("status.github.at", Object.fromEntries(this.prs.values().map(([key, x]) => [key, x.at])));
       this.showProgress();
-    });
+    }, now);
+  }
+
+  // Shares the focused folder's value as name, now and after the read. Read gets the last value and exec's options.
+  readFolder(cx, reads, name, read, now) {
+    const { cwd, on } = location(), id = folderId();
+    publish(name, reads.value(id));
+    return reads.read(cx, id, async (last) => ({ ...await read(last, { cwd, on }), cwd, on }), () => {
+      if (id === folderId()) publish(name, reads.value(id));
+      this.showProgress();
+    }, now);
   }
 
   readLinear(cx, now) {
-    const { cwd, on } = location();
-    if (!cwd) return;
-    const id = JSON.stringify([on, cwd]), last = this.linear.get(id);
-    publish("status.linear", last?.value ?? null);
+    const id = folderId(), last = this.linearAsked.get(id);
+    if (!id) return;
     const wants = [shared("status.linear.want"), shared("status.linear.want.pulls")].filter((x) => x?.at === id);
     const all = (name) => wants.some((x) => x[name]) ? [...new Set(wants.flatMap((x) => x[name] ?? []))] : last?.[name] ?? [];
     const ids = all("ids"), urls = all("urls");
-    if (last?.running) return;
     const known = last && ids.every((x) => last.ids.includes(x)) && urls.every((x) => last.urls.includes(x));
-    if (known && !now && Date.now() - last.at < LINEAR_POLL) return;
-    const next = { at: Date.now(), running: true, ids, urls, value: last?.value ?? null };
-    this.linear.set(id, next);
-    cx.spawn(async () => {
-      const r = await exec("sh", linearArgs(ids, urls), { cwd, on }).catch(failedRun);
-      const value = parseLinear(r);
-      const before = next.value ?? { issues: [], named: [], attached: [], more: false, at: null };
-      next.value = { ...value, issues: value.issues ?? before.issues, named: value.named ?? before.named,
-        attached: value.attached ?? before.attached, more: value.more ?? before.more, at: value.error ? before.at : Date.now(), cwd, on };
-      next.running = false;
-      const here = location();
-      if (id === JSON.stringify([here.on, here.cwd])) publish("status.linear", next.value);
-      this.showProgress();
-    });
+    const started = this.readFolder(cx, this.linear, "status.linear", async (last, options) => {
+      const value = parseLinear(await exec("sh", linearArgs(ids, urls), options).catch(failedRun));
+      const before = last ?? { issues: [], named: [], attached: [], more: false, at: null };
+      return { ...value, issues: value.issues ?? before.issues, named: value.named ?? before.named,
+        attached: value.attached ?? before.attached, more: value.more ?? before.more, at: value.error ? before.at : Date.now() };
+    }, now || !known);
+    if (started) this.linearAsked.set(id, { ids, urls });
   }
 
   readPulls(cx, now) {
-    const { cwd, on } = location();
-    if (!cwd) return;
-    const id = JSON.stringify([on, cwd]), last = this.pulls.get(id);
-    publish("status.pulls", last?.value ?? null);
-    if (last && (last.running || (!now && Date.now() - last.at < PULLS_POLL))) return;
-    const next = { at: Date.now(), running: true, value: last?.value ?? null };
-    this.pulls.set(id, next);
-    const search = (text) => exec("sh", pullsArgs(text), { cwd, on }).catch(failedRun);
-    cx.spawn(async () => {
+    if (!folderId()) return;
+    this.readFolder(cx, this.pulls, "status.pulls", async (last, options) => {
+      const search = (text) => exec("sh", pullsArgs(text), options).catch(failedRun);
       const [mine, reviews] = await Promise.all([search(SEARCHES.mine), search(SEARCHES.reviews)]);
-      next.value = { ...pullsAfter({ mine, reviews }, next.value), cwd, on };
-      next.running = false;
-      const here = location();
-      if (id === JSON.stringify([here.on, here.cwd])) publish("status.pulls", next.value);
-      this.showProgress();
-    });
+      return pullsAfter({ mine, reviews }, last);
+    }, now);
   }
 
   // The issues must follow the focus at once, because agents start in their folder.

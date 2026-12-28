@@ -14,6 +14,7 @@ import { errorOf } from "../shared/shell.js";
 import { startAgent } from "../shared/start-agent.js";
 import { agentsOn, idleOn, startTab } from "../shared/task-agents.js";
 import { parseSource, sourceKey } from "../shared/task-files.js";
+import { TimedReads } from "../shared/timed-reads.js";
 import { agentChip, icon, refreshButton } from "../shared/ui.js";
 import { changesArgs, diffTab, parseChanges, prAlert } from "./branch.js";
 import { question } from "./question.js";
@@ -48,7 +49,7 @@ export default class Tasks {
   init(cx) {
     this.tasks = new FolderTasks("tasks", POLL, location, () => { this.wantIssues(); this.wantPrs(); });
     this.folds = new Map(); // By row: false when the person folded it, true when unfolded.
-    this.branches = new Map(); // { at, running, value } by changesKey.
+    this.branches = new TimedReads(CHANGES_POLL); // By changesKey.
     this.waiting = []; // Addresses of agents.
     this.questions = new Map(); // By address. Not shared: Herdr saves that to a file, and a command can contain secrets.
     this.scroll = ScrollHandle.new();
@@ -107,23 +108,12 @@ export default class Tasks {
     const { on } = location();
     if (checking()) return;
     for (const task of this.list().filter((x) => (x.onBranch || wantsPr(x)) && this.isOpen(x))) {
-      const cwd = task.checkout, args = changesArgs(task, prFolder(task));
-      this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", args, { cwd, on }))));
+      const id = changesKey(task), before = this.branches.value(id), args = changesArgs(task, prFolder(task));
+      const read = async () => parseChanges(stdout(await exec("sh", args, { cwd: task.checkout, on })));
+      this.branches.read(cx, id, () => read().catch(() => null), (cx) => {
+        if (JSON.stringify(this.branches.value(id)) !== JSON.stringify(before)) cx.notify();
+      });
     }
-  }
-
-  readBranch(cx, id, every, read) {
-    const last = this.branches.get(id);
-    if (last && (last.running || Date.now() - last.at < every)) return;
-    const next = { at: Date.now(), running: true, value: last?.value ?? null };
-    this.branches.set(id, next);
-    cx.spawn(async (cx) => {
-      const value = await read().catch(() => null);
-      next.running = false;
-      if (this.branches.get(id) !== next || JSON.stringify(value) === JSON.stringify(next.value)) return;
-      next.value = value;
-      cx.notify();
-    });
   }
 
   canStart(agent) { return (!agent || agent.status === "done") && canOpenTab(location().on); }
@@ -270,7 +260,7 @@ export default class Tasks {
 
   taskBody(t, task, agent) {
     const asks = agent?.status === "blocked" ? this.questions.get(agent.address) : null;
-    const changes = this.branches.get(changesKey(task))?.value, pr = shared("status.github")?.[prKey(task)];
+    const changes = this.branches.value(changesKey(task)), pr = shared("status.github")?.[prKey(task)];
     return v_flex().id(`body-${task.dir}`).ml(13).pl(6).mb(6).flex_none().border_l(1).border_color(t.border)
       .child(this.originLine(t, task))
       .when(Boolean(asks), (el) => el.child(this.question(t, task, agent, asks)))
