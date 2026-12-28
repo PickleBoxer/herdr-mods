@@ -1,7 +1,7 @@
 // The Linear panel: your open issues, and the details of the picked one.
 
 import { div } from "gpui-kit";
-import { v_flex, h_flex, Button, InputState } from "gpui-base";
+import { v_flex, h_flex, InputState } from "gpui-base";
 import { shared, theme } from "herdr";
 import { issueTask } from "../shared/create-task.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
@@ -52,10 +52,6 @@ export default class Linear {
       .child(div().flex_1()).when(folds, (el) => el.child(icon(open ? "chevron-down" : "chevron-right", 12).text_color(t.dim)));
   }
 
-  agentMark(t, issue, agent) {
-    return agentChip(t, Button.new(`issue-agent-${issue.id}`).flex().cursor_pointer().tooltip("Go to the agent"), agent);
-  }
-
   issue(t, issue, shown, pulls, agent) {
     const pull = pullMark(issue, pulls, this.data());
     return h_flex().id(`issue-${issue.id}`).h(30).px(8).gap(7).flex_none().items_center().rounded(7).cursor_pointer()
@@ -66,7 +62,7 @@ export default class Linear {
       .when([1, 2].includes(issue.priority), (el) => el.child(div().flex_none().text_size(11.5)
         .when(issue.priority === 1, (el) => el.text_color(t.blocked)).child(PRIORITY[issue.priority])))
       .when(Boolean(pull), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[pull.color]).child(pull.number)))
-      .when(Boolean(agent) && agent.status !== "idle", (el) => el.child(this.agentMark(t, issue, agent)));
+      .when(Boolean(agent) && agent.status !== "idle", (el) => el.child(agentChip(t, `issue-agent-${issue.id}`, agent)));
   }
 
   startButton(t, issue, task) {

@@ -1,7 +1,7 @@
 // The PRs panel: your open pull requests, the ones that request your review, and the details of the picked one.
 
 import { div } from "gpui-kit";
-import { v_flex, h_flex, InputState } from "gpui-base";
+import { v_flex, h_flex, InputState, Tab, Tabs } from "gpui-base";
 import { checking, setShared, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
@@ -41,9 +41,9 @@ export default class Pulls {
   }
 
   tabs(t, pulls) {
-    return h_flex().flex_none().px(8).py(6).gap(2).children(TABS.map(([id, label]) => h_flex().id(`pulls-tab-${id}`).h(26).px(8).gap(5)
-      .items_center().rounded(7).text_size(12).cursor_pointer().text_color(this.tab === id ? t.foreground : t.muted)
-      .when(this.tab === id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
+    return Tabs.new("pulls-tabs").flex().flex_none().px(8).py(6).gap(2).children(TABS.map(([id, label]) => Tab.new(`pulls-tab-${id}`)
+      .selected(this.tab === id).flex().h(26).px(8).gap(5).items_center().rounded(7).text_size(12).cursor_pointer()
+      .text_color(this.tab === id ? t.foreground : t.muted).when(this.tab === id, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => { this.tab = id; cx.notify(); })
       .child(label).child(div().text_size(11).text_color(t.dim).child(String(pulls.filter((x) => inTab(x, id)).length)))));
   }

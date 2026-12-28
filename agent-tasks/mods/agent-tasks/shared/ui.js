@@ -25,17 +25,17 @@ export function filterField(t, id, input) {
 // At is when the last answer came, if there was one.
 export function refreshButton(t, id, tooltip, at) {
   const busy = shared("status.refreshing");
-  return h_flex().id(id).h(28).px(7).gap(5).flex_none().items_center().rounded(7).text_size(11.5).text_color(t.dim)
-    .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tooltip)
+  return Button.new(id).accessibility_label(tooltip).tooltip(tooltip).flex().h(28).px(7).gap(5).flex_none().items_center().rounded(7)
+    .text_size(11.5).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
     .on_click(() => { if (!busy) setShared("status.refresh", Date.now()); })
     .when(Boolean(at), (el) => el.child(ago(at)))
     .child(icon("refresh", 12).when(Boolean(busy), (el) => el.spin(900)));
 }
 
-// Base is the element to draw it on, with its id and tooltip. Unlike in Herdr's agents list, "Finished" is a chip too,
-// because a dot says too little beside a progress bar.
-export function agentChip(t, base, agent) {
-  const chip = base.h(18).flex_none().items_center().rounded(5)
+// Unlike in Herdr's agents list, "Finished" is a chip too, because a dot says too little beside a progress bar.
+export function agentChip(t, id, agent, tooltip = "Go to the agent") {
+  const chip = Button.new(id).accessibility_label(tooltip).tooltip(tooltip)
+    .flex().h(18).flex_none().items_center().rounded(5).cursor_pointer()
     .on_click((_e, cx) => { cx.stop_propagation(); goToAgent(agent.address); });
   if (agent.status === "working") return chip.px(3).hover((s) => s.bg(t.hover)).child(icon("spinner", 12).text_color(t.working).spin(900));
   const color = agent.status === "blocked" ? t.blocked : t.done;
@@ -58,7 +58,7 @@ export function workTabs(t, tabs) {
 // A button at the bottom of a panel's details, which shares the row's width with the others. Gray without a click.
 export function detailButton(t, id, label, { tooltip, click, solid = false }) {
   const filled = solid && Boolean(click);
-  return h_flex().id(id).h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8).text_size(12)
+  return Button.new(id).disabled(!click).flex().h(32).px(8).flex_1().min_w(0).items_center().justify_center().rounded(8).text_size(12)
     .bg(filled ? t.solid : t.raised).text_color(!click ? t.dim : filled ? t.solid_foreground : t.foreground)
     .when(Boolean(tooltip), (el) => el.tooltip(tooltip))
     .when(Boolean(click), (el) => el.cursor_pointer().on_click(click))

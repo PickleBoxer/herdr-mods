@@ -2,7 +2,7 @@
 // Started from cc-tasks in https://github.com/digitaltracer/herdr-plugins (MIT).
 
 import { div } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle } from "gpui-base";
+import { v_flex, h_flex, Button, ScrollHandle } from "gpui-base";
 import { checking, exec, hc, notify, run, setShared, settings, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
 import { FolderTasks } from "../shared/folder-tasks.js";
@@ -153,12 +153,9 @@ export default class Tasks {
   }
 
   rowButton(t, id, label, glyph, click) {
-    return div().id(id).p(2).flex_none().rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(label)
+    return Button.new(id).accessibility_label(label).tooltip(label).p(2).flex_none().rounded(4).text_color(t.dim)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(glyph);
-  }
-
-  agentMark(t, task, agent) {
-    return agentChip(t, h_flex().id(`agent-${task.dir}`).tooltip(this.questions.get(agent.address) ?? "Go to the agent"), agent);
   }
 
   // The buttons of the row under the pointer.
@@ -188,7 +185,7 @@ export default class Tasks {
       })
       .child(chevron(open).text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_color(task.status === "in-progress" ? t.foreground : t.muted).child(task.title))
-      .when(Boolean(agent), (el) => el.child(this.agentMark(t, task, agent)))
+      .when(Boolean(agent), (el) => el.child(agentChip(t, `agent-${task.dir}`, agent, this.questions.get(agent.address) ?? undefined)))
       .children(this.hovered === task.dir ? this.rowActions(t, task, agent, idle) : [])
       .when(hasBar, (el) => el.child(h_flex().w(44).h(4).flex_none().rounded(2).bg(t.selected)
         .child(div().h(4).w(44 * finished / total).rounded(2).bg(done ? t.ansi2 : t.working))))
@@ -226,7 +223,7 @@ export default class Tasks {
         .text_color(alert ? t.ansi1 : t.accent)
         .tooltip(alert ?? "Show the pull request").on_click((_e, cx) => openPull(cx, pr.url)).child(`#${pr.number}`)))
       .when(files > 0 && canOpenTab(location().on), (el) => el.child(div().flex_1())
-        .child(div().id(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
+        .child(Button.new(`diff-${task.dir}`).px(6).py(1).flex_none().rounded(4).cursor_pointer().text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Show the branch's diff in a new tab")
           .on_click(() => run("tab.new", { space: activeSpace().id, ...diffTab(task, prFolder(task)) })).child("Review diff")));
   }
@@ -242,6 +239,7 @@ export default class Tasks {
       .when(Boolean(task.updated), (el) => el.child(icon("clock", 11).ml(4)).child(div().flex_none().child(ago(task.updated))));
   }
 
+  // Not a Button, because text doesn't wrap in one.
   question(t, task, agent, text) {
     return div().id(`asks-${task.dir}`).mx(8).my(4).px(8).py(5).flex_none().rounded(6).cursor_pointer()
       .bg(t.blocked + "1a").text_size(12.5).line_height("18px").hover((s) => s.bg(t.blocked + "2b")).tooltip("Go to the agent")
