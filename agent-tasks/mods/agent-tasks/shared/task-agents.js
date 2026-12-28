@@ -47,15 +47,18 @@ export const PROMPTS = [
 ];
 
 // Kept apart from the text that the person can change, because the task needs it.
-function setup({ steps, source, branch, onBranch }) {
+function setup({ steps, source, branch, onBranch, place }) {
   const plan = `The task has no steps yet, so write them in its todo.md before you change code.${source ? ` First read its issue, ${source}. If you can't read it, ask me what it says.` : ""} `;
   const change = `Work on the branch ${branch}. Before your first edit, switch to it, or create it from the default branch if it doesn't exist. `
     + "I allow you to create that branch, but my rules for commits stay the same. If uncommitted work is in the way, or another worktree has the branch, ask me first. ";
-  return (steps?.length === 0 ? plan : "") + (branch && !onBranch ? change : "");
+  return (steps?.length === 0 ? plan : "") + (branch && !onBranch && !place ? change : "");
 }
 
 // The text of the button that starts an agent on a task.
 export const startLabel = (task) => task.status === "in-progress" ? "Continue" : "Start agent";
+
+// Where an agent on the task starts: where its branch is checked out, else where its folder is.
+export const startFolder = (task) => task.place ?? task.checkout;
 
 // Returns the arguments of tab.new, and also labels, button, the start dialog's text for it, and text, the end of task
 // that the person can edit. Null without an agent. Known is Herdr's knownAgents(), settings is { prompts, agent, args }, and issue is the task's one in Linear.
@@ -64,8 +67,8 @@ export function startTab(task, known, settings = {}, issue = null) {
   if (!argv) return null;
   const text = settings.prompts?.continueTask ?? PROMPTS[0].text;
   return {
-    name: task.title, folder: task.checkout, argv, text, button: startLabel(task),
+    name: task.title, folder: startFolder(task), argv, text, button: startLabel(task),
     labels: { task: task.dir, ...(issue && { issue: issue.uuid }) },
-    task: `Continue the task in .agents/tasks/${task.slug}/. ${setup(task)}${text}`,
+    task: `Continue the task in ${task.place ? task.dir : `.agents/tasks/${task.slug}`}/. ${setup(task)}${text}`,
   };
 }

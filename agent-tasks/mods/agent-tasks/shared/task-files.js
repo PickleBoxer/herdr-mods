@@ -7,7 +7,8 @@
 //
 //   SCRIPT         shell script that prints the files of every worktree, run by tasks/panel.js every 5 s while shown, and by folder-tasks.js
 //   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others. Without a
-//                  "Branch:", branch is the checked-out one and ownBranch is false
+//                  "Branch:", branch is the checked-out one and ownBranch is false. Place is the folder of the only other checkout
+//                  that has the branch, or null
 //   byStatus       tasks in progress first, then open, then done
 //   parseSource    a "Source:" value as its name and web address
 //   sourceKey      the Linear issue key in a "Source:" value
@@ -16,6 +17,7 @@
 // No Herdr imports, so node can test it.
 
 import { WORKTREES, parseWorktrees } from "./checkouts.js";
+import { wantsPr } from "./pulls.js";
 
 // Records start with \x1e and a letter: C the current checkout, W, B and G a checkout as in checkouts.js, T a todo.md,
 // M when it was last changed, and P its plan.md. The checkouts of the repos directly inside come last, without their
@@ -147,6 +149,12 @@ export function parsePlan(text) {
   };
 }
 
+// Null on main or master, because every repo has those, and when several checkouts have the branch.
+function placeOf(checkouts, { branch, onBranch }) {
+  const found = onBranch || !wantsPr({ branch }) ? [] : checkouts.filter((x) => x.branch === branch);
+  return found.length === 1 ? found[0].path : null;
+}
+
 export function parseOutput(output) {
   const checkouts = parseWorktrees(output);
   let current = null, checkout = null, task = null;
@@ -158,7 +166,7 @@ export function parseOutput(output) {
     else if (kind === "T") {
       const dir = value.replace(/\/+$/, ""), slug = dir.split("/").pop();
       const todo = parseTodo(body), branch = todo.branch ?? checkout.branch, onBranch = branch === checkout.branch;
-      task = { dir, slug, checkout: checkout.path, updated: null, overview: null, ...todo, branch, ownBranch: Boolean(todo.branch), onBranch };
+      task = { dir, slug, checkout: checkout.path, updated: null, overview: null, ...todo, branch, ownBranch: Boolean(todo.branch), onBranch, place: placeOf(checkouts, { branch, onBranch }) };
       if (todo.branch && onBranch) own.add(task);
       tasks.push(task);
     } else if (kind === "M") {

@@ -11,7 +11,7 @@ import { canStartIssue, createIssueTask, startIssue } from "../shared/issue-work
 import { stateColor } from "../shared/issues.js";
 import { PullWork } from "../shared/pull-work.js";
 import { listed, status } from "../shared/pulls.js";
-import { startLabel } from "../shared/task-agents.js";
+import { startFolder, startLabel } from "../shared/task-agents.js";
 import { icon } from "../shared/ui.js";
 import { canBegin, cardTitle, cardsOf, columns, detailsOf } from "./cards.js";
 
@@ -55,7 +55,7 @@ export default class Board {
     if (!tasks || !canBegin(card)) return jobs;
     const task = issueTask(issue, tasks), { cwd } = shared("status.linear");
     if (!task) return [this.button(t, `create-${issue.id}`, "Create task", `In .agents/tasks/ of the repo in ${cwd}`, (cx) => createIssueTask(this, cx, issue, this.tasks))];
-    return canStartIssue() ? [this.button(t, `start-${issue.id}`, startLabel(task), `In a new tab, in ${task.checkout}`, (cx) => startIssue(this, cx, issue, task), true)] : [];
+    return canStartIssue() ? [this.button(t, `start-${issue.id}`, startLabel(task), `In a new tab, in ${startFolder(task)}`, (cx) => startIssue(this, cx, issue, task), true)] : [];
   }
 
   line(mark, text) {

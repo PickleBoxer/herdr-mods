@@ -190,6 +190,16 @@ test("reads every checkout: this one first, the branch's task first", (t) => {
     [["eng-12-b", "feat/eng-12-b"], ["a-other", "feat/eng-12-b"], ["on-main", "main"]]);
 });
 
+test("a task's place is the only other checkout with its branch", () => {
+  const todo = (slug, branch) => `\x1eT/ws/.agents/tasks/${slug}/\n# ${slug}\nBranch: ${branch}\n\x1eM100\n`;
+  const tree = (path, branch) => `\x1eW${path}\n\x1eB${branch}\n`;
+  const output = "\x1eC/ws\n" + tree("/ws", "ana/here") + todo("here", "ana/here") + todo("tree", "ana/a") + todo("none", "ana/none")
+    + todo("both", "ana/both") + todo("main", "main") + tree("/ws/shop", "main") + tree("/ws/shop/.claude/worktrees/a", "ana/a")
+    + tree("/ws/shop/.claude/worktrees/b", "ana/both") + tree("/ws/front", "ana/both");
+  assert.deepEqual(Object.fromEntries(parseOutput(output).map((x) => [x.slug, x.place])),
+    { here: null, tree: "/ws/shop/.claude/worktrees/a", none: null, both: null, main: null });
+});
+
 test("reads the checkouts of the repos directly inside, but not their tasks", (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "agent tasks ")));
   t.after(() => rmSync(base, { recursive: true, force: true }));

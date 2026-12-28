@@ -90,6 +90,12 @@ test("a new agent switches to the task's branch, and plans a task without steps"
   assert.equal(message({ steps: done, branch: null, onBranch: true }), "Continue the task in .agents/tasks/a/. Go.");
 });
 
+test("starts where the task's branch is checked out, with the task's full folder", () => {
+  const task = { title: "A", slug: "a", dir: "/ws/.agents/tasks/a", checkout: "/ws", branch: "ana/a", onBranch: false, place: "/ws/shop/trees/a" };
+  const tab = startTab(task, [{ key: "claude", installed: true, run: ["claude"] }], { prompts: { continueTask: "Go." } });
+  assert.deepEqual([tab.folder, tab.task, tab.labels.task], ["/ws/shop/trees/a", "Continue the task in /ws/.agents/tasks/a/. Go.", "/ws/.agents/tasks/a"]);
+});
+
 test("starts the agent you chose with its flags, else the usual one", () => {
   const known = ["pi", "claude", "codex"].map((key) => ({ key, installed: key !== "codex", run: [key] }));
   const args = { claude: ["--permission-mode", "plan"], pi: ["-x"] };
