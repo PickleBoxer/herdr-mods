@@ -10,7 +10,7 @@ import { keysIn, pullIssue } from "../shared/issues.js";
 import { PullWork } from "../shared/pull-work.js";
 import { inTab, listed, status } from "../shared/pulls.js";
 import { filterField, icon, refreshButton, workTabs } from "../shared/ui.js";
-import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "./list.js";
+import { TABS, cut, filtered, inRepos, message, nameOf, numberColor, shownPull, states } from "./list.js";
 
 const POLL = 30_000;
 
@@ -50,7 +50,7 @@ export default class Pulls {
       .when(shown, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).tooltip(x.title)
       .on_click((_e, cx) => { this.picked = shown ? null : x.url; cx.notify(); })
       .child(h_flex().gap(8).items_center().child(div().flex_1().min_w(0).truncate().child(x.title))
-        .child(div().flex_none().text_size(11.5).text_color(t.dim).child(name)))
+        .child(div().flex_none().text_size(11.5).text_color(t[numberColor(x)]).child(name)))
       .child(h_flex().gap(8).items_center().text_size(11.5).child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(x.branch))
         .child(div().flex_none().text_color(t[color]).child(text)));
   }

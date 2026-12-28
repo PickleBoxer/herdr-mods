@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TABS, cut, filtered, inRepos, message, nameOf, shownPull, states } from "../../mods/agent-tasks/pulls/list.js";
+import { TABS, cut, filtered, inRepos, message, nameOf, numberColor, shownPull, states } from "../../mods/agent-tasks/pulls/list.js";
 import { inTab } from "../../mods/agent-tasks/shared/pulls.js";
 
 const half = (numbers, count = numbers.length) => ({ pulls: numbers.map((number) => ({ number })), count });
@@ -78,6 +78,13 @@ test("a row names the repo only when the panel has several", () => {
   const one = pull(), other = pull({ repo: "acme/api", number: 7 });
   assert.equal(nameOf(one, [one, pull({ number: 7 })]), "#42");
   assert.equal(nameOf(one, [one, other]), "shop#42");
+});
+
+test("the number is green unless the pull request is a draft, also with something to fix", () => {
+  assert.equal(numberColor(pull({ draft: true })), "dim");
+  assert.equal(numberColor(pull({ draft: true, checks: "passed" })), "dim");
+  assert.equal(numberColor(pull()), "ansi2");
+  assert.equal(numberColor(pull({ checks: "failed", review: "CHANGES_REQUESTED", conflicts: true })), "ansi2");
 });
 
 test("the footer has every state", () => {
