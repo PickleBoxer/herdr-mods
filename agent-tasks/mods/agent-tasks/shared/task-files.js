@@ -5,7 +5,7 @@
 //   plan.md    optional: Overview (the goal), Architecture Decisions, Risks, Open Questions;
 //              older plans also have Deviations, Assumptions and Not done
 //
-//   SCRIPT         shell script that prints the files of every worktree, run by tasks/panel.js every 5 s while shown, and by folder-tasks.js
+//   SCRIPT         shell script that prints the files of every worktree, run by folder-tasks.js
 //   parseOutput    SCRIPT's output as tasks: this checkout's first, the branch's own task before the others. Without a
 //                  "Branch:", branch is the checked-out one and ownBranch is false. Place is the folder of the only other checkout
 //                  that has the branch, or null

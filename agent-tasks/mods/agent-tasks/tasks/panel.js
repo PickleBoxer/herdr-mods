@@ -5,14 +5,13 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { checking, exec, hc, notify, run, setShared, settings, shared, theme } from "herdr";
 import { ago } from "../shared/ago.js";
-import { parseWorktrees } from "../shared/checkouts.js";
-import { activeSpace, allAgents, canOpenTab, everyWhileVisible, goToAgent, location, openIssue, openPull, startAgent, takePick, visible } from "../shared/herdr.js";
+import { FolderTasks } from "../shared/folder-tasks.js";
+import { activeSpace, allAgents, canOpenTab, everyWhileVisible, goToAgent, location, openIssue, openPull, redrawAges, startAgent, takePick, visible } from "../shared/herdr.js";
 import { issueByKey } from "../shared/issues.js";
 import { wantsPr } from "../shared/pulls.js";
 import { errorOf } from "../shared/shell.js";
-import { isDue } from "../shared/show.js";
 import { agentsOn, idleOn, startTab } from "../shared/task-agents.js";
-import { SCRIPT, byStatus, parseOutput, parseSource, sourceKey } from "../shared/task-files.js";
+import { parseSource, sourceKey } from "../shared/task-files.js";
 import { agentChip, icon, refreshButton } from "../shared/ui.js";
 import { changesArgs, diffTab, parseChanges, prAlert } from "./branch.js";
 import { question } from "./question.js";
@@ -31,7 +30,6 @@ const stdout = (r) => { if (r.code !== 0) throw new Error(r.stderr); return r.st
 
 const chevron = (open) => icon(open ? "chevron-down" : "chevron-right", 12);
 
-const key = () => JSON.stringify(location());
 // As the status view names pull requests.
 const prKey = (task) => JSON.stringify([location().on, task.checkout, task.branch]);
 const prFolder = (task) => shared("status.github")?.[prKey(task)]?.folder ?? null;
@@ -45,10 +43,7 @@ function agentsHere() {
 
 export default class Tasks {
   init(cx) {
-    this.tasks = [];
-    this.checkouts = [];
-    this.output = null;
-    this.message = "Loading tasks…";
+    this.tasks = new FolderTasks("tasks", POLL, location, () => { this.wantIssues(); this.wantPrs(); });
     this.folds = new Map(); // By row: false when the person folded it, true when unfolded.
     this.branches = new Map(); // { at, running, value } by changesKey.
     this.waiting = []; // Addresses of agents.
@@ -57,40 +52,10 @@ export default class Tasks {
     this.reveal = null; // A task's folder, until the list has scrolled to it.
     this.hovered = null;
     this.width = null;
-    this.readAt = 0;
     this.starting = false;
+    redrawAges(cx, "tasks");
     // Polled: watchFolder can't watch other machines' folders.
-    everyWhileVisible(cx, "tasks", POLL, (cx) => { this.refresh(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); });
-  }
-
-  refresh(cx) {
-    const at = key();
-    if (this.reading === at || checking()) return;
-    if (at !== this.shown) { this.shown = at; this.output = null; this.tasks = []; this.message = "Loading tasks…"; }
-    this.reading = at;
-    this.readAt = Date.now();
-    const { cwd, on } = location();
-    cx.spawn(async (cx) => {
-      let output = "", note = null;
-      try {
-        const r = cwd ? await exec("sh", ["-c", SCRIPT], { cwd, on }) : { code: 3 };
-        if (r.code === 0) output = r.stdout;
-        else note = r.code === 3 ? "Not in a git repo" : `Cannot read tasks: ${r.stderr}`;
-      } catch (e) { note = `Cannot read tasks: ${e}`; }
-      if (this.reading === at) this.reading = null;
-      if (this.shown !== at) return;
-      if (output === this.output && note === this.message) {
-        if (Date.now() - this.renderedAt >= 60_000) cx.notify();
-        return;
-      }
-      this.output = output;
-      this.message = note;
-      this.tasks = byStatus(parseOutput(output));
-      this.checkouts = parseWorktrees(output);
-      this.wantIssues();
-      this.wantPrs();
-      cx.notify();
-    });
+    everyWhileVisible(cx, "tasks", POLL, (cx) => { this.tasks.read(cx); this.refreshBranches(cx); this.wantIssues(); this.wantPrs(); this.readQuestions(cx, this.waiting); });
   }
 
   // Runs on every poll, because an agent can ask its next question without working in between.
@@ -106,30 +71,32 @@ export default class Tasks {
     }
   }
 
+  list() { return this.tasks.list() ?? []; }
+
   wantIssues() {
-    if (this.shown !== key() || !shared("status.linear")?.key) return;
+    if (!this.tasks.isRead() || !shared("status.linear")?.key) return;
     const { cwd, on } = location();
-    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.tasks.map((x) => sourceKey(x.source)).filter(Boolean))].slice(0, 100) };
+    const want = { at: JSON.stringify([on, cwd]), ids: [...new Set(this.list().map((x) => sourceKey(x.source)).filter(Boolean))].slice(0, 100) };
     if (JSON.stringify(shared("status.linear.want")) !== JSON.stringify(want)) setShared("status.linear.want", want);
   }
 
   wantPrs() {
-    if (this.shown !== key() || this.output === null) return;
-    const branches = this.tasks.filter(wantsPr);
+    if (!this.tasks.isRead()) return;
+    const branches = this.list().filter(wantsPr);
     const want = [...new Set(branches.map(prKey))];
     if (JSON.stringify(shared("status.github.want")) !== JSON.stringify(want)) setShared("status.github.want", want);
   }
 
   issueOf(task) { return issueByKey(shared("status.linear"), sourceKey(task.source)); }
 
-  startsOpen(task) { return task === this.tasks[0] && task.status === "in-progress"; }
+  startsOpen(task) { return task === this.list()[0] && task.status === "in-progress"; }
   isOpen(task) { return this.folds.get(`task-${task.dir}`) ?? this.startsOpen(task); }
 
   // Only for unfolded tasks, because git compares the whole checkout.
   refreshBranches(cx) {
     const { on } = location();
-    if (checking() || this.shown !== key()) return;
-    for (const task of this.tasks.filter((x) => (x.onBranch || wantsPr(x)) && this.isOpen(x))) {
+    if (checking()) return;
+    for (const task of this.list().filter((x) => (x.onBranch || wantsPr(x)) && this.isOpen(x))) {
       const cwd = task.checkout, args = changesArgs(task, prFolder(task));
       this.readBranch(cx, changesKey(task), CHANGES_POLL, async () => parseChanges(stdout(await exec("sh", args, { cwd, on }))));
     }
@@ -155,7 +122,7 @@ export default class Tasks {
   refreshButton(t) {
     if (typeof shared("status.refreshing") !== "boolean") return null;
     const read = shared("status.github.at") ?? {};
-    const times = this.tasks.map((x) => read[prKey(x)]).filter(Boolean);
+    const times = this.list().map((x) => read[prKey(x)]).filter(Boolean);
     return refreshButton(t, "tasks-refresh", "Read the pull requests again", times.length ? Math.min(...times) : null).h(24).px(6).rounded(6);
   }
 
@@ -173,7 +140,7 @@ export default class Tasks {
         if (r.code !== 0) error = errorOf(r);
       } catch (e) { error = String(e); }
       if (error) notify({ title: "Cannot move the task to the Trash", body: error, level: "error" });
-      else this.tasks = this.tasks.filter((x) => x.dir !== task.dir);
+      else this.tasks.drop(task.dir);
       cx.notify();
     });
   }
@@ -283,20 +250,19 @@ export default class Tasks {
 
   // A link can open the panel before the tasks are read.
   scrollToAsked() {
-    if (!this.reveal || this.output === null) return;
-    const child = childToReveal(this.tasks, this.reveal, (x) => this.isOpen(x));
+    if (!this.reveal || !this.tasks.isRead()) return;
+    const child = childToReveal(this.list(), this.reveal, (x) => this.isOpen(x));
     this.reveal = null;
     if (child !== null) this.scroll.scroll_to_item(child);
   }
 
   render(cx) {
     takePick(cx, "tasks", (dir) => { this.folds.set(`task-${dir}`, true); this.reveal = dir; });
-    if (visible("tasks") && isDue(key(), this.shown, this.readAt, POLL)) this.refresh(cx);
+    this.tasks.follow(cx);
     if (visible("tasks")) this.refreshBranches(cx);
     this.scrollToAsked();
-    this.renderedAt = Date.now();
-    const t = theme(), refresh = this.refreshButton(t);
-    const all = agentsHere(), marks = agentsOn(this.tasks, this.checkouts, all), idle = idleOn(this.tasks, all);
+    const t = theme(), tasks = this.list(), refresh = this.refreshButton(t);
+    const all = agentsHere(), marks = agentsOn(tasks, this.tasks.checkouts, all), idle = idleOn(tasks, all);
     this.waiting = [...marks.values()].filter((a) => a.status === "blocked").map((a) => a.address);
     for (const address of this.questions.keys()) if (!this.waiting.includes(address)) this.questions.delete(address);
     const unread = this.waiting.filter((a) => !this.questions.has(a));
@@ -309,7 +275,7 @@ export default class Tasks {
       .child(h_flex().h(32).flex_none().pl(14).pr(8).items_center().text_size(12.5).child(div().flex_1().font_medium().child("Tasks"))
         .when(Boolean(refresh), (el) => el.child(refresh)))
       .child(v_flex().id("task-list").flex_1().min_h(0).overflow_y_scroll().track_scroll(this.scroll).px(6).pb(6)
-        .children(this.tasks.flatMap((x) => this.task(t, x, marks.get(x.dir), idle.get(x.dir))))
-        .when(!this.tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.message ?? "No tasks in this repo"))));
+        .children(tasks.flatMap((x) => this.task(t, x, marks.get(x.dir), idle.get(x.dir))))
+        .when(!tasks.length, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.tasks.message()))));
   }
 }
