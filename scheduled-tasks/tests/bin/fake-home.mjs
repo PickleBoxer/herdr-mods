@@ -74,7 +74,8 @@ export function fakeHome(t) {
   };
 
   function start(args, extra) {
-    const env = { HOME: home, PATH: bin, TZ: "UTC", ...extra };
+    // The fakes come first, then the system folders, as in the PATH of a launchd job.
+    const env = { HOME: home, PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`, TZ: "UTC", ...extra };
     const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], { env, encoding: "utf8", timeout: 20_000 });
     return { code: status, out: stdout.trim(), err: stderr.trim() };
   }
