@@ -73,8 +73,8 @@ export default class ScheduledTasks extends View {
   }
 
   // Modal, so that a click beside it doesn't lose what the person wrote.
-  edit({ name, hash, text }) {
-    openOverlay({ mod: "scheduled-tasks", kind: "dialog", modal: true, width: 560, props: { edit: { name, hash, text } } });
+  edit(edit) {
+    openOverlay({ mod: "scheduled-tasks", kind: "dialog", modal: true, width: 560, props: { edit } });
   }
 
   // The script writes there when a run starts, changes or ends. The folder is missing before the first run, and the next
@@ -119,6 +119,11 @@ export default class ScheduledTasks extends View {
       .child(FILTERS[filter]);
   }
 
+  newButton(t) {
+    return Button.new("new-task").flex().h(26).px(8).flex_none().items_center().rounded(7).text_size(12).text_color(t.muted)
+      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.edit({})).child("New task");
+  }
+
   task(t, task) {
     const last = lastRun(task), open = this.selected === task.name;
     // The past runs already show why the last one failed.
@@ -142,7 +147,7 @@ export default class ScheduledTasks extends View {
     const click = (action) => (_e, cx) => {
       this.asking = action.confirm && !asked ? action.command : null;
       if (this.asking) cx.notify();
-      else if (action.command === "edit") this.edit(task);
+      else if (action.command === "edit") this.edit({ name: task.name, hash: task.hash, text: task.text });
       else this.act(cx, task.name, action);
     };
     const cancel = (_e, cx) => { this.asking = null; cx.notify(); };
@@ -207,7 +212,8 @@ export default class ScheduledTasks extends View {
     const message = !this.tasks ? (this.error ? null : "Loading tasks…") : !all.length ? "No scheduled tasks yet"
       : !shown.length ? "No scheduled tasks in this project" : null;
     return v_flex().id("scheduled-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).children(Object.keys(FILTERS).map((name) => this.filterButton(t, name))))
+      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).children(Object.keys(FILTERS).map((name) => this.filterButton(t, name)))
+        .child(div().flex_1()).child(this.newButton(t)))
       .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
         .when(Boolean(this.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked)
           .child(`Cannot read the tasks: ${this.error}`)))

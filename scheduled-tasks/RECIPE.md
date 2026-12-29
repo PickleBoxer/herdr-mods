@@ -1,16 +1,17 @@
 # Scheduled tasks
 
-A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, and buttons to run, pause, resume, edit or delete it. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
+A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, and buttons to run, pause, resume, edit or delete it, or to add a new one. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
 
 ## What you see
 
-- **Filter:** at the top, **All** and **This project**, 26 px high, the chosen one on `selected`. It starts on All and remembers the choice.
+- **Filter:** at the top, **All** and **This project**, 26 px high, the chosen one on `selected`. It starts on All and remembers the choice. At the right, **New task** in `muted`.
 - **Task:** its name, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it in `muted`, 11.5 px: "Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken". Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
 - **Clicked task:** on `selected`, one at a time. Under it:
   - **Run now**, **Pause** or **Resume**, **Edit** and **Delete**, 26 px on `raised`. Delete first asks in their place, with **Delete** and **Cancel**. When one can't run, it is in `dim` and its tooltip says why.
   - **Show details** or **Hide details:** schedule, folder, permissions, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
 - **Edit dialog:** 560 px wide, in the look of Herdr's own Settings: "Edit" and the task's name, then **Schedule** with the allowed formats under it, **Folder**, **Prompt**, which grows from 6 to 16 lines, **Permissions** as a row of modes that starts with Default, **Denied tools** without brackets, **Check** and **Max late**, most with a hint in `dim`. Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
+- **New task dialog:** the same, but called "New task", with **Name** first, "It starts paused." in `dim` at the bottom until there is an error, and **Create**.
 - **Empty:** "No scheduled tasks yet", "No scheduled tasks in this project", or why the tasks can't be read in `blocked`.
 
 ## How it behaves
@@ -19,6 +20,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
 - **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
 - **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
+- **Create** writes a paused task and syncs only that one. It never replaces a file, so a taken name is an error.
 - **During a run**, all of these are blocked, because a running job can't be synced.
 - **A click on a run** goes to the terminal that has its conversation. When there is none, a new tab runs `claude --resume` in the task's folder. It opens in the space whose first terminal is in that folder, else in the active one.
 - **This project** shows tasks whose folder is in a worktree of the focused repo.
@@ -34,7 +36,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 - `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
 - `panel/`: what the panel says and how it opens a run, without Herdr imports, so node can test it.
-- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again.
+- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which is empty for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again.
 - `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `node-path.js` picks the path of node and `notify.js` shows a notification.
 - `shared/`: the task file's parser and the schedule's times, for the script and the panel.
 - `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.

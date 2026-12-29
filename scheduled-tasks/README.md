@@ -4,7 +4,7 @@ Start Claude Code on a schedule, in a folder you choose, in a Herdr terminal tha
 
 It has three parts, all in the mod folder:
 
-- **The panel** in Herdr shows the tasks, their next and past runs, and has buttons to run, pause, resume, edit and delete them.
+- **The panel** in Herdr shows the tasks, their next and past runs, and has buttons to add, run, pause, resume, edit and delete them.
 - **The `agent-schedule` script** runs the tasks through launchd, macOS's own scheduler. It also works without the panel.
 - **The `schedule-task` skill** lets Claude create a task when you ask for one. It is optional.
 
@@ -51,6 +51,10 @@ Then ask, for example: "Every Monday at 9, list the outdated dependencies of ~/c
 The file is short. It tells Claude to run `agent-schedule --skill`, which prints the manual of the installed version.
 
 ## Create a task yourself
+
+Click **New task** in the panel and fill in the [fields](#fields). The task starts paused, and **Resume** turns on its schedule.
+
+Or write the file:
 
 1. Create `~/.config/agent-schedule/tasks/outdated.md`. The file name is the task's name: 1 to 32 of `a-z 0-9 - _`. The script makes the folder the first time you run it, for example with `agent-schedule list`.
 
@@ -141,6 +145,7 @@ Each run starts a new conversation in a new terminal, and closes the terminal of
 | `run <name>` | The same in this terminal, and waits until Claude is done. It also runs a changed file |
 | `enable <name>` | Turns on its schedule, and approves the file as it is now |
 | `disable <name>` | Pauses it. This also approves other changes in the file |
+| `create <name> <text>` | Adds a paused task, for the panel. It never replaces a file |
 | `save <name> <hash> <text>` | Replaces the task file, for the panel. The hash is the one in `list --json` |
 | `delete <name>` | Deletes the task file and its launchd job. Its past runs stay |
 | `sync` | Makes the launchd jobs match all task files, and approves them |

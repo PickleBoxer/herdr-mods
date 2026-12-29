@@ -1,12 +1,13 @@
-// The dialog that edits a task. The script checks the text before it writes anything.
+// The dialog that edits a task or makes a new one. The script checks the text before it writes anything.
 
 import { div } from "gpui-kit";
 import { Button, h_flex, Input, InputState, Tab, Tabs, Textarea, TextareaState, v_flex } from "gpui-base";
 import { closeOverlay, setShared, settings, theme } from "herdr";
-import { PERMISSIONS, readFields, writeFields } from "../shared/task-file.js";
+import { NEW_TASK, PERMISSIONS, readFields, writeFields } from "../shared/task-file.js";
 import { SAVED, changeTask } from "./script.js";
 
 const HINTS = {
+  name: "1 to 32 of a-z 0-9 - _",
   schedule: "daily 08:00, weekdays 08:00, mon,thu 08:00, hourly :15 or manual",
   permissions: "Claude's permission mode. Default is what your own Claude settings say.",
   deny: "Tools that the task can't use, with a comma between them. Edit and Write don't cover shell commands.",
@@ -16,11 +17,12 @@ const HINTS = {
 const MODES = [["", "Default"], ...PERMISSIONS.map((mode) => [mode, mode])];
 
 export class TaskEditor {
-  // Text is the task file, and hash belongs to it.
-  constructor({ name, hash, text }, overlay) {
+  // Text is the task file, and hash belongs to it. A new task has none of them.
+  constructor({ name = null, hash, text = NEW_TASK }, overlay) {
     const { prompt, permissions, ...fields } = readFields(text);
     Object.assign(this, { name, hash, text, overlay, permissions, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
+    this.newName = name === null ? InputState.new({ placeholder: "morning-brief" }) : null;
     this.inputs = {
       schedule: input("schedule", "weekdays 08:00"), folder: input("folder", "~/code/example"),
       deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"), max_late: input("max_late", "3h"),
@@ -28,7 +30,7 @@ export class TaskEditor {
     this.prompt = TextareaState.new();
     this.prompt.set_auto_grow(6, 16);
     this.prompt.set_value(prompt);
-    this.inputs.schedule.focus();
+    (this.newName ?? this.inputs.schedule).focus();
   }
 
   close() { closeOverlay(this.overlay); }
@@ -43,7 +45,8 @@ export class TaskEditor {
     const text = writeFields(this.text, { ...fields, permissions: this.permissions, prompt: this.prompt.value() });
     cx.spawn(async (cx) => {
       try {
-        await changeTask("save", this.name, this.hash, text);
+        if (this.newName) await changeTask("create", this.newName.value().trim(), text);
+        else await changeTask("save", this.name, this.hash, text);
         this.close();
       } catch (e) {
         this.error = e.message ?? String(e);
@@ -73,13 +76,14 @@ export class TaskEditor {
       .text_size(13).text_color(t.foreground);
     const field = (label, control, hint) => v_flex().gap(5).child(div().text_size(12).text_color(t.muted).child(label)).child(control)
       .when(Boolean(hint), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.dim).child(hint ?? "")));
-    const line = (label, key) => field(label, box(Input.new(this.inputs[key])).h(32), HINTS[key]);
+    const line = (label, key, input = this.inputs[key]) => field(label, box(Input.new(input)).h(32), HINTS[key]);
     // Only the fields scroll, so an error and the buttons always show.
     const room = Math.max(200, globalThis.window.viewport_size().height * 0.85 / settings().zoom - 110);
     return v_flex().id("task-editor").w_full().bg(t.popover).text_color(t.foreground).text_size(13)
       .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.close(); } })
-      .child(div().px(20).pt(18).pb(4).text_size(16).font_semibold().truncate().child(`Edit ${this.name}`))
+      .child(div().px(20).pt(18).pb(4).text_size(16).font_semibold().truncate().child(this.newName ? "New task" : `Edit ${this.name}`))
       .child(div().id("task-editor-fields").w_full().max_h(room).overflow_y_scrollbar().child(v_flex().px(20).py(12).gap(14)
+        .children(this.newName ? [line("Name", "name", this.newName)] : [])
         .child(line("Schedule", "schedule"))
         .child(line("Folder", "folder"))
         .child(field("Prompt", box(Textarea.new(this.prompt)).py(8).line_height("19px")))
@@ -88,9 +92,10 @@ export class TaskEditor {
         .child(line("Check", "check"))
         .child(line("Max late", "max_late"))))
       .child(h_flex().px(20).py(12).gap(8).items_center().border_t(1).border_color(t.border)
-        .child(div().flex_1().min_w(0).text_size(12).line_height("17px").text_color(t.blocked).child(this.error ?? ""))
+        .child(div().flex_1().min_w(0).text_size(12).line_height("17px").text_color(this.error ? t.blocked : t.dim)
+          .child(this.error ?? (this.newName ? "It starts paused." : "")))
         .child(button(t, "editor-cancel", "Cancel", false, () => this.close()))
-        .child(button(t, "editor-save", this.saving ? "Saving…" : "Save", true, (_e, cx) => this.save(cx))));
+        .child(button(t, "editor-save", this.saving ? "Saving…" : this.newName ? "Create" : "Save", true, (_e, cx) => this.save(cx))));
   }
 }
 

@@ -27,6 +27,8 @@ const USAGE = `usage: agent-schedule <command> [<name>]
   enable <name> [<hash>]
                   run a task on its schedule, and sync it. With a hash from list --json, only that version
   disable <name>  pause a task, and sync it
+  create <name> <text>
+                  add a paused task and sync it, only when the text is valid and the name is free
   save <name> <hash> <text>
                   replace a task file and sync it, only when the text is valid and the file still has this hash
   delete <name>   delete a task file and its launchd job, and keep its past runs
@@ -46,11 +48,12 @@ const COMMANDS = {
   enable: (name, seen) => pauseOrResume(name, true, seen),
   disable: (name) => pauseOrResume(name, false),
   delete: deleteTask,
+  create: createTask,
   save: saveTask,
   "--skill": () => console.log(readText(join(dirname(SCRIPT), "../skill/manual.md")).trimEnd()),
 };
 // How many arguments a command can have. The others need one.
-const ARGUMENTS = { list: [0, 1], enable: [1, 2], save: [3], sync: [0], uninstall: [0], "--skill": [0] };
+const ARGUMENTS = { list: [0, 1], enable: [1, 2], create: [2], save: [3], sync: [0], uninstall: [0], "--skill": [0] };
 
 // The hash that sync stored in the launchd job, or undefined when a person runs the task. Removed from the environment,
 // so that nothing started from here gets it.
@@ -155,6 +158,19 @@ function pauseOrResume(name, enabled, seen) {
   if (changed.errors.length) return fail(name, changed.errors);
   const [[, done]] = syncJobs([{ name, ...changed }], SCRIPT);
   console.log(`${name}: ${enabled ? "enabled" : "paused"}, job ${done}`);
+}
+
+// Always paused, so that Resume stays the step that puts it on its schedule.
+function createTask(name, text) {
+  const { exists, errors } = readTask(name);
+  if (exists) return fail(name, ["a task with this name already exists"]);
+  if (!isTaskName(name)) return fail(name, errors);
+  const paused = setEnabled(text, false), next = examine(paused);
+  if (next.errors.length) return fail(name, next.errors);
+  // "wx" never replaces a file.
+  writeFileSync(join(TASKS, `${name}.md`), paused, { flag: "wx" });
+  const [[, done]] = syncJobs([{ name, ...next }], SCRIPT);
+  console.log(`${name}: created, job ${done}`);
 }
 
 // Writes nothing when something is wrong, so that a mistake in the dialog can't break a task. Saving also approves the file.

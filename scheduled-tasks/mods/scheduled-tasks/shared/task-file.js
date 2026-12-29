@@ -3,6 +3,7 @@
 // task more rights.
 //
 //   isTaskName    whether a file name (without .md) can be a task name. Herdr's terminal names have the same rule
+//   NEW_TASK      the text of a paused task without values, to fill in with writeFields
 //   PERMISSIONS   the values of its "permissions" field
 //   parseTask     the task and a list of errors. Use the task only when there are none. maxLate is in minutes, and
 //                 the optional fields are null when they are not set
@@ -20,6 +21,8 @@ export const PERMISSIONS = ["auto", "acceptEdits", "manual"];
 // The fields of the edit dialog.
 const EDITED = ["folder", "schedule", "permissions", "deny", "check", "max_late"];
 const TOOL = /^[A-Za-z][\w*-]*(\([^(),]+\))?$/;
+
+export const NEW_TASK = "---\nfolder:\nschedule:\nenabled: false\n---\n";
 
 export const isTaskName = (name) => /^[a-z0-9_-]{1,32}$/.test(name);
 
