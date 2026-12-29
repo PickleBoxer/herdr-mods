@@ -5,6 +5,7 @@
 //   isTaskName    whether a file name (without .md) can be a task name. Herdr's terminal names have the same rule
 //   NEW_TASK      the text of a paused task without values, to fill in with writeFields
 //   PERMISSIONS   the values of its "permissions" field
+//   parseSchedule the value of its "schedule" field, or throws an Error that says what is allowed
 //   parseTask     the task and a list of errors. Use the task only when there are none. maxLate is in minutes, and
 //                 the optional fields are null when they are not set
 //   readFields    the prompt and every field but "enabled" as they are written in a file, also when they are wrong, but
@@ -59,7 +60,7 @@ const FIELDS = {
 };
 
 // { type: "manual" }, { type: "hourly", minute } or { type: "days", days, hour, minute }, where day 0 is Sunday.
-function parseSchedule(value) {
+export function parseSchedule(value) {
   if (value === "manual") return { type: "manual" };
   const hourly = value.match(/^hourly :([0-5]\d)$/);
   if (hourly) return { type: "hourly", minute: Number(hourly[1]) };

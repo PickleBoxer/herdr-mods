@@ -12,7 +12,8 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
 - **Edit dialog:** 580 px wide, with filled fields on `raised` and no borders. At the top "Edit" and the task's name, and a close button. Then:
   - **Instructions**, which grows from 6 to 16 lines, with **Use a skill** at the right of its label and a menu of permission modes under it. The mode `manual` is called "Ask first", because a schedule can be manual too.
-  - **Trigger** and **Folder**, each on one line with its label. **Choose…** is beside the folder.
+  - **Trigger:** a menu with **Schedule** and **On demand**. For a schedule, a second menu has **Daily**, **Weekdays**, **Chosen days** and **Hourly**, then a field for the time or the minute. Chosen days show under them as seven buttons, `solid` when on. A schedule in the file that is wrong shows as its text in the first menu, and stays until another one is picked.
+  - **Folder**, with **Choose…** beside it.
   - **Advanced settings**, a fold with **Denied tools** without brackets, **Check first** and **Skip when late**: a title and a hint in `dim` at the left, the control at the right, and a `border` line between them. It starts open when the task uses one of them, and opens for an error in one.
   - "Runs on this Mac, also while Herdr's window is closed." in `dim`.
   - Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
@@ -44,7 +45,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 - `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
 - `panel/`: what the panel says and how it opens a run, without Herdr imports, so node can test it.
-- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which has only a folder for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again. `options.js` has what its menus offer, without Herdr imports.
+- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which has only a folder for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again. `options.js` has what its menus offer and `trigger.js` turns a schedule into its choices and back, both without Herdr imports.
 - `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `skills.js` lists the skills for a folder, `node-path.js` picks the path of node and `notify.js` shows a notification.
 - `shared/`: the task file's parser and the schedule's times, for the script and the panel.
 - `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.

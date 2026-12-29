@@ -8,21 +8,24 @@ import { button, icon, menu, textButton } from "./controls.js";
 import { LATE, MODES, isAdvancedError, usesAdvanced, withValue } from "./options.js";
 import { SAVED, changeTask, readSkills } from "./script.js";
 import { matching, withSkill } from "./skill.js";
+import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTrigger } from "./trigger.js";
 
 const shortPath = (path) => path.startsWith(`${home()}/`) ? `~${path.slice(home().length)}` : path;
 
 export class TaskEditor {
   // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
   constructor({ name = null, hash, text = NEW_TASK, folder }, overlay) {
-    const { prompt, permissions, max_late: maxLate, ...fields } = readFields(text);
+    const { prompt, permissions, max_late: maxLate, schedule, ...fields } = readFields(text);
+    const { trigger, repeat, days, time, minute } = readTrigger(schedule);
     if (folder) fields.folder = shortPath(folder);
-    Object.assign(this, { name, hash, text, overlay, permissions, maxLate, saving: false, error: null });
+    Object.assign(this, { name, hash, text, overlay, permissions, maxLate, trigger, repeat, days, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
     this.newName = name === null ? InputState.new({ placeholder: "morning-brief" }) : null;
     this.inputs = {
-      schedule: input("schedule", "weekdays 08:00"), folder: input("folder", "~/code/example"),
-      deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
+      folder: input("folder", "~/code/example"), deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
     };
+    this.time = InputState.new({ value: time, placeholder: "08:00" });
+    this.minute = InputState.new({ value: minute, placeholder: "00" });
     this.menu = null; // The id of the open menu.
     this.advanced = usesAdvanced({ ...fields, max_late: maxLate });
     this.picking = false; // True while the list of skills is open.
@@ -32,7 +35,7 @@ export class TaskEditor {
     this.prompt = TextareaState.new({ placeholder: "Give instructions for how you want this task to go" });
     this.prompt.set_auto_grow(6, 16);
     this.prompt.set_value(prompt);
-    (this.newName ?? this.inputs.schedule).focus();
+    (this.newName ?? this.prompt).focus();
   }
 
   close() { closeOverlay(this.overlay); }
@@ -40,11 +43,16 @@ export class TaskEditor {
   // Stays open after an error, so that the text isn't lost.
   save(cx) {
     if (this.saving) return;
-    this.saving = true;
-    this.error = null;
+    const { trigger, repeat, days } = this;
+    const choices = { trigger, repeat, days, time: this.time.value(), minute: this.minute.value() };
+    this.error = triggerError(choices);
+    this.saving = !this.error;
     cx.notify();
+    if (this.error) return;
     const fields = Object.fromEntries(Object.entries(this.inputs).map(([key, input]) => [key, input.value().trim()]));
-    const text = writeFields(this.text, { ...fields, permissions: this.permissions, max_late: this.maxLate, prompt: this.prompt.value() });
+    const text = writeFields(this.text, {
+      ...fields, schedule: writeTrigger(choices), permissions: this.permissions, max_late: this.maxLate, prompt: this.prompt.value(),
+    });
     cx.spawn(async (cx) => {
       try {
         if (this.newName) await changeTask("create", this.newName.value().trim(), text);
@@ -118,13 +126,31 @@ export class TaskEditor {
   }
 
   // Key is the property with its value.
-  pickOne(t, key, options, plain = false) {
+  pickOne(t, key, options, look = {}) {
     const id = `editor-${key}`;
     return menu(t, id, withValue(options, this[key]), {
-      value: this[key], plain, open: this.menu === id,
+      value: this[key], ...look, open: this.menu === id,
       setOpen: (open, cx) => { this.menu = open ? id : null; cx.notify(); },
       pick: (value) => { this[key] = value; },
     });
+  }
+
+  // The days come last, because they need a line of their own.
+  triggerFields(t, line) {
+    const scheduled = this.trigger === "schedule", hourly = this.repeat === "hourly";
+    const day = (name) => {
+      const on = this.days.includes(name);
+      return Button.new(`editor-day-${name}`).accessibility_label(`${name}, ${on ? "on" : "off"}`).w(34).h(28).flex().flex_none()
+        .items_center().justify_center().rounded(7).text_size(12).cursor_pointer()
+        .bg(on ? t.solid : t.raised).text_color(on ? t.solid_foreground : t.muted).hover((s) => on ? s.opacity(0.88) : s.bg(t.hover))
+        .on_click((_e, cx) => { this.days = toggleDay(this.days, name); cx.notify(); }).child(name[0].toUpperCase() + name.slice(1));
+    };
+    return h_flex().flex_1().min_w(0).flex_wrap().gap(8).items_center()
+      .child(this.pickOne(t, "trigger", TRIGGERS, { glyph: "clock" }))
+      .when(scheduled, (el) => el.child(this.pickOne(t, "repeat", REPEATS))
+        .child(div().flex_none().text_color(t.muted).child(hourly ? "at minute" : "at"))
+        .child(div().w(68).flex_none().child(line(hourly ? this.minute : this.time))))
+      .when(scheduled && this.repeat === "days", (el) => el.child(h_flex().w_full().gap(4).children(DAYS.map(day))));
   }
 
   advancedSettings(t, line) {
@@ -151,7 +177,8 @@ export class TaskEditor {
     const box = (el) => el.w_full().px(11).rounded(8).bg(t.raised).text_size(13).text_color(t.foreground);
     const line = (input) => box(Input.new(input)).h(32);
     const label = (text) => div().font_medium().child(text);
-    const row = (text, control) => h_flex().w_full().gap(8).items_center().child(label(text).w(64).flex_none()).child(control);
+    const row = (text, control) => h_flex().w_full().gap(8).items_start()
+      .child(label(text).w(64).h(32).flex().flex_none().items_center()).child(control);
     // Only the fields scroll, so an error and the buttons always show.
     const room = Math.max(200, globalThis.window.viewport_size().height * 0.85 / settings().zoom - 120);
     const instructions = h_flex().items_center().child(label("Instructions").flex_1())
@@ -177,8 +204,8 @@ export class TaskEditor {
         .children(this.newName ? [v_flex().gap(6).child(label("Name")).child(line(this.newName))] : [])
         .child(v_flex().gap(6).child(instructions).children(this.picking ? [this.skillList(t)] : [])
           .child(box(Textarea.new(this.prompt)).py(8).line_height("19px"))
-          .child(h_flex().child(this.pickOne(t, "permissions", MODES, true))))
-        .child(row("Trigger", line(this.inputs.schedule).flex_1().min_w(0)))
+          .child(h_flex().child(this.pickOne(t, "permissions", MODES, { plain: true }))))
+        .child(row("Trigger", this.triggerFields(t, line)))
         .child(row("Folder", folder))
         .child(this.advancedSettings(t, line))
         .child(div().text_size(12).line_height("17px").text_color(t.dim)
