@@ -15,6 +15,7 @@ import { notify } from "./notify.js";
 import { addToHistory, clearStart, isRunning, lastRun, markStart, pastRuns, saveRun, takeStart } from "./run-state.js";
 import { runCheck } from "./run-check.js";
 import { runTask } from "./run-task.js";
+import { skillsIn } from "./skills.js";
 
 const USAGE = `usage: agent-schedule <command> [<name>]
 
@@ -32,6 +33,7 @@ const USAGE = `usage: agent-schedule <command> [<name>]
   save <name> <hash> <text>
                   replace a task file and sync it, only when the text is valid and the file still has this hash
   delete <name>   delete a task file and its launchd job, and keep its past runs
+  skills <folder> show the skills that a prompt can call in this folder, as JSON
   sync            make the launchd jobs match the task files. A changed file does not run before this
   uninstall       remove all launchd jobs, and keep the task files
   --skill         print the manual for agents that create or change tasks`;
@@ -39,6 +41,7 @@ const TASKS = join(homedir(), ".config/agent-schedule/tasks");
 const SCRIPT = realpathSync(process.argv[1]);
 
 const now = () => new Date().toISOString();
+const withHome = (folder) => folder.replace(/^~(?=\/|$)/, homedir());
 
 // Swedish dates are 2026-01-31 08:00.
 const localTime = (iso) => new Date(iso).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
@@ -50,6 +53,7 @@ const COMMANDS = {
   delete: deleteTask,
   create: createTask,
   save: saveTask,
+  skills: (folder) => console.log(JSON.stringify(skillsIn(withHome(folder)))),
   "--skill": () => console.log(readText(join(dirname(SCRIPT), "../skill/manual.md")).trimEnd()),
 };
 // How many arguments a command can have. The others need one.
@@ -289,7 +293,7 @@ function examine(text) {
   const hash = createHash("sha256").update(text).digest("hex");
   const { task, errors } = parseTask(text);
   if (!task?.folder) return { task, hash, errors };
-  const folder = task.folder.replace(/^~/, homedir());
+  const folder = withHome(task.folder);
   const problem = folderProblem(folder);
   return { hash, task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
 }

@@ -10,7 +10,8 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
   - **Run now**, **Pause** or **Resume**, **Edit** and **Delete**, 26 px on `raised`. Delete first asks in their place, with **Delete** and **Cancel**. When one can't run, it is in `dim` and its tooltip says why.
   - **Show details** or **Hide details:** schedule, folder, permissions, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
-- **Edit dialog:** 560 px wide, in the look of Herdr's own Settings: "Edit" and the task's name, then **Schedule** with the allowed formats under it, **Folder**, **Prompt**, which grows from 6 to 16 lines, **Permissions** as a row of modes that starts with Default, **Denied tools** without brackets, **Check** and **Max late**, most with a hint in `dim`. Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
+- **Edit dialog:** 560 px wide, in the look of Herdr's own Settings: "Edit" and the task's name, then **Schedule** with the allowed formats under it, **Folder** with **Choose…** beside it, **Prompt**, which grows from 6 to 16 lines, with **Pick a skill** at the right of its label, **Permissions** as a row of modes that starts with Default, **Denied tools** without brackets, **Check** and **Max late**, most with a hint in `dim`. Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
+- **Skill list:** above the prompt while it is open: a field to find a skill by name, then up to 180 px of skills, each with its command and its description in `dim`.
 - **New task dialog:** the same, but called "New task", with **Name** first, "It starts paused." in `dim` at the bottom until there is an error, and **Create**.
 - **Empty:** "No scheduled tasks yet", "No scheduled tasks in this project", or why the tasks can't be read in `blocked`.
 
@@ -20,6 +21,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
 - **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
 - **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
+- **Choose…** opens the system's folder picker. **Pick a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. Esc closes the list first, then the dialog.
 - **Create** writes a paused task and syncs only that one. It never replaces a file, so a taken name is an error.
 - **During a run**, all of these are blocked, because a running job can't be synced.
 - **A click on a run** goes to the terminal that has its conversation. When there is none, a new tab runs `claude --resume` in the task's folder. It opens in the space whose first terminal is in that folder, else in the active one.
@@ -37,11 +39,11 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
 - `panel/`: what the panel says and how it opens a run, without Herdr imports, so node can test it.
 - `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which is empty for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again.
-- `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `node-path.js` picks the path of node and `notify.js` shows a notification.
+- `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `skills.js` lists the skills for a folder, `node-path.js` picks the path of node and `notify.js` shows a notification.
 - `shared/`: the task file's parser and the schedule's times, for the script and the panel.
 - `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.
 - Files: tasks in `~/.config/agent-schedule/tasks/<name>.md`, runs in `~/.local/state/agent-schedule/`, and jobs in `~/Library/LaunchAgents/dev.agent-schedule.<name>.plist`.
-- From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `openOverlay`, `closeOverlay`, `panes`, `props`, `shared`, `setShared`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
+- From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `openOverlay`, `closeOverlay`, `panes`, `pickFolder`, `props`, `shared`, `setShared`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
 - Programs: `node`, `claude`, `hc`, `launchctl`, `osascript`, `ps`, `git` and the person's login shell for `check`.
 - The **Scheduled** button is in `agent-tabs`, and the hidden block for the panel is in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
 
@@ -49,6 +51,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 - **Access:** the mod runs the script, which starts Claude without anyone watching, runs the shell command in `check` and writes launchd jobs. It reads `~/.claude.json` to see if Claude trusts a folder, which Claude does not document.
 - **launchd is shared:** `launchctl` works on the real jobs, also with another `HOME`. A `sync` in a test home would then remove the person's jobs. Put a fake `launchctl` first on the `PATH`, as `tests/bin/fake-home.mjs` does.
+- **Skills** are read from files, with the rules in Claude's docs. The list leaves out old command files, and plugins that keep their skills outside `skills/`.
 - **Running jobs:** removing a job from launchd stops its runner. `sync` and `uninstall` leave a running one alone and say so.
 - **launchd's `PATH`** has neither `node` nor `hc`, so a job has their full paths. A versioned path of node is gone after an upgrade, so the job gets the link of Homebrew or fnm when it leads to the same node.
 - **Runner's process:** it counts as alive only when its command ends with `agent-schedule run <name>`, because another process can get its ID after a restart. Keep that form in the job.

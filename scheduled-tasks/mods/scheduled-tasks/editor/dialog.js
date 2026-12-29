@@ -2,9 +2,10 @@
 
 import { div } from "gpui-kit";
 import { Button, h_flex, Input, InputState, Tab, Tabs, Textarea, TextareaState, v_flex } from "gpui-base";
-import { closeOverlay, setShared, settings, theme } from "herdr";
+import { closeOverlay, home, pickFolder, setShared, settings, theme } from "herdr";
 import { NEW_TASK, PERMISSIONS, readFields, writeFields } from "../shared/task-file.js";
-import { SAVED, changeTask } from "./script.js";
+import { SAVED, changeTask, readSkills } from "./script.js";
+import { matching, withSkill } from "./skill.js";
 
 const HINTS = {
   name: "1 to 32 of a-z 0-9 - _",
@@ -27,6 +28,10 @@ export class TaskEditor {
       schedule: input("schedule", "weekdays 08:00"), folder: input("folder", "~/code/example"),
       deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"), max_late: input("max_late", "3h"),
     };
+    this.picking = false; // True while the list of skills is open.
+    this.skills = null; // Null until they are read.
+    this.search = InputState.new({ placeholder: "Find a skill" });
+    this.search.on("change", (_e, cx) => cx.notify());
     this.prompt = TextareaState.new();
     this.prompt.set_auto_grow(6, 16);
     this.prompt.set_value(prompt);
@@ -58,6 +63,62 @@ export class TaskEditor {
     });
   }
 
+  chooseFolder(cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const folder = await pickFolder({ prompt: "Choose" });
+        if (folder) this.inputs.folder.set_value(folder.startsWith(`${home()}/`) ? `~${folder.slice(home().length)}` : folder);
+      } catch (e) {
+        this.error = e.message ?? String(e);
+      }
+      cx.notify();
+    });
+  }
+
+  // Reads them each time, because they depend on the folder.
+  openSkills(cx) {
+    this.picking = true;
+    this.skills = null;
+    this.error = null;
+    this.search.set_value("");
+    this.search.focus();
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        this.skills = await readSkills(this.inputs.folder.value().trim());
+      } catch (e) {
+        this.error = e.message ?? String(e);
+        this.picking = false;
+      }
+      cx.notify();
+    });
+  }
+
+  closeSkills(cx) {
+    this.picking = false;
+    this.prompt.focus();
+    cx.notify();
+  }
+
+  pickSkill(cx, name) {
+    this.prompt.set_value(withSkill(this.prompt.value(), name));
+    this.closeSkills(cx);
+  }
+
+  skillList(t) {
+    const shown = matching(this.skills ?? [], this.search.value());
+    const message = !this.skills ? "Loading skills…" : shown.length ? null : "No skills found";
+    return v_flex().id("editor-skills").w_full().rounded(8).border_1().border_color(t.input).bg(t.background)
+      .child(Input.new(this.search).w_full().h(32).px(10).text_size(13).text_color(t.foreground))
+      .child(v_flex().id("editor-skill-list").w_full().max_h(180).overflow_y_scroll().p(4).border_t(1).border_color(t.border)
+        .when(Boolean(message), (el) => el.child(div().px(8).py(5).text_size(12).text_color(t.dim).child(message ?? "")))
+        .children(shown.map(({ name, description }) => Button.new(`skill-${name}`).w_full().flex().flex_none().gap(10).items_center()
+          .px(8).py(5).rounded(6).text_size(12).cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => this.pickSkill(cx, name))
+          .child(div().flex_none().text_color(t.foreground).child(`/${name}`))
+          .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(description)))));
+  }
+
   // None is on for a wrong value, and Save then says so.
   modes(t) {
     return Tabs.new("editor-permissions").flex().self_start().p(2).gap(2).rounded(8).border_1().border_color(t.input).bg(t.background)
@@ -79,14 +140,22 @@ export class TaskEditor {
     const line = (label, key, input = this.inputs[key]) => field(label, box(Input.new(input)).h(32), HINTS[key]);
     // Only the fields scroll, so an error and the buttons always show.
     const room = Math.max(200, globalThis.window.viewport_size().height * 0.85 / settings().zoom - 110);
+    const promptLabel = h_flex().items_center().child(div().flex_1().child("Prompt"))
+      .child(textButton(t, "editor-skill", this.picking ? "Close skills" : "Pick a skill",
+        (_e, cx) => this.picking ? this.closeSkills(cx) : this.openSkills(cx)));
+    const folder = h_flex().gap(8).items_center().child(box(Input.new(this.inputs.folder)).flex_1().min_w(0).h(32))
+      .child(button(t, "editor-folder", "Choose…", false, (_e, cx) => this.chooseFolder(cx)));
+    const escape = (cx) => { cx.stop_propagation(); if (this.picking) this.closeSkills(cx); else this.close(); };
     return v_flex().id("task-editor").w_full().bg(t.popover).text_color(t.foreground).text_size(13)
-      .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.close(); } })
+      .when(this.picking, (el) => el.on_action("overlay.close", (_e, cx) => escape(cx)))
+      .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })
       .child(div().px(20).pt(18).pb(4).text_size(16).font_semibold().truncate().child(this.newName ? "New task" : `Edit ${this.name}`))
       .child(div().id("task-editor-fields").w_full().max_h(room).overflow_y_scrollbar().child(v_flex().px(20).py(12).gap(14)
         .children(this.newName ? [line("Name", "name", this.newName)] : [])
         .child(line("Schedule", "schedule"))
-        .child(line("Folder", "folder"))
-        .child(field("Prompt", box(Textarea.new(this.prompt)).py(8).line_height("19px")))
+        .child(field("Folder", folder))
+        .child(field(promptLabel, v_flex().gap(6).children(this.picking ? [this.skillList(t)] : [])
+          .child(box(Textarea.new(this.prompt)).py(8).line_height("19px"))))
         .child(field("Permissions", this.modes(t), HINTS.permissions))
         .child(line("Denied tools", "deny"))
         .child(line("Check", "check"))
@@ -97,6 +166,11 @@ export class TaskEditor {
         .child(button(t, "editor-cancel", "Cancel", false, () => this.close()))
         .child(button(t, "editor-save", this.saving ? "Saving…" : this.newName ? "Create" : "Save", true, (_e, cx) => this.save(cx))));
   }
+}
+
+function textButton(t, id, label, click) {
+  return Button.new(id).flex_none().text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.text_color(t.foreground))
+    .on_click(click).child(label);
 }
 
 function button(t, id, label, solid, click) {

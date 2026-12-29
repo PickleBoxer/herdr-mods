@@ -109,7 +109,7 @@ A prompt that says "read only" does not stop a tool. Put the write tools that th
 
 ### Change a task
 
-Click the task in the panel, then **Edit**, to change everything but its name. An emptied field is removed from the file. **Save** checks the task first and writes nothing when something is wrong. It also approves the file, as described below. You can also edit the file itself.
+Click the task in the panel, then **Edit**, to change everything but its name. An emptied field is removed from the file. **Save** checks the task first and writes nothing when something is wrong. It also approves the file, as described below. **Pick a skill** puts a skill at the start of the prompt. The list has your own skills, those of the folder's repo and those of your plugins. You can also edit the file itself.
 
 A file that was changed outside the panel does not run until you approve it: its scheduled runs are skipped. This way, a `git pull` in your task folder can't change what runs on your Mac. To approve one task, run `agent-schedule enable <name>`. To approve all of them, and to remove the jobs of deleted files, run `agent-schedule sync`.
 
@@ -148,6 +148,7 @@ Each run starts a new conversation in a new terminal, and closes the terminal of
 | `create <name> <text>` | Adds a paused task, for the panel. It never replaces a file |
 | `save <name> <hash> <text>` | Replaces the task file, for the panel. The hash is the one in `list --json` |
 | `delete <name>` | Deletes the task file and its launchd job. Its past runs stay |
+| `skills <folder>` | Lists the skills that a prompt can call in this folder, as JSON for the panel |
 | `sync` | Makes the launchd jobs match all task files, and approves them |
 | `uninstall` | Removes all launchd jobs, and keeps the task files |
 | `--skill` | Prints the manual for agents |
