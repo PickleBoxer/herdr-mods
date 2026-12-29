@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { activeFolder, openRun } from "../../mods/scheduled-tasks/panel/open.js";
+import { activeFolder, openRun, spaceFolders } from "../../mods/scheduled-tasks/panel/open.js";
 
 const TASK = { name: "example", folder: "/code/app" };
 const RUN = { status: "finished", session: "s1", terminal: "t1" };
@@ -72,4 +72,9 @@ test("a new task gets the folder where the active space's first terminal is", ()
   assert.equal(folder({ folder: "" }, []), null);
   assert.equal(folder({ machine: "server" }), null);
   assert.equal(activeFolder({ panes: PANES, spaces: [space("app")] }), null);
+});
+
+test("lists the folder of each space on this computer once", () => {
+  const spaces = [...SPACES, space("twin", { folder: "/code/app" }), space("empty", { folder: "" })];
+  assert.deepEqual(spaceFolders({ panes: PANES, spaces }), ["/code/other", "/code/app"]);
 });

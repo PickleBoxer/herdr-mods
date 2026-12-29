@@ -2,27 +2,27 @@
 
 import { div } from "gpui-kit";
 import { Button, h_flex, Input, InputState, Textarea, TextareaState, v_flex } from "gpui-base";
-import { closeOverlay, home, pickFolder, setShared, settings, theme } from "herdr";
+import { closeOverlay, home, panes, pickFolder, setShared, settings, spaces, theme } from "herdr";
+import { spaceFolders } from "../panel/open.js";
 import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
 import { button, icon, menu, textButton } from "./controls.js";
-import { LATE, MODES, isAdvancedError, usesAdvanced, withValue } from "./options.js";
+import { LATE, MODES, PICK_FOLDER, folderOptions, isAdvancedError, shortPath, usesAdvanced, withValue } from "./options.js";
 import { SAVED, changeTask, readSkills } from "./script.js";
 import { matching, withSkill } from "./skill.js";
 import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTrigger } from "./trigger.js";
 
-const shortPath = (path) => path.startsWith(`${home()}/`) ? `~${path.slice(home().length)}` : path;
-
 export class TaskEditor {
   // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
   constructor({ name = null, hash, text = NEW_TASK, folder }, overlay) {
-    const { prompt, permissions, max_late: maxLate, schedule, ...fields } = readFields(text);
+    const { prompt, permissions, max_late: maxLate, schedule, folder: own, ...fields } = readFields(text);
     const { trigger, repeat, days, time, minute } = readTrigger(schedule);
-    if (folder) fields.folder = shortPath(folder);
-    Object.assign(this, { name, hash, text, overlay, permissions, maxLate, trigger, repeat, days, saving: false, error: null });
+    Object.assign(this, { name, hash, text, overlay });
+    this.folder = folder ? shortPath(folder, home()) : own;
+    Object.assign(this, { permissions, maxLate, trigger, repeat, days, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
     this.newName = name === null ? InputState.new({ placeholder: "morning-brief" }) : null;
     this.inputs = {
-      folder: input("folder", "~/code/example"), deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
+      deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
     };
     this.time = InputState.new({ value: time, placeholder: "08:00" });
     this.minute = InputState.new({ value: minute, placeholder: "00" });
@@ -51,7 +51,8 @@ export class TaskEditor {
     if (this.error) return;
     const fields = Object.fromEntries(Object.entries(this.inputs).map(([key, input]) => [key, input.value().trim()]));
     const text = writeFields(this.text, {
-      ...fields, schedule: writeTrigger(choices), permissions: this.permissions, max_late: this.maxLate, prompt: this.prompt.value(),
+      ...fields, folder: this.folder, schedule: writeTrigger(choices), permissions: this.permissions,
+      max_late: this.maxLate, prompt: this.prompt.value(),
     });
     cx.spawn(async (cx) => {
       try {
@@ -73,7 +74,7 @@ export class TaskEditor {
     cx.spawn(async (cx) => {
       try {
         const folder = await pickFolder({ prompt: "Choose" });
-        if (folder) this.inputs.folder.set_value(shortPath(folder));
+        if (folder) this.folder = shortPath(folder, home());
       } catch (e) {
         this.error = e.message ?? String(e);
       }
@@ -91,7 +92,7 @@ export class TaskEditor {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        this.skills = await readSkills(this.inputs.folder.value().trim());
+        this.skills = await readSkills(this.folder);
       } catch (e) {
         this.error = e.message ?? String(e);
         this.picking = false;
@@ -126,12 +127,12 @@ export class TaskEditor {
   }
 
   // Key is the property with its value.
-  pickOne(t, key, options, look = {}) {
+  pickOne(t, key, options, { value = this[key], ...more } = {}) {
     const id = `editor-${key}`;
-    return menu(t, id, withValue(options, this[key]), {
-      value: this[key], ...look, open: this.menu === id,
+    return menu(t, id, withValue(options, value), {
+      value, open: this.menu === id,
       setOpen: (open, cx) => { this.menu = open ? id : null; cx.notify(); },
-      pick: (value) => { this[key] = value; },
+      pick: (value) => { this[key] = value; }, ...more,
     });
   }
 
@@ -184,8 +185,13 @@ export class TaskEditor {
     const instructions = h_flex().items_center().child(label("Instructions").flex_1())
       .child(textButton(t, "editor-skill", this.picking ? "Close skills" : "Use a skill",
         (_e, cx) => this.picking ? this.closeSkills(cx) : this.openSkills(cx)));
-    const folder = h_flex().flex_1().min_w(0).gap(8).items_center().child(div().flex_1().min_w(0).child(line(this.inputs.folder)))
-      .child(button(t, "editor-folder", "Choose…", false, (_e, cx) => this.chooseFolder(cx)));
+    const folders = folderOptions(spaceFolders({ panes: panes(), spaces: spaces() }), this.folder, home());
+    const folder = h_flex().flex_1().min_w(0).gap(10).items_center()
+      .child(this.pickOne(t, "folder", folders, {
+        glyph: "folder", value: this.folder || PICK_FOLDER,
+        pick: (value, cx) => { if (value === PICK_FOLDER) this.chooseFolder(cx); else this.folder = value; },
+      }))
+      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(this.folder));
     const escape = (cx) => {
       cx.stop_propagation();
       if (this.menu) { this.menu = null; cx.notify(); }

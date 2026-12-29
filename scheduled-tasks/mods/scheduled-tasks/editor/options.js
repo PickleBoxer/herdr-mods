@@ -2,6 +2,8 @@
 //
 //   MODES, LATE        options as [value, label, hint]. An empty value removes the field from the file
 //   withValue          the options, with this value added when the file has another one, so that it isn't lost
+//   folderOptions      the folders, the one of the task and PICK_FOLDER, which stands for the system's folder picker
+//   shortPath          a path with ~ for the home folder
 //   usesAdvanced       whether a task has a value in one of the advanced settings, which then show at once
 //   isAdvancedError    whether an error from the script is about one of them
 //
@@ -20,6 +22,19 @@ export const MODES = [
 export const LATE = [["", "No limit"], ["30m", "30 minutes"], ["1h", "1 hour"], ["3h", "3 hours"], ["12h", "12 hours"]];
 
 export const withValue = (options, value) => options.some(([x]) => x === value) ? options : [...options, [value, value]];
+
+// Not a path, so no folder can have this value.
+export const PICK_FOLDER = "pick";
+
+export const shortPath = (path, home) => path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+
+// The task's own folder keeps its text from the file, which can be a full path, so that saving doesn't change it.
+export function folderOptions(folders, value, home) {
+  const own = shortPath(value, home);
+  const paths = [...new Set([...folders.map((path) => shortPath(path, home)), ...(own ? [own] : [])])];
+  return [...paths.map((path) => [path === own ? value : path, path.split("/").filter(Boolean).at(-1) ?? path, path]),
+    [PICK_FOLDER, own ? "Choose another folder…" : "Choose a folder…"]];
+}
 
 export const usesAdvanced = (fields) => ADVANCED.some((key) => Boolean(fields[key]));
 

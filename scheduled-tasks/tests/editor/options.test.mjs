@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LATE, MODES, isAdvancedError, usesAdvanced, withValue } from "../../mods/scheduled-tasks/editor/options.js";
+import { LATE, MODES, PICK_FOLDER, folderOptions, isAdvancedError, usesAdvanced, withValue } from "../../mods/scheduled-tasks/editor/options.js";
 import { PERMISSIONS, parseTask } from "../../mods/scheduled-tasks/shared/task-file.js";
 
 test("offers every permission mode, and only allowed limits", () => {
@@ -25,4 +25,19 @@ test("shows the advanced settings of a task that uses one", () => {
 test("knows whether an error is about an advanced setting", () => {
   assert.equal(isAdvancedError("schedule: missing\ndeny: must be a list"), true);
   assert.equal(isAdvancedError("schedule: missing\nthe prompt is missing"), false);
+});
+
+test("offers the folders of the spaces, the task's own one and the folder picker", () => {
+  const options = folderOptions(["/home/me/code/app", "/srv/site"], "~/notes", "/home/me");
+  assert.deepEqual(options, [
+    ["~/code/app", "app", "~/code/app"], ["/srv/site", "site", "/srv/site"], ["~/notes", "notes", "~/notes"],
+    [PICK_FOLDER, "Choose another folder…"],
+  ]);
+  assert.deepEqual(folderOptions([], "", "/home/me"), [[PICK_FOLDER, "Choose a folder…"]]);
+});
+
+test("the task's folder shows once and keeps its text from the file", () => {
+  const values = (value) => folderOptions(["/home/me/code/app"], value, "/home/me").map(([x]) => x);
+  assert.deepEqual(values("/home/me/code/app"), ["/home/me/code/app", PICK_FOLDER]);
+  assert.deepEqual(values("~/code/app"), ["~/code/app", PICK_FOLDER]);
 });

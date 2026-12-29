@@ -24,11 +24,11 @@ export function menu(t, id, options, { value, open, setOpen, pick, plain = false
   const trigger = h_flex().id(id).flex_none().gap(6).px(plain ? 8 : 10).py(6).items_center().rounded(8).text_size(13).cursor_pointer()
     .when(!plain, (el) => el.bg(t.raised)).when(open, (el) => el.bg(t.hover)).hover((s) => s.bg(t.hover))
     .when(Boolean(glyph), (el) => el.child(icon(glyph ?? "", 13).text_color(t.muted)))
-    .child(label).child(icon("chevron-down", 12).text_color(t.dim));
+    .child(div().max_w(280).truncate().child(label)).child(icon("chevron-down", 12).text_color(t.dim));
   const item = ([x, name, hint], i) => Button.new(`${id}-${i}`).w_full().flex().flex_none().gap(12).items_center().px(10).py(6)
-    .rounded(6).cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { pick(x); setOpen(false, cx); })
-    .child(v_flex().flex_1().min_w(0).child(div().text_size(13).child(name))
-      .when(Boolean(hint), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(hint ?? ""))))
+    .rounded(6).cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { pick(x, cx); setOpen(false, cx); })
+    .child(v_flex().flex_1().min_w(0).child(div().text_size(13).truncate().child(name))
+      .when(Boolean(hint), (el) => el.child(div().text_size(11.5).truncate().text_color(t.dim).child(hint ?? ""))))
     .when(x === value, (el) => el.child(icon("check", 13).text_color(t.muted)));
   return Popover.new(`${id}-menu`).open(open).on_open_change(setOpen).trigger(trigger)
     .content(v_flex().id(`${id}-list`).w(options.some(([, , hint]) => hint) ? 260 : 160).max_h(260).overflow_y_scroll().p(4).rounded(10)

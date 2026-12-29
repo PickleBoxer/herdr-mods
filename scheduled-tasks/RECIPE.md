@@ -13,7 +13,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Edit dialog:** 580 px wide, with filled fields on `raised` and no borders. At the top "Edit" and the task's name, and a close button. Then:
   - **Instructions**, which grows from 6 to 16 lines, with **Use a skill** at the right of its label and a menu of permission modes under it. The mode `manual` is called "Ask first", because a schedule can be manual too.
   - **Trigger:** a menu with **Schedule** and **On demand**. For a schedule, a second menu has **Daily**, **Weekdays**, **Chosen days** and **Hourly**, then a field for the time or the minute. Chosen days show under them as seven buttons, `solid` when on. A schedule in the file that is wrong shows as its text in the first menu, and stays until another one is picked.
-  - **Folder**, with **Choose…** beside it.
+  - **Folder:** a menu with the folders of the spaces on this computer, the task's own one and **Choose another folder…**. The path is beside it in `dim`.
   - **Advanced settings**, a fold with **Denied tools** without brackets, **Check first** and **Skip when late**: a title and a hint in `dim` at the left, the control at the right, and a `border` line between them. It starts open when the task uses one of them, and opens for an error in one.
   - "Runs on this Mac, also while Herdr's window is closed." in `dim`.
   - Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
@@ -27,7 +27,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
 - **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
 - **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
-- **Choose…** opens the system's folder picker. **Use a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. Esc closes an open menu first, then the list, then the dialog.
+- **Choose another folder…** opens the system's folder picker. **Use a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. Esc closes an open menu first, then the list, then the dialog.
 - **New task** starts with the folder where the active space's first terminal is, so that its runs open in that space. It is empty without a space, or when the space is on another machine.
 - **Create** writes a paused task and syncs only that one. It never replaces a file, so a taken name is an error.
 - **During a run**, all of these are blocked, because a running job can't be synced.

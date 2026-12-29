@@ -1,5 +1,6 @@
 // How to open a run: go to its terminal, or continue its conversation in a new tab when the terminal is gone.
-// And the folder that a new task starts with, so that its runs open in the space where it was made.
+// And the folder that a new task starts with, so that its runs open in the space where it was made, and the
+// folders to choose from.
 // No Herdr imports, so node can load it.
 
 // Herdr is { layout, panes, spaces, terminals }, as its functions return them. Returns { tooltip, steps }, with the
@@ -25,6 +26,12 @@ export function openRun({ session }, { name, folder }, { layout, panes, spaces, 
 export function activeFolder({ panes, spaces }) {
   const space = spaces.find((s) => s.active);
   return space && !space.machine ? folderOf(space, panes) || space.folder || null : null;
+}
+
+// The folders of all spaces on this computer, each one once.
+export function spaceFolders({ panes, spaces }) {
+  const local = spaces.filter((space) => !space.machine);
+  return [...new Set(local.map((space) => folderOf(space, panes) || space.folder).filter(Boolean))];
 }
 
 // Where its first terminal is now, as in Herdr's own name for a space. Its own folder is only where it was made.
