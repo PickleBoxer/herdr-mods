@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, usesAdvanced, withValue } from "../../mods/scheduled-tasks/editor/options.js";
+import { LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, usesAdvanced, withValue } from "../../mods/scheduled-tasks/editor/options.js";
 import { PERMISSIONS, parseTask } from "../../mods/scheduled-tasks/shared/task-file.js";
 
 test("offers every permission mode, and only allowed limits", () => {
@@ -46,4 +46,10 @@ test("the task's folder shows once and keeps its text from the file", () => {
   const values = (value) => folderOptions(["/home/me/code/app"], value, "/home/me").map(([x]) => x);
   assert.deepEqual(values("/home/me/code/app"), ["/home/me/code/app", PICK_FOLDER]);
   assert.deepEqual(values("~/code/app"), ["~/code/app", PICK_FOLDER]);
+});
+
+test("the arrow keys go around the ends of a menu, and other keys don't move", () => {
+  const from = (at) => ["down", "up", "home", "end", "a", "toString"].map((key) => movedTo(key, at, 3));
+  assert.deepEqual(from(0), [1, 2, 0, 2, null, null]);
+  assert.deepEqual(from(2), [0, 1, 0, 2, null, null]);
 });

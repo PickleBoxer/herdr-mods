@@ -1,7 +1,7 @@
 // The dialog that edits a task or makes a new one. The script checks the text before it writes anything.
 
 import { div } from "gpui-kit";
-import { Button, h_flex, Input, InputState, Textarea, TextareaState, v_flex } from "gpui-base";
+import { Button, h_flex, Input, InputState, ScrollHandle, Textarea, TextareaState, v_flex } from "gpui-base";
 import { closeOverlay, home, layout, panes, pickFolder, run, setShared, settings, spaces, theme } from "herdr";
 import { SETUP_SKILL, setUpWithClaude, spaceFolders } from "../panel/open.js";
 import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
@@ -13,7 +13,7 @@ import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTri
 
 export class TaskEditor {
   // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
-  constructor({ name = null, hash, text = NEW_TASK, folder }, overlay) {
+  constructor({ name = null, hash, text = NEW_TASK, folder }, overlay, cx) {
     const { prompt, permissions, model, max_late: maxLate, schedule, folder: own, ...fields } = readFields(text);
     const { trigger, repeat, days, time, minute } = readTrigger(schedule);
     Object.assign(this, { name, hash, text, overlay });
@@ -27,6 +27,9 @@ export class TaskEditor {
     this.time = InputState.new({ value: time, placeholder: "08:00" });
     this.minute = InputState.new({ value: minute, placeholder: "00" });
     this.menu = null; // The id of the open menu.
+    this.menuAt = 0; // Its item that the arrow keys are on.
+    this.menuFocus = cx.focus_handle();
+    this.menuScroll = ScrollHandle.new();
     this.advanced = usesAdvanced({ ...fields, max_late: maxLate });
     this.picking = false; // True while the list of skills is open.
     this.skills = null; // Null until they are read.
@@ -150,9 +153,15 @@ export class TaskEditor {
   // Key is the property with its value.
   pickOne(t, key, options, { value = this[key], ...more } = {}) {
     const id = `editor-${key}`;
-    return menu(t, id, withValue(options, value), {
-      value, open: this.menu === id,
-      setOpen: (open, cx) => { this.menu = open ? id : null; cx.notify(); },
+    const items = withValue(options, value);
+    const move = (at, cx) => { this.menuAt = at; this.menuScroll.scroll_to_item(at); cx.notify(); };
+    return menu(t, id, items, {
+      value, open: this.menu === id, at: this.menuAt, move, focus: this.menuFocus, scroll: this.menuScroll,
+      setOpen: (open, cx) => {
+        this.menu = open ? id : null;
+        if (open) move(Math.max(0, items.findIndex(([x]) => x === value)), cx);
+        cx.notify();
+      },
       pick: (value) => { this[key] = value; }, ...more,
     });
   }

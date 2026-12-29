@@ -18,7 +18,7 @@ const savedFilter = () => localStorage.getItem("filter") === "project" ? "projec
 export default class ScheduledTasks extends View {
   init(_props, cx) {
     // The dialog is a copy of this mod, because a mod can only open mods.
-    this.editor = props()?.edit ? new TaskEditor(props().edit, props().overlay) : null;
+    this.editor = props()?.edit ? new TaskEditor(props().edit, props().overlay, cx) : null;
     if (this.editor) return;
     this.tasks = null;
     this.error = null;

@@ -4,6 +4,7 @@
 //   withValue          the options, with this value added when the file has another one, so that it isn't lost
 //   folderOptions      the folders, the one of the task and PICK_FOLDER, which stands for the system's folder picker
 //   shortPath          a path with ~ for the home folder
+//   movedTo            the item that a key goes to from this one, around the ends. Null for a key that doesn't move
 //   usesAdvanced       whether a task has a value in one of the advanced settings, which then show at once
 //   isAdvancedError    whether an error from the script is about one of them
 //
@@ -40,6 +41,11 @@ export function folderOptions(folders, value, home) {
   const paths = [...new Set([...folders.map((path) => shortPath(path, home)), ...(own ? [own] : [])])];
   return [...paths.map((path) => [path === own ? value : path, path.split("/").filter(Boolean).at(-1) ?? path, path]),
     [PICK_FOLDER, own ? "Choose another folder…" : "Choose a folder…"]];
+}
+
+export function movedTo(key, at, count) {
+  const to = { down: (at + 1) % count, up: (at + count - 1) % count, home: 0, end: count - 1 };
+  return Object.hasOwn(to, key) ? to[key] : null;
 }
 
 export const usesAdvanced = (fields) => ADVANCED.some((key) => Boolean(fields[key]));
