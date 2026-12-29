@@ -1,9 +1,9 @@
-// Clone of Herdr's sheet-tabs with a switch to the board (board.js), Tasks, Linear and PRs buttons for the panels of agent-tasks, and a gear for its settings. Herdr updates don't reach it:
+// Clone of Herdr's sheet-tabs with a switch to the board (board.js), Tasks, Linear and PRs buttons for the panels of agent-tasks, a button for scheduled-tasks when that mod is installed, and a gear for its settings. Herdr updates don't reach it:
 // compare with `diff ~/.config/herdr-app/mods/sheet-tabs/main.js main.js` after one.
 
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
+import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, appHome, readTextFile } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 import { boardShown, showTerminals, syncBoard, boardSwitch, switchRoom } from "./board.js";
 
@@ -67,6 +67,10 @@ export default class Tabs extends View {
     this.shown = [];
     this.widths = new Map();
     this.edges = { left: [], right: [] };
+    cx.spawn(async cx => {
+      this.scheduled = await readTextFile(`${appHome()}/mods/scheduled-tasks/mod.json`).catch(() => null) !== null;
+      if (this.scheduled) cx.notify();
+    });
   }
 
   // The scroll position only settles after layout: look once things have moved.
@@ -113,6 +117,8 @@ export default class Tabs extends View {
     });
     if (value) {
       run("layout.select", { stack: "panel-body", child: value });
+      // Hidden in the layout file, because Herdr can refuse a layout that needs a missing mod.
+      if (value === "scheduled") run("layout.show", { id: value });
       run("layout.show", { id: "panel" });
     } else {
       run("layout.hide", { id: "panel" });
@@ -246,7 +252,7 @@ export default class Tabs extends View {
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "tasks", "linear", "pulls"];
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "tasks", "linear", "pulls", ...(this.scheduled ? ["scheduled"] : [])];
     // Only in folders with a Linear key, or to close the panel when it is open.
     const linear = Boolean(shared("status.linear")?.key) || shownPanel(findNode(root, "panel"), findNode(root, "panel-body")) === "linear";
     const windows = w?.platform === "windows";
@@ -260,8 +266,8 @@ export default class Tabs extends View {
     const room = rowWidth - left - right - restore - captionWidth - 28;
     const tabRoom = room - switchRoom(root, room);
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 70 + (linear ? 72 : 0) + 60 + 28;
-    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "tasks" || panel === "pulls" || (panel === "linear" && linear)).length * 32 + 28;
+    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 70 + (linear ? 72 : 0) + 60 + (this.scheduled ? 98 : 0) + 28;
+    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "tasks" || panel === "pulls" || panel === "scheduled" || (panel === "linear" && linear)).length * 32 + 28;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -384,6 +390,7 @@ export default class Tabs extends View {
         .when(panelIcons, el => el.child(panelButton("tasks", "Tasks", "mods/agent-tasks/icons/tasks.svg")))
         .when(panelIcons && linear, el => el.child(panelButton("linear", "Linear", "mods/agent-tasks/icons/linear.svg")))
         .when(panelIcons, el => el.child(panelButton("pulls", "PRs", "mods/agent-tasks/icons/pulls.svg")))
+        .when(panelIcons && this.scheduled, el => el.child(panelButton("scheduled", "Scheduled", "mods/workspace-chrome/clock.svg")))
         .when(panelIcons, el => el.child(button("agent-settings", svg("mods/workspace-chrome/settings.svg").size(14), "Agent settings", () => openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings" } }))))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))

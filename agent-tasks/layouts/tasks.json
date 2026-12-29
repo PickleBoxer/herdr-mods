@@ -488,6 +488,14 @@
                               "panel": "pulls"
                             }
                           }
+                        },
+                        {
+                          "id": "scheduled",
+                          "type": "block",
+                          "hidden": true,
+                          "content": {
+                            "mod": "scheduled-tasks"
+                          }
                         }
                       ]
                     }

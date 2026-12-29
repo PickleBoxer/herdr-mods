@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkoutsIn, inProject, lastRun, nextRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
+
+process.env.TZ = "Europe/Ljubljana";
+
+const TASK = { name: "example", folder: "/code/app", enabled: true, synced: true, errors: [], next: null, runs: [] };
+const RUN = { status: "finished", reason: null, started: "2026-01-05T08:00:00", ended: "2026-01-05T08:02:00" };
+const NOW = new Date("2026-01-05T09:00:00"); // A Monday.
+
+test("says when a task runs next", () => {
+  const next = (time, now = NOW) => nextRun({ ...TASK, next: new Date(time).toISOString() }, now);
+  assert.equal(next("2026-01-05T17:05:00"), "Next: today 17:05");
+  assert.equal(next("2026-01-06T08:00:00"), "Next: tomorrow 08:00");
+  assert.equal(next("2026-01-11T08:00:00"), "Next: Sun 08:00");
+  assert.equal(next("2026-01-12T08:00:00"), "Next: next Mon 08:00");
+  // The night of a clock change has 23 hours.
+  assert.equal(next("2026-03-29T23:30:00", new Date("2026-03-28T23:45:00")), "Next: tomorrow 23:30");
+});
+
+test("says why a task doesn't run", () => {
+  assert.equal(nextRun({ ...TASK, enabled: false, synced: false }), "Paused");
+  assert.equal(nextRun({ ...TASK, synced: false }), "Not scheduled");
+  assert.equal(nextRun({ ...TASK, enabled: false, errors: ["denny: unknown field"] }), "Broken");
+  assert.equal(nextRun(TASK), "Only by hand");
+});
+
+test("the last run, with its age once it ended", () => {
+  const last = (run) => lastRun({ ...TASK, runs: [{ ...RUN, ...run }] }, NOW);
+  assert.equal(lastRun(TASK, NOW), null);
+  assert.deepEqual(last({}), { text: "Finished 58m ago", color: "done" });
+  assert.deepEqual(last({ status: "failed", ended: "2026-01-02T09:00:00" }), { text: "Failed 3d ago", color: "blocked" });
+  assert.deepEqual(last({ status: "needs you", ended: null }), { text: "Needs you", color: "blocked" });
+  assert.deepEqual(last({ status: "running", ended: null }), { text: "Running", color: "working" });
+});
+
+test("a run that died has no end", () => {
+  assert.equal(lastRun({ ...TASK, runs: [{ ...RUN, status: "failed", ended: null }] }, NOW).text, "Failed");
+});
+
+test("problems", () => {
+  const failed = { ...RUN, status: "failed", reason: "denny: unknown field" };
+  assert.deepEqual(problems({ ...TASK, runs: [RUN] }), []);
+  assert.deepEqual(problems({ ...TASK, runs: [failed] }), [{ text: "Last run failed: denny: unknown field", color: "blocked" }]);
+  assert.deepEqual(problems({ ...TASK, errors: ["denny: unknown field"], synced: false, runs: [failed] }), [{ text: "denny: unknown field", color: "blocked" }]);
+  assert.equal(problems({ ...TASK, runs: [{ ...failed, status: "skipped" }] })[0].color, "dim");
+  assert.match(problems({ ...TASK, synced: false })[0].text, /sync$/);
+  assert.deepEqual(problems({ ...TASK, enabled: false, synced: false }), []);
+});
+
+test("a task belongs to a project when its folder is in one of its worktrees", () => {
+  const checkouts = checkoutsIn("worktree /code/app\nHEAD 1234\nbranch refs/heads/main\n\nworktree /trees/my app\nHEAD 1234\ndetached\n");
+  assert.deepEqual(checkouts, ["/code/app", "/trees/my app"]);
+  const belongs = (folder) => inProject({ ...TASK, folder }, checkouts);
+  assert.deepEqual(["/code/app", "/code/app/docs", "/trees/my app"].map(belongs), [true, true, true]);
+  assert.deepEqual(["/code/app-2", "/code", null].map(belongs), [false, false, false]);
+});

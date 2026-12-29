@@ -1,8 +1,125 @@
-// A placeholder until the panel is built, because Herdr needs a view in every mod.
+// The panel with the scheduled tasks. It gets everything from the agent-schedule script in bin/.
+/* global localStorage */
+
 import { View, div } from "gpui-kit";
+import { Button, h_flex, v_flex } from "gpui-base";
+import { appHome, checking, exec, focused, home, layout, panes, props, spaces, theme, watchFolder, window } from "herdr";
+import { isShown } from "./panel/shown.js";
+import { checkoutsIn, inProject, lastRun, nextRun, problems } from "./panel/text.js";
+
+const MINUTE = 60_000;
+const FILTERS = { all: "All", project: "This project" };
+const savedFilter = () => localStorage.getItem("filter") === "project" ? "project" : "all";
 
 export default class ScheduledTasks extends View {
-  render() {
-    return div().p(10).child("Use the agent-schedule script. There is no panel yet.");
+  init(_props, cx) {
+    this.tasks = null;
+    this.error = null;
+    this.readAt = 0; // When the last read started. 0 makes the next render read.
+    this.reading = false;
+    this.watching = false;
+    this.project = { cwd: null, checkouts: [] };
+    if (checking()) return;
+    // Also shows a run whose runner died, a changed task file, and how long ago a run was.
+    cx.timer.every(MINUTE, (cx) => { if (visible()) this.read(cx); });
   }
+
+  read(cx) {
+    if (checking() || this.reading) return;
+    this.reading = true;
+    this.readAt = Date.now();
+    this.watch(cx);
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec(`${appHome()}/mods/scheduled-tasks/bin/agent-schedule`, ["list", "--json"]);
+        if (r.code !== 0) throw new Error(r.stderr.trim() || `exit code ${r.code}`);
+        this.tasks = JSON.parse(r.stdout);
+        this.error = null;
+      } catch (e) {
+        this.error = e.message ?? String(e);
+      }
+      this.reading = false;
+      cx.notify();
+    });
+  }
+
+  // The script writes there when a run starts, changes or ends. The folder is missing before the first run, and the next
+  // read tries again then.
+  watch(cx) {
+    if (this.watching) return;
+    this.watching = true;
+    cx.spawn(async (cx) => {
+      try {
+        for (;;) {
+          await watchFolder(`${home()}/.local/state/agent-schedule`);
+          this.readAt = 0;
+          cx.notify();
+        }
+      } catch {
+        this.watching = false;
+      }
+    });
+  }
+
+  // The worktrees of the focused folder's repo, or only the folder outside a repo. Tasks run on this computer, so a
+  // folder on another machine has none.
+  findProject(cx) {
+    const cwd = localFolder();
+    if (checking() || cwd === this.project.cwd) return;
+    this.project = { cwd, checkouts: cwd ? [cwd] : [] };
+    if (!cwd) return;
+    cx.spawn(async (cx) => {
+      const r = await exec("git", ["worktree", "list", "--porcelain"], { cwd }).catch(() => null);
+      if (r?.code !== 0 || this.project.cwd !== cwd) return;
+      this.project.checkouts = checkoutsIn(r.stdout);
+      cx.notify();
+    });
+  }
+
+  filterButton(t, filter) {
+    const on = savedFilter() === filter;
+    return Button.new(`filter-${filter}`).flex().h(26).px(8).flex_none().items_center().rounded(7).text_size(12)
+      .text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected))
+      .when(!on, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)))
+      .on_click((_e, cx) => { localStorage.setItem("filter", filter); cx.notify(); })
+      .child(FILTERS[filter]);
+  }
+
+  task(t, task) {
+    const last = lastRun(task);
+    return v_flex().id(`task-${task.name}`).flex_none().px(8).py(7).gap(3).rounded(7)
+      .child(h_flex().gap(8).items_center()
+        .child(div().flex_1().min_w(0).truncate().font_medium().child(task.name))
+        .when(Boolean(last), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[last?.color]).child(last?.text ?? ""))))
+      .child(div().text_size(11.5).text_color(t.muted).child(nextRun(task)))
+      .children(problems(task).map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
+  }
+
+  render(cx) {
+    if (visible() && Date.now() - this.readAt > MINUTE) this.read(cx);
+    const t = theme(), filter = savedFilter(), all = this.tasks ?? [];
+    if (filter === "project") this.findProject(cx);
+    const shown = filter === "all" ? all : all.filter((task) => inProject(task, this.project.checkouts));
+    const message = !this.tasks ? (this.error ? null : "Loading tasks…") : !all.length ? "No scheduled tasks yet"
+      : !shown.length ? "No scheduled tasks in this project" : null;
+    return v_flex().id("scheduled-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).children(Object.keys(FILTERS).map((name) => this.filterButton(t, name))))
+      .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
+        .when(Boolean(this.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked)
+          .child(`Cannot read the tasks: ${this.error}`)))
+        .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message ?? "")))
+        .children(shown.map((task) => this.task(t, task))));
+  }
+}
+
+// In an overlay, a pane or a block of the layout.
+function visible() {
+  if (window()?.visible === false) return false;
+  return Boolean(props()?.overlay) || panes().some((pane) => pane.mod === "scheduled-tasks") || isShown(layout());
+}
+
+function localFolder() {
+  const space = spaces().find((s) => s.active), focus = focused();
+  if (space?.machine || focus?.terminal?.includes("/")) return null;
+  return focus?.cwd || space?.folder || null;
 }

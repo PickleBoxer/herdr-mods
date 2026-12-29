@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fakeHome } from "./fake-home.mjs";
@@ -151,4 +151,13 @@ test("the first run in the JSON is the current one, or failed when its runner di
 
 test("the JSON is an empty list without tasks", (t) => {
   assert.equal(fakeHome(t).agentSchedule("list", "--json").out, "[]");
+});
+
+test("the JSON has the real path of a folder behind a symlink, and none of a missing one", (t) => {
+  const { home, agentSchedule } = setUp(t);
+  const folder = () => JSON.parse(agentSchedule("list", "--json").out)[0].folder;
+  renameSync(join(home, "code"), join(home, "real"));
+  assert.equal(folder(), null);
+  symlinkSync(join(home, "real"), join(home, "code"));
+  assert.equal(folder(), join(home, "real"));
 });
