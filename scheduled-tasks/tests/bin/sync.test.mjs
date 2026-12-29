@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fakeHome } from "./fake-home.mjs";
@@ -24,7 +24,9 @@ test("adds a job that runs the task with full paths", (t) => {
   assert.deepEqual(agentSchedule("sync"), { code: 0, out: "example  added", err: "" });
   assert.deepEqual(loadedJobs(), { [LABEL]: "-" });
   const args = plist().match(/ProgramArguments<\/key>\n<array>(.*?)<\/array>/s)[1].match(/(?<=<string>).*(?=<)/g);
-  assert.equal(args[0], process.execPath);
+  // With Homebrew, it is a link to this node.
+  assert.equal(realpathSync(args[0]), process.execPath);
+  assert.doesNotMatch(args[0], /\/Cellar\//);
   assert.ok(args.slice(1).join(" ").endsWith("/bin/agent-schedule run example"));
   assert.ok(plist().includes(`<string>${home}/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>`));
 });

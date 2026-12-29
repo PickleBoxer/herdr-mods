@@ -11,6 +11,7 @@ import { accessSync, constants, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { readText, unlessMissing, writeText } from "./files.js";
+import { stableNode } from "./node-path.js";
 
 const PREFIX = "dev.agent-schedule.";
 const JOBS = join(homedir(), "Library/LaunchAgents");
@@ -96,7 +97,7 @@ function jobPlist({ name, task, hash, script, hc }) {
   const times = startTimes(task);
   const values = {
     Label: `${PREFIX}${name}`,
-    ProgramArguments: [process.execPath, script, "run", name],
+    ProgramArguments: [stableNode(process.execPath), script, "run", name],
     EnvironmentVariables: { PATH: `${dirname(hc)}:${SYSTEM_PATH}`, AGENT_SCHEDULE_HASH: hash },
     ...(times ? { StartCalendarInterval: times } : {}),
   };
