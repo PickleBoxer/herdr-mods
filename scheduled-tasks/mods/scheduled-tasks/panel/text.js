@@ -5,14 +5,15 @@
 //   problems       a list of { text, color }: errors of the task file, a missing sync or node, and why the last run failed
 //   pastRun        { time, status, color, duration, reason } of a run. Time is when it started
 //   details        what a task does, as a list of [label, text]. Empty for a broken one
-//   actions        a list of { label, command, hash, blocked, confirm }. Command is one of agent-schedule, hash is of the shown version,
-//                  for enable, blocked says why it can't run now, and confirm is what to ask first
+//   actions        a list of { label, command, hash, blocked, confirm }. Command is one of agent-schedule, or "edit" for the
+//                  dialog, hash is of the shown version, for enable, blocked says why it can't run now, and confirm is what to ask first
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
 //
 // No Herdr imports, so node can load it. Herdr's own engine has no Intl, so the dates are made by hand.
 
 import { duration } from "../shared/duration.js";
+import { readFields } from "../shared/task-file.js";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -68,7 +69,7 @@ export function details({ folder, details: values }) {
 
 const DELETE = "Delete this task? Its file is removed for good. Its past runs stay.";
 
-export function actions({ enabled, hash, synced, jobError, errors, runs: [run] }) {
+export function actions({ enabled, hash, text, synced, jobError, errors, runs: [run] }) {
   const working = run?.status === "running" || run?.status === "needs you";
   const broken = errors.length ? "Fix the task file first" : null;
   const noJob = jobError ? capitalized(jobError) : synced ? null : "Run agent-schedule sync first";
@@ -77,6 +78,7 @@ export function actions({ enabled, hash, synced, jobError, errors, runs: [run] }
   return [
     { label: "Run now", command: "start", blocked: broken ?? (working ? "It is running" : noJob) },
     enabled ? { label: "Pause", command: "disable", blocked: busy } : { label: "Resume", command: "enable", hash, blocked: busy ?? broken },
+    { label: "Edit", command: "edit", blocked: busy ?? (readFields(text) ? null : "Fix the task file by hand first") },
     { label: "Delete", command: "delete", blocked: busy, confirm: DELETE },
   ];
 }

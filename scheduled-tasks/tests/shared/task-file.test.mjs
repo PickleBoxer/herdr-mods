@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isTaskName, parseTask, setEnabled } from "../../mods/scheduled-tasks/shared/task-file.js";
+import { isTaskName, parseTask, readFields, setEnabled, writeFields } from "../../mods/scheduled-tasks/shared/task-file.js";
 
 const file = (fields, prompt = "/example") => `---\n${fields}\n---\n${prompt}\n`;
 const NEEDED = "folder: ~/code/example\nschedule: manual";
@@ -82,4 +82,19 @@ test("pausing changes only the enabled field", () => {
   assert.equal(setEnabled(file("folder: /a", prompt), true), file("folder: /a\nenabled: true", prompt));
   assert.equal(setEnabled("---\r\nfolder: /a\r\n---\r\nx", true), "---\r\nfolder: /a\r\nenabled: true\r\n---\r\nx");
   assert.equal(setEnabled("no fields", true), "no fields");
+});
+
+test("reads the fields as they are written, also wrong or missing ones", () => {
+  assert.deepEqual(readFields(file("folder: ~/a:b\nschedule: never", "One\n---\nfolder: x")),
+    { folder: "~/a:b", schedule: "never", prompt: "One\n---\nfolder: x" });
+  assert.deepEqual(readFields("---\r\nfolder: /a\r\n---\r\nx\r\n"), { folder: "/a", schedule: "", prompt: "x" });
+  for (const text of ["", "no fields", "---\nfolder: /a"]) assert.equal(readFields(text), null);
+});
+
+test("writes only what changed", () => {
+  const text = "---\nenabled: true\nfolder:   ~/a\nschedule: manual\ndeny: [Write]\n---\n\n\nOld\n\n";
+  assert.equal(writeFields(text, readFields(text)), text);
+  assert.equal(writeFields(text, { schedule: "daily 08:00" }), text.replace("manual", "daily 08:00"));
+  assert.equal(writeFields(text, { prompt: "New $& text\n---\n" }), text.replace("\n\n\nOld\n\n", () => "\nNew $& text\n---\n"));
+  assert.equal(writeFields(file("folder: /a"), { schedule: "manual" }), file("folder: /a\nschedule: manual"));
 });

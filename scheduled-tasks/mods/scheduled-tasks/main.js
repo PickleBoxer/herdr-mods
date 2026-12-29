@@ -3,18 +3,23 @@
 
 import { View, div } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
-import { appHome, checking, exec, focused, home, layout, panes, props, run, spaces, terminals, theme, watchFolder, window } from "herdr";
+import { checking, exec, focused, home, layout, openOverlay, panes, props, run, shared, spaces, terminals, theme, watchFolder, window }
+  from "herdr";
+import { TaskEditor } from "./editor/dialog.js";
+import { SAVED, agentSchedule, changeTask } from "./editor/script.js";
 import { openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
 import { actions, checkoutsIn, details, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
 
 const MINUTE = 60_000;
 const FILTERS = { all: "All", project: "This project" };
-const agentSchedule = (...args) => exec(`${appHome()}/mods/scheduled-tasks/bin/agent-schedule`, args);
 const savedFilter = () => localStorage.getItem("filter") === "project" ? "project" : "all";
 
 export default class ScheduledTasks extends View {
   init(_props, cx) {
+    // The dialog is a copy of this mod, because a mod can only open mods.
+    this.editor = props()?.edit ? new TaskEditor(props().edit, props().overlay) : null;
+    if (this.editor) return;
     this.tasks = null;
     this.error = null;
     this.readAt = 0; // When the last read started. 0 makes the next render read.
@@ -57,8 +62,7 @@ export default class ScheduledTasks extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await agentSchedule(command, name, ...(hash ? [hash] : []));
-        if (r.code !== 0) throw new Error(r.stderr.trim().replaceAll(`${name}: `, "") || `exit code ${r.code}`);
+        await changeTask(command, name, ...(hash ? [hash] : []));
       } catch (e) {
         this.failed = { name, text: e.message ?? String(e) };
       }
@@ -66,6 +70,11 @@ export default class ScheduledTasks extends View {
       this.readAt = 0;
       cx.notify();
     });
+  }
+
+  // Modal, so that a click beside it doesn't lose what the person wrote.
+  edit({ name, hash, text }) {
+    openOverlay({ mod: "scheduled-tasks", kind: "dialog", modal: true, width: 560, props: { edit: { name, hash, text } } });
   }
 
   // The script writes there when a run starts, changes or ends. The folder is missing before the first run, and the next
@@ -133,6 +142,7 @@ export default class ScheduledTasks extends View {
     const click = (action) => (_e, cx) => {
       this.asking = action.confirm && !asked ? action.command : null;
       if (this.asking) cx.notify();
+      else if (action.command === "edit") this.edit(task);
       else this.act(cx, task.name, action);
     };
     const cancel = (_e, cx) => { this.asking = null; cx.notify(); };
@@ -143,7 +153,7 @@ export default class ScheduledTasks extends View {
       : all.map((action) => this.actionButton(t, `${action.command}-${task.name}`, action, click(action)));
     return v_flex().id(`actions-${task.name}`).flex_none().px(8).pt(6).pb(4).gap(4)
       .when(Boolean(asked), (el) => el.child(div().text_size(12).line_height("17px").child(asked?.confirm ?? "")))
-      .child(h_flex().gap(6).children(buttons))
+      .child(h_flex().flex_wrap().gap(6).children(buttons))
       .when(Boolean(failed), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.blocked).child(failed ?? "")));
   }
 
@@ -189,7 +199,8 @@ export default class ScheduledTasks extends View {
   }
 
   render(cx) {
-    if (visible() && Date.now() - this.readAt > MINUTE) this.read(cx);
+    if (this.editor) return this.editor.render();
+    if (visible() && (Date.now() - this.readAt > MINUTE || shared(SAVED) > this.readAt)) this.read(cx);
     const t = theme(), filter = savedFilter(), all = this.tasks ?? [];
     if (filter === "project") this.findProject(cx);
     const shown = filter === "all" ? all : all.filter((task) => inProject(task, this.project.checkouts));

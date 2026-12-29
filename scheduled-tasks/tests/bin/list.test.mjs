@@ -129,8 +129,9 @@ test("lists every task as JSON, with what it does", (t) => {
 
   agentSchedule("sync");
   const [daily, example] = read();
-  const { next, hash, ...rest } = daily;
+  const { next, hash, text, ...rest } = daily;
   assert.match(hash, /^\w{64}$/);
+  assert.equal(text, readFileSync(join(home, ".config/agent-schedule/tasks/daily.md"), "utf8"));
   assert.deepEqual(rest, { name: "daily", folder: join(home, "code"), enabled: true, synced: true, jobError: null, errors: [], runs: [], details: {
     schedule: { type: "days", days: [0, 1, 2, 3, 4, 5, 6], hour: 8, minute: 0 },
     permissions: null, deny: ["Write"], check: "test -e x", maxLate: 180, prompt: "/example",

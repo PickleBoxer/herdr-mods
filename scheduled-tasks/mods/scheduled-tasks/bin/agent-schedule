@@ -27,6 +27,8 @@ const USAGE = `usage: agent-schedule <command> [<name>]
   enable <name> [<hash>]
                   run a task on its schedule, and sync it. With a hash from list --json, only that version
   disable <name>  pause a task, and sync it
+  save <name> <hash> <text>
+                  replace a task file and sync it, only when the text is valid and the file still has this hash
   delete <name>   delete a task file and its launchd job, and keep its past runs
   sync            make the launchd jobs match the task files. A changed file does not run before this
   uninstall       remove all launchd jobs, and keep the task files
@@ -44,10 +46,11 @@ const COMMANDS = {
   enable: (name, seen) => pauseOrResume(name, true, seen),
   disable: (name) => pauseOrResume(name, false),
   delete: deleteTask,
+  save: saveTask,
   "--skill": () => console.log(readText(join(dirname(SCRIPT), "../skill/manual.md")).trimEnd()),
 };
 // How many arguments a command can have. The others need one.
-const ARGUMENTS = { list: [0, 1], enable: [1, 2], sync: [0], uninstall: [0], "--skill": [0] };
+const ARGUMENTS = { list: [0, 1], enable: [1, 2], save: [3], sync: [0], uninstall: [0], "--skill": [0] };
 
 // The hash that sync stored in the launchd job, or undefined when a person runs the task. Removed from the environment,
 // so that nothing started from here gets it.
@@ -93,17 +96,17 @@ function listAsJson() {
   console.log(JSON.stringify(taskNames().map(describeTask)));
 }
 
-// What the panel shows. Details is what the person approves with "enable", and null for a broken task. The first run is
-// the current or last one. Next is null when launchd would not start Claude, also because the file changed since the last sync
-// or node is gone.
+// What the panel shows. Text is the file, for the edit dialog, and hash belongs to it. Details is what the person approves
+// with "enable", and null for a broken task. The first run is the current or last one. Next is null when launchd would not
+// start Claude, also because the file changed since the last sync or node is gone.
 // The folder has no symlinks, so that it can be compared with the paths of git.
 function describeTask(name) {
-  const { task, hash, errors } = readTask(name);
+  const { task, text, hash, errors } = readTask(name);
   const enabled = task?.enabled === true, synced = isSynced(name, hash), error = jobError(name);
   const next = enabled && synced && !error && !errors.length ? nextTime(task.schedule, new Date()) : null;
   const folder = task?.folder ? unlessMissing(() => realpathSync(task.folder)) : null;
   const details = errors.length ? null : detailsOf(task);
-  return { name, folder, enabled, synced, jobError: error, errors, next, runs: pastRuns(name), hash, details };
+  return { name, folder, enabled, synced, jobError: error, errors, next, runs: pastRuns(name), hash, text, details };
 }
 
 function detailsOf({ schedule, permissions, deny, check, maxLate, prompt }) {
@@ -152,6 +155,20 @@ function pauseOrResume(name, enabled, seen) {
   if (changed.errors.length) return fail(name, changed.errors);
   const [[, done]] = syncJobs([{ name, ...changed }], SCRIPT);
   console.log(`${name}: ${enabled ? "enabled" : "paused"}, job ${done}`);
+}
+
+// Writes nothing when something is wrong, so that a mistake in the dialog can't break a task. Saving also approves the file.
+function saveTask(name, seen, text) {
+  const { exists, hash, errors } = readTask(name);
+  if (!exists) return fail(name, errors);
+  if (seen !== hash) return fail(name, ["the task file changed since you opened it. Open it again"]);
+  if (isRunning(name)) return fail(name, ["it is running. Try again later"]);
+  const next = examine(text);
+  if (next.errors.length) return fail(name, next.errors);
+  // Written in place, because the file can be a symlink.
+  writeFileSync(join(TASKS, `${name}.md`), text);
+  const [[, done]] = syncJobs([{ name, ...next }], SCRIPT);
+  console.log(`${name}: saved, job ${done}`);
 }
 
 // Also deletes a broken task. The job goes first, because the file must stay when the job can't be removed.
@@ -249,12 +266,16 @@ function readTask(name) {
   const file = join(TASKS, `${name}.md`);
   const text = readText(file);
   if (text === null) return { exists: false, task: null, errors: [`${file} does not exist`] };
+  return { exists: true, text, ...examine(text) };
+}
+
+function examine(text) {
   const hash = createHash("sha256").update(text).digest("hex");
   const { task, errors } = parseTask(text);
-  if (!task?.folder) return { exists: true, task, hash, errors };
+  if (!task?.folder) return { task, hash, errors };
   const folder = task.folder.replace(/^~/, homedir());
   const problem = folderProblem(folder);
-  return { exists: true, hash, task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
+  return { hash, task: { ...task, folder }, errors: problem ? [...errors, `folder: ${problem}`] : errors };
 }
 
 function folderProblem(folder) {

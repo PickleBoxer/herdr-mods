@@ -4,7 +4,7 @@ Start Claude Code on a schedule, in a folder you choose, in a Herdr terminal tha
 
 It has three parts, all in the mod folder:
 
-- **The panel** in Herdr shows the tasks, their next and past runs, and has buttons to run, pause, resume and delete them.
+- **The panel** in Herdr shows the tasks, their next and past runs, and has buttons to run, pause, resume, edit and delete them.
 - **The `agent-schedule` script** runs the tasks through launchd, macOS's own scheduler. It also works without the panel.
 - **The `schedule-task` skill** lets Claude create a task when you ask for one. It is optional.
 
@@ -105,7 +105,9 @@ A prompt that says "read only" does not stop a tool. Put the write tools that th
 
 ### Change a task
 
-A changed file does not run until you approve it: its scheduled runs are skipped. This way, a `git pull` in your task folder can't change what runs on your Mac. To approve one task, run `agent-schedule enable <name>`. To approve all of them, and to remove the jobs of deleted files, run `agent-schedule sync`.
+Click the task in the panel, then **Edit**, to change its schedule, folder or prompt. **Save** checks the task first and writes nothing when something is wrong. It also approves the file, as described below. You can also edit the file itself.
+
+A file that was changed outside the panel does not run until you approve it: its scheduled runs are skipped. This way, a `git pull` in your task folder can't change what runs on your Mac. To approve one task, run `agent-schedule enable <name>`. To approve all of them, and to remove the jobs of deleted files, run `agent-schedule sync`.
 
 The approval covers the task file, but not a skill that its prompt calls.
 
@@ -139,6 +141,7 @@ Each run starts a new conversation in a new terminal, and closes the terminal of
 | `run <name>` | The same in this terminal, and waits until Claude is done. It also runs a changed file |
 | `enable <name>` | Turns on its schedule, and approves the file as it is now |
 | `disable <name>` | Pauses it. This also approves other changes in the file |
+| `save <name> <hash> <text>` | Replaces the task file, for the panel. The hash is the one in `list --json` |
 | `delete <name>` | Deletes the task file and its launchd job. Its past runs stay |
 | `sync` | Makes the launchd jobs match all task files, and approves them |
 | `uninstall` | Removes all launchd jobs, and keeps the task files |

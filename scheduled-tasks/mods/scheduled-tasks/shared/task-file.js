@@ -5,7 +5,10 @@
 //   isTaskName    whether a file name (without .md) can be a task name. Herdr's terminal names have the same rule
 //   parseTask     the task and a list of errors. Use the task only when there are none. maxLate is in minutes, and
 //                 the optional fields are null when they are not set
-//   setEnabled    the text of a file with its "enabled" field set to true or false, and nothing else changed
+//   readFields    { folder, schedule, prompt } of a file as they are written there, also when they are wrong. A missing
+//                 field is empty. Null when the file has no field lines at all
+//   writeFields   the text of a file with these values changed, and everything else as it was
+//   setEnabled    the same for its "enabled" field, with true or false
 //
 // No Herdr imports, so node can load it. It uses no node modules either, so the mod can load it too.
 
@@ -89,12 +92,34 @@ export function parseTask(text) {
   return { task: { folder, schedule, enabled, permissions, deny, check, maxLate, prompt }, errors };
 }
 
-export function setEnabled(text, enabled) {
+// The line of the second ---, or -1.
+const endOfFields = (lines) => lines[0].trimEnd() === "---" ? lines.findIndex((line, i) => i > 0 && line.trimEnd() === "---") : -1;
+
+const fieldLine = (lines, end, key) => lines.findIndex((line, i) => i > 0 && i < end && line.startsWith(`${key}:`));
+
+export function readFields(text) {
+  const lines = text.split("\n"), end = endOfFields(lines);
+  if (end < 0) return null;
+  const value = (key) => lines[fieldLine(lines, end, key)]?.slice(key.length + 1).trim() ?? "";
+  return { folder: value("folder"), schedule: value("schedule"), prompt: lines.slice(end + 1).join("\n").trim() };
+}
+
+export function writeFields(text, { prompt, ...fields }) {
+  const before = readFields(text);
+  if (!before) return text;
+  for (const [key, value] of Object.entries(fields)) if (value !== before[key]) text = setField(text, key, value);
+  if (prompt === undefined || prompt.trim() === before.prompt) return text;
   const lines = text.split("\n");
-  const end = lines.findIndex((line, i) => i > 0 && line.trimEnd() === "---");
+  return `${lines.slice(0, endOfFields(lines) + 1).join("\n")}\n${prompt.trim()}\n`;
+}
+
+export const setEnabled = (text, enabled) => setField(text, "enabled", enabled);
+
+function setField(text, key, value) {
+  const lines = text.split("\n"), end = endOfFields(lines);
   if (end < 0) return text;
-  const at = lines.findIndex((line, i) => i > 0 && i < end && /^enabled:/.test(line));
-  const line = `enabled: ${enabled}${lines[end].endsWith("\r") ? "\r" : ""}`;
+  const at = fieldLine(lines, end, key);
+  const line = `${key}: ${value}${lines[end].endsWith("\r") ? "\r" : ""}`;
   return (at < 0 ? lines.toSpliced(end, 0, line) : lines.with(at, line)).join("\n");
 }
 
