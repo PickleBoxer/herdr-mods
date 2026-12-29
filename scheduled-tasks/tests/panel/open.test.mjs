@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { openRun } from "../../mods/scheduled-tasks/panel/open.js";
+
+const TASK = { name: "example", folder: "/code/app" };
+const RUN = { status: "finished", session: "s1", terminal: "t1" };
+const TERMINAL = { address: "t1", state: "live", argv: ["claude", "--session-id", "s1", "--", "/example"] };
+const SPACES = [
+  { id: "active", folder: "/code/other", machine: null, active: true },
+  { id: "remote", folder: "/code/app", machine: "server", active: false },
+  { id: "app", folder: "/code/app", machine: null, active: false },
+];
+const open = ({ run = RUN, task = TASK, ...herdr } = {}) =>
+  openRun(run, task, { layout: null, panes: [], spaces: SPACES, terminals: [], ...herdr });
+const steps = (options) => open(options).steps;
+
+test("goes to the run's terminal, and gives it a tab when it has none", () => {
+  const terminals = [{ address: "t0", state: "live" }, TERMINAL];
+  assert.deepEqual(steps({ terminals, panes: [{ terminal: "t1" }] }), [["agent.focus", { terminal: "t1" }]]);
+  assert.deepEqual(steps({ terminals }), [["space.select", { id: "app" }], ["terminal.keep", { terminal: "t1" }]]);
+});
+
+test("continues the conversation in a new tab when the terminal is gone", () => {
+  const resumed = [["tab.new", { name: "example", space: "app", folder: "/code/app", argv: ["claude", "--resume", "s1"] }]];
+  assert.deepEqual(steps(), resumed);
+  assert.deepEqual(steps({ terminals: [{ ...TERMINAL, state: "finished" }] }), resumed);
+  // Another program can have the address after a restart of herdr-core.
+  assert.deepEqual(steps({ terminals: [{ ...TERMINAL, argv: ["zsh"] }] }), resumed);
+  assert.deepEqual(steps({ terminals: [{ ...TERMINAL, address: "server/t1" }] }), resumed);
+});
+
+test("a conversation that was continued is not opened twice", () => {
+  // Herdr starts a tab's program in a shell, which stays open after it.
+  const argv = ["/bin/zsh", "-lic", '"$@"; exec "$0" -li', "/bin/zsh", "claude", "--resume", "s1"];
+  const inTab = (shell) => ({ terminals: [{ address: "t9", state: "live", argv, program: { shell } }], panes: [{ terminal: "t9" }] });
+  assert.deepEqual(steps(inTab(false)), [["agent.focus", { terminal: "t9" }]]);
+  assert.equal(steps(inTab(true))[0][0], "tab.new");
+});
+
+test("opens in a space of the task's folder, else in the shown one, else in a new one on this computer", () => {
+  const spaceOf = (spaces) => { const [[name, args]] = steps({ spaces }); return [name, args.space ?? args.machine]; };
+  assert.deepEqual(spaceOf(SPACES), ["tab.new", "app"]);
+  assert.deepEqual(spaceOf(SPACES.slice(0, 2)), ["tab.new", "active"]);
+  assert.deepEqual(spaceOf([{ ...SPACES[1], active: true }]), ["space.new", ""]);
+  assert.deepEqual(spaceOf([]), ["space.new", ""]);
+});
+
+test("leaves the board, which hides the terminals", () => {
+  const layout = JSON.parse(readFileSync(new URL("../../../agent-tasks/layouts/tasks.json", import.meta.url), "utf8"));
+  assert.equal(steps({ layout }).length, 1);
+  const find = (node, id) => node.id === id ? node : (node.children ?? []).map((child) => find(child, id)).find(Boolean);
+  find(layout, "main-stack").active = "board";
+  assert.deepEqual(steps({ layout })[0], ["layout.select", { stack: "main-stack", child: "main" }]);
+});
+
+test("nothing to open without a conversation or its folder", () => {
+  assert.equal(open({ run: { ...RUN, session: null } }), null);
+  assert.equal(open({ task: { ...TASK, folder: null } }), null);
+  assert.ok(open({ task: { ...TASK, folder: null }, terminals: [TERMINAL] }));
+});

@@ -3,7 +3,8 @@
 
 import { View, div } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
-import { appHome, checking, exec, focused, home, layout, panes, props, spaces, theme, watchFolder, window } from "herdr";
+import { appHome, checking, exec, focused, home, layout, panes, props, run, spaces, terminals, theme, watchFolder, window } from "herdr";
+import { openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
 import { actions, checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
 
@@ -138,12 +139,16 @@ export default class ScheduledTasks extends View {
       .when(Boolean(failed), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.blocked).child(failed ?? "")));
   }
 
-  pastRuns(t, { name, runs }) {
+  pastRuns(t, task) {
+    const { name, runs } = task;
+    const herdr = { layout: layout(), panes: panes(), spaces: spaces(), terminals: terminals() };
     return v_flex().id(`runs-${name}`).flex_none().ml(13).pl(6).mt(2).mb(6).border_l(1).border_color(t.border).text_size(11.5)
       .when(!runs.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No runs yet")))
-      .children(runs.map((run) => {
-        const { time, status, color, duration, reason } = pastRun(run);
-        return v_flex().flex_none().px(8).py(4).gap(2)
+      .children(runs.map((past) => {
+        const { time, status, color, duration, reason } = pastRun(past), open = openRun(past, task, herdr);
+        return v_flex().id(`run-${name}-${past.started}`).flex_none().px(8).py(4).gap(2).rounded(6)
+          .when(Boolean(open), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(open?.tooltip ?? "")
+            .on_click(() => { for (const [command, args] of open.steps) run(command, args); }))
           .child(h_flex().gap(8).items_center()
             .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(time))
             .child(div().flex_none().text_color(t.dim).child(duration))
