@@ -20,7 +20,7 @@ const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 export const PERMISSIONS = ["auto", "acceptEdits", "manual"];
 // The fields of the edit dialog.
-const EDITED = ["folder", "schedule", "permissions", "deny", "check", "max_late"];
+const EDITED = ["folder", "schedule", "permissions", "model", "deny", "check", "max_late"];
 const TOOL = /^[A-Za-z][\w*-]*(\([^(),]+\))?$/;
 
 export const NEW_TASK = "---\nfolder:\nschedule:\nenabled: false\n---\n";
@@ -41,6 +41,11 @@ const FIELDS = {
   permissions(value) {
     if (value === "bypassPermissions") throw new Error("bypassPermissions is not allowed, because nobody watches these runs");
     if (!PERMISSIONS.includes(value)) throw new Error(`must be ${PERMISSIONS.join(", ")}`);
+    return value;
+  },
+  // Only the form, because Claude's list of models changes. It can't start with a dash, which would make it an option.
+  model(value) {
+    if (!/^[A-Za-z0-9][\w.:/@[\]-]*$/.test(value)) throw new Error("must be a model's name, like sonnet");
     return value;
   },
   deny(value) {
@@ -95,8 +100,9 @@ export function parseTask(text) {
   const prompt = lines.slice(end + 1).join("\n").trim();
   if (!prompt) errors.push("the prompt is missing");
 
-  const { folder, schedule, enabled = false, permissions = null, deny = null, check = null, max_late: maxLate = null } = values;
-  return { task: { folder, schedule, enabled, permissions, deny, check, maxLate, prompt }, errors };
+  const { folder, schedule, enabled = false, permissions = null, model = null, deny = null, check = null } = values;
+  const { max_late: maxLate = null } = values;
+  return { task: { folder, schedule, enabled, permissions, model, deny, check, maxLate, prompt }, errors };
 }
 
 // The line of the second ---, or -1.

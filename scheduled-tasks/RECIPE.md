@@ -8,10 +8,10 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Task:** its name, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it in `muted`, 11.5 px: "Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken". Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
 - **Clicked task:** on `selected`, one at a time. Under it:
   - **Run now**, **Pause** or **Resume**, **Edit** and **Delete**, 26 px on `raised`. Delete first asks in their place, with **Delete** and **Cancel**. When one can't run, it is in `dim` and its tooltip says why.
-  - **Show details** or **Hide details:** schedule, folder, permissions, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
+  - **Show details** or **Hide details:** schedule, folder, permissions, model, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
 - **Edit dialog:** 580 px wide, with filled fields on `raised` and no borders. At the top "Edit" and the task's name, and a close button. Then:
-  - **Instructions**, which grows from 6 to 16 lines, with **Use a skill** at the right of its label and a menu of permission modes under it. The mode `manual` is called "Ask first", because a schedule can be manual too.
+  - **Instructions**, which grows from 6 to 16 lines, with **Use a skill** at the right of its label and a menu of permission modes under it. The mode `manual` is called "Ask first", because a schedule can be manual too. At the right of that line is a menu of models, which starts with Default.
   - **Trigger:** a menu with **Schedule** and **On demand**. For a schedule, a second menu has **Daily**, **Weekdays**, **Chosen days** and **Hourly**, then a field for the time or the minute. Chosen days show under them as seven buttons, `solid` when on. A schedule in the file that is wrong shows as its text in the first menu, and stays until another one is picked.
   - **Folder:** a menu with the folders of the spaces on this computer, the task's own one and **Choose another folder…**. The path is beside it in `dim`.
   - **Advanced settings**, a fold with **Denied tools** without brackets, **Check first** and **Skip when late**: a title and a hint in `dim` at the left, the control at the right, and a `border` line between them. It starts open when the task uses one of them, and opens for an error in one.
@@ -38,7 +38,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 1. launchd starts `agent-schedule run <name>`, with the hash of the approved file in its environment.
 2. It is skipped when the file changed, the task is paused, it is too late, `check` fails, or the last run still works.
-3. It closes the last run's terminal and starts Claude in a new one, with a new session ID, the task's permissions and its denied tools.
+3. It closes the last run's terminal and starts Claude in a new one, with a new session ID, the task's permissions, model and denied tools.
 4. It waits until Claude is done, records each change of status, and shows a notification when Claude finishes, needs the person or fails.
 
 ## Built from

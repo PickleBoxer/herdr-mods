@@ -1,6 +1,6 @@
 // What the menus of the edit dialog offer, and which settings are advanced.
 //
-//   MODES, LATE        options as [value, label, hint]. An empty value removes the field from the file
+//   MODES, MODELS, LATE options as [value, label, hint]. An empty value removes the field from the file
 //   withValue          the options, with this value added when the file has another one, so that it isn't lost
 //   folderOptions      the folders, the one of the task and PICK_FOLDER, which stands for the system's folder picker
 //   shortPath          a path with ~ for the home folder
@@ -17,6 +17,12 @@ export const MODES = [
   ["acceptEdits", "Accept edits", "Edits files without asking"],
   // Not "Manual", because a schedule can be manual too.
   ["manual", "Ask first", "Waits for you before each action"],
+];
+
+// Aliases, which stay the latest model of their kind.
+export const MODELS = [
+  ["", "Default model", "What your own Claude settings say"],
+  ["fable", "Fable"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"],
 ];
 
 export const LATE = [["", "No limit"], ["30m", "30 minutes"], ["1h", "1 hour"], ["3h", "3 hours"], ["12h", "12 hours"]];

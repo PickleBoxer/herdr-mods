@@ -43,6 +43,7 @@ folder: ~/code/example
 schedule: weekdays 08:00
 enabled: false
 permissions: auto
+model: sonnet
 deny: [Edit, Write, mcp__example-write]
 check: test ! -e ~/.holiday
 max_late: 3h
@@ -59,6 +60,7 @@ The name is 1 to 32 of `a-z 0-9 - _`. Only `folder` and `schedule` are needed.
 | `schedule` | `daily 08:00`, `weekdays 08:00`, `mon,thu 08:00`, `hourly :15` or `manual`, in this Mac's time zone. `manual` runs only when the user starts it |
 | `enabled` | `true` or `false` |
 | `permissions` | Claude's permission mode: `auto`, `acceptEdits` or `manual`. Without it, Claude's own settings apply |
+| `model` | A name for Claude's `--model`, such as `opus` or `sonnet`. Without it, Claude's own settings apply. The name is not checked, so a wrong one fails only when the task runs |
 | `deny` | Tools the task cannot use, as in Claude's `--disallowedTools` |
 | `check` | A shell command that runs first, in the folder. Claude starts only if it exits with 0 within 60 seconds |
 | `max_late` | `30m` or `3h`. A run that would start later than this, for example after sleep, is skipped |
@@ -69,5 +71,6 @@ This is not full YAML: one line for each field, no comments, and no value that s
 
 - **Prompt:** it starts a new conversation that knows nothing about this one. Give it everything it needs, or call a skill, such as `/example`. Say what the result is and where it goes.
 - **Permissions:** use `auto` for a task that must finish alone. With `manual`, it stops at the first question until the user answers.
+- **Model:** leave it out unless the user asks for one.
 - **Deny:** a prompt that says "read only" does not stop a tool. Deny the write tools that the task does not need, with their exact names. Denying `Edit` and `Write` does not stop shell commands.
 - **Other schedules:** for a time that the format cannot say, such as once a month, tell the user. Do not pick another time silently.

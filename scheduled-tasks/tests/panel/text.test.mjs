@@ -73,11 +73,11 @@ test("only delete asks first", () => {
 });
 
 test("what a task does", () => {
-  const DETAILS = { schedule: { type: "manual" }, permissions: null, deny: null, check: null, maxLate: null, prompt: "/example" };
+  const DETAILS = { schedule: { type: "manual" }, permissions: null, model: null, deny: null, check: null, maxLate: null, prompt: "/example" };
   const of = (values) => details({ ...TASK, details: { ...DETAILS, ...values } });
   assert.deepEqual(of({}), [["Schedule", "Only by hand"], ["Folder", "/code/app"], ["Permissions", "Claude's own settings"], ["Prompt", "/example"]]);
-  assert.deepEqual(of({ permissions: "auto", deny: ["Write", "mcp__example"], check: "test -e x", maxLate: 90 }).slice(2, -1),
-    [["Permissions", "auto"], ["Denied", "Write, mcp__example"], ["Check", "test -e x"], ["Max late", "1h 30m"]]);
+  assert.deepEqual(of({ permissions: "auto", model: "sonnet", deny: ["Write", "mcp__example"], check: "test -e x", maxLate: 90 }).slice(2, -1),
+    [["Permissions", "auto"], ["Model", "sonnet"], ["Denied", "Write, mcp__example"], ["Check", "test -e x"], ["Max late", "1h 30m"]]);
   assert.equal(of({ maxLate: 180 })[3][1], "3h");
   const schedule = (value) => of({ schedule: value })[0][1];
   const at = (days) => schedule({ type: "days", days, hour: 8, minute: 5 });

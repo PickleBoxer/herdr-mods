@@ -29,9 +29,9 @@ export async function runTask(name, task, { onStart, onStatus }) {
 }
 
 // The -- keeps --disallowedTools, which takes a list, from reading the prompt as a tool.
-function claudeArgs({ permissions, deny, prompt }, session) {
+function claudeArgs({ permissions, model, deny, prompt }, session) {
   return ["--session-id", session, ...(permissions ? ["--permission-mode", permissions] : []),
-    ...(deny ? ["--disallowedTools", ...deny] : []), "--", prompt];
+    ...(model ? ["--model", model] : []), ...(deny ? ["--disallowedTools", ...deny] : []), "--", prompt];
 }
 
 // Returns false, and closes nothing, when the last run still works or waits for the user.

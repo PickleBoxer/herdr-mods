@@ -12,6 +12,7 @@ test("reads every field and the prompt", () => {
 schedule: weekdays 08:05
 enabled: true
 permissions: auto
+model: claude-opus-4-5[1m]
 deny: [mcp__example-write, Bash(git push:*)]
 check: test ! -e ~/.holiday && echo "a: b"
 max_late: 3h`, "First line\n\n---\nlast line");
@@ -20,6 +21,7 @@ max_late: 3h`, "First line\n\n---\nlast line");
     schedule: { type: "days", days: [1, 2, 3, 4, 5], hour: 8, minute: 5 },
     enabled: true,
     permissions: "auto",
+    model: "claude-opus-4-5[1m]",
     deny: ["mcp__example-write", "Bash(git push:*)"],
     check: 'test ! -e ~/.holiday && echo "a: b"',
     maxLate: 180,
@@ -32,7 +34,7 @@ max_late: 3h`, "First line\n\n---\nlast line");
 test("a task is paused and has no extra rights or limits by default", () => {
   const { task, errors } = parseTask(file(NEEDED));
   assert.deepEqual(errors, []);
-  assert.deepEqual([task.enabled, task.permissions, task.deny, task.check, task.maxLate], [false, null, null, null, null]);
+  assert.deepEqual([task.enabled, task.permissions, task.model, task.deny, task.check, task.maxLate], [false, null, null, null, null, null]);
 });
 
 test("schedules", () => {
@@ -55,7 +57,7 @@ test("a field it doesn't know, or that is set twice, is an error", () => {
 });
 
 test("a bad value is an error", () => {
-  for (const wrong of ["enabled: yes", "permissions: bypassPermissions", "permissions: Auto", "deny: Write", "deny: []",
+  for (const wrong of ["enabled: yes", "permissions: bypassPermissions", "permissions: Auto", "model: --continue", "model: opus sonnet", "deny: Write", "deny: []",
     "deny: [Write,]", 'deny: ["Write"]', "deny: [Write] # note", 'check: "exit 1"', "max_late: 0m", "max_late: 3 h", "max_late: 90"]) {
     const errors = errorsWith(wrong);
     assert.equal(errors.length, 1, wrong);
@@ -85,7 +87,7 @@ test("pausing changes only the enabled field", () => {
 });
 
 test("reads the fields as they are written, also wrong or missing ones", () => {
-  const none = { folder: "", schedule: "", permissions: "", deny: "", check: "", max_late: "" };
+  const none = { folder: "", schedule: "", permissions: "", model: "", deny: "", check: "", max_late: "" };
   assert.deepEqual(readFields(file("folder: ~/a:b\nschedule: never\npermissions: all\ncheck: a: b\nmax_late: 3", "One\n---\nfolder: x")),
     { ...none, folder: "~/a:b", schedule: "never", permissions: "all", check: "a: b", max_late: "3", prompt: "One\n---\nfolder: x" });
   assert.deepEqual(readFields("---\r\nfolder: /a\r\n---\r\nx\r\n"), { ...none, folder: "/a", prompt: "x" });

@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LATE, MODES, PICK_FOLDER, folderOptions, isAdvancedError, usesAdvanced, withValue } from "../../mods/scheduled-tasks/editor/options.js";
+import { LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, usesAdvanced, withValue } from "../../mods/scheduled-tasks/editor/options.js";
 import { PERMISSIONS, parseTask } from "../../mods/scheduled-tasks/shared/task-file.js";
 
 test("offers every permission mode, and only allowed limits", () => {
   assert.deepEqual(MODES.map(([mode]) => mode), ["", ...PERMISSIONS]);
   for (const [limit] of LATE.slice(1)) {
     assert.deepEqual(parseTask(`---\nfolder: ~/a\nschedule: manual\nmax_late: ${limit}\n---\nHi`).errors, []);
+  }
+});
+
+test("offers only models that a task can have", () => {
+  for (const [model] of MODELS.slice(1)) {
+    assert.deepEqual(parseTask(`---\nfolder: ~/a\nschedule: manual\nmodel: ${model}\n---\nHi`).errors, []);
   }
 });
 

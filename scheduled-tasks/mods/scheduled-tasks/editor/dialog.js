@@ -6,7 +6,7 @@ import { closeOverlay, home, panes, pickFolder, setShared, settings, spaces, the
 import { spaceFolders } from "../panel/open.js";
 import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
 import { button, icon, menu, textButton } from "./controls.js";
-import { LATE, MODES, PICK_FOLDER, folderOptions, isAdvancedError, shortPath, usesAdvanced, withValue } from "./options.js";
+import { LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, shortPath, usesAdvanced, withValue } from "./options.js";
 import { SAVED, changeTask, readSkills } from "./script.js";
 import { matching, withSkill } from "./skill.js";
 import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTrigger } from "./trigger.js";
@@ -14,11 +14,11 @@ import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTri
 export class TaskEditor {
   // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
   constructor({ name = null, hash, text = NEW_TASK, folder }, overlay) {
-    const { prompt, permissions, max_late: maxLate, schedule, folder: own, ...fields } = readFields(text);
+    const { prompt, permissions, model, max_late: maxLate, schedule, folder: own, ...fields } = readFields(text);
     const { trigger, repeat, days, time, minute } = readTrigger(schedule);
     Object.assign(this, { name, hash, text, overlay });
     this.folder = folder ? shortPath(folder, home()) : own;
-    Object.assign(this, { permissions, maxLate, trigger, repeat, days, saving: false, error: null });
+    Object.assign(this, { permissions, model, maxLate, trigger, repeat, days, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
     this.newName = name === null ? InputState.new({ placeholder: "morning-brief" }) : null;
     this.inputs = {
@@ -52,7 +52,7 @@ export class TaskEditor {
     const fields = Object.fromEntries(Object.entries(this.inputs).map(([key, input]) => [key, input.value().trim()]));
     const text = writeFields(this.text, {
       ...fields, folder: this.folder, schedule: writeTrigger(choices), permissions: this.permissions,
-      max_late: this.maxLate, prompt: this.prompt.value(),
+      model: this.model, max_late: this.maxLate, prompt: this.prompt.value(),
     });
     cx.spawn(async (cx) => {
       try {
@@ -210,7 +210,8 @@ export class TaskEditor {
         .children(this.newName ? [v_flex().gap(6).child(label("Name")).child(line(this.newName))] : [])
         .child(v_flex().gap(6).child(instructions).children(this.picking ? [this.skillList(t)] : [])
           .child(box(Textarea.new(this.prompt)).py(8).line_height("19px"))
-          .child(h_flex().child(this.pickOne(t, "permissions", MODES, { plain: true }))))
+          .child(h_flex().justify_between().child(this.pickOne(t, "permissions", MODES, { plain: true }))
+            .child(this.pickOne(t, "model", MODELS, { plain: true }))))
         .child(row("Trigger", this.triggerFields(t, line)))
         .child(row("Folder", folder))
         .child(this.advancedSettings(t, line))

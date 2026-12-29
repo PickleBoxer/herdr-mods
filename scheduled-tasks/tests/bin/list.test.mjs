@@ -134,7 +134,7 @@ test("lists every task as JSON, with what it does", (t) => {
   assert.equal(text, readFileSync(join(home, ".config/agent-schedule/tasks/daily.md"), "utf8"));
   assert.deepEqual(rest, { name: "daily", folder: join(home, "code"), enabled: true, synced: true, jobError: null, errors: [], runs: [], details: {
     schedule: { type: "days", days: [0, 1, 2, 3, 4, 5, 6], hour: 8, minute: 0 },
-    permissions: null, deny: ["Write"], check: "test -e x", maxLate: 180, prompt: "/example",
+    permissions: null, model: null, deny: ["Write"], check: "test -e x", maxLate: 180, prompt: "/example",
   } });
   assert.match(next, /T08:00:00.000Z$/);
   assert.ok(new Date(next) > new Date());

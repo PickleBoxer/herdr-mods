@@ -15,20 +15,20 @@ function runTask(t, { fields = "", prompt = "/example", ls = [], run = { address
   return { home, ...result, calls, notifications: notifications(), commands: calls.map(([c, a]) => c === "kill" || c === "rm" ? `${c} ${a}` : c) };
 }
 
-test("starts Claude in the folder, with the permissions and denied tools", (t) => {
-  const { home, code, out, calls } = runTask(t, { fields: "permissions: auto\ndeny: [Write, Bash(git push:*)]", prompt: "-- two\nlines" });
+test("starts Claude in the folder, with the permissions, model and denied tools", (t) => {
+  const { home, code, out, calls } = runTask(t, { fields: "permissions: auto\nmodel: sonnet\ndeny: [Write, Bash(git push:*)]", prompt: "-- two\nlines" });
   const args = calls.find(([command]) => command === "run");
   const session = args[args.indexOf("--session-id") + 1];
   assert.match(session, /^[0-9a-f-]{36}$/);
   assert.deepEqual(args, ["run", "--bg", "--no-parent", "--name", "example", "--label", "agent-schedule=example", "--cwd", join(home, "code"), "--json",
-    "--", "claude", "--session-id", session, "--permission-mode", "auto", "--disallowedTools", "Write", "Bash(git push:*)", "--", "-- two\nlines"]);
+    "--", "claude", "--session-id", session, "--permission-mode", "auto", "--model", "sonnet", "--disallowedTools", "Write", "Bash(git push:*)", "--", "-- two\nlines"]);
   assert.equal(code, 0);
   assert.equal(out, `example: started in terminal t1, Claude session ${session}\nexample: finished`);
 });
 
-test("without permissions and deny, Claude's own settings apply", (t) => {
+test("without permissions, model and deny, Claude's own settings apply", (t) => {
   const args = runTask(t).calls.find(([command]) => command === "run").join(" ");
-  assert.doesNotMatch(args, /--permission-mode|--disallowedTools/);
+  assert.doesNotMatch(args, /--permission-mode|--model|--disallowedTools/);
 });
 
 test("waits while Claude starts, works for long and needs the user", (t) => {

@@ -55,11 +55,12 @@ export function pastRun(run, now = new Date()) {
 
 export function details({ folder, details: values }) {
   if (!values) return [];
-  const { schedule, permissions, deny, check, maxLate, prompt } = values;
+  const { schedule, permissions, model, deny, check, maxLate, prompt } = values;
   return [
     ["Schedule", scheduleText(schedule)],
     ["Folder", folder],
     ["Permissions", permissions ?? "Claude's own settings"],
+    ["Model", model],
     ["Denied", deny?.join(", ")],
     ["Check", check],
     ["Max late", maxLate && [[Math.floor(maxLate / 60), "h"], [maxLate % 60, "m"]].filter(([n]) => n).map((x) => x.join("")).join(" ")],

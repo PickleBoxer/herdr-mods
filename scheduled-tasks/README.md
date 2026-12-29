@@ -99,6 +99,7 @@ Only `folder` and `schedule` are needed.
 | `schedule` | `daily 08:00`, `weekdays 08:00`, `mon,thu 08:00`, `hourly :15`, or `manual` for a task that runs only when you start it |
 | `enabled` | `true` or `false`. A task without it is paused |
 | `permissions` | Claude's permission mode: `auto`, `acceptEdits` or `manual`. Without it, your own Claude settings apply. `bypassPermissions` is refused, because nobody watches these runs |
+| `model` | A name for Claude's `--model`, such as `opus` or `sonnet`. Without it, your own Claude settings apply. The name is not checked, so a wrong one fails only when the task runs |
 | `deny` | Tools that the task cannot use, as in Claude's `--disallowedTools` |
 | `check` | A shell command that runs first, in the folder. Claude starts only if it exits with 0 within 60 seconds |
 | `max_late` | `30m` or `3h`. A run that would start later than this is skipped |

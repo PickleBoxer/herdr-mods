@@ -116,8 +116,8 @@ function describeTask(name) {
   return { name, folder, enabled, synced, jobError: error, errors, next, runs: pastRuns(name), hash, text, details };
 }
 
-function detailsOf({ schedule, permissions, deny, check, maxLate, prompt }) {
-  return { schedule, permissions, deny, check, maxLate, prompt };
+function detailsOf({ schedule, permissions, model, deny, check, maxLate, prompt }) {
+  return { schedule, permissions, model, deny, check, maxLate, prompt };
 }
 
 // Keeps the job of a broken task. Its hash is old, so its runs are skipped and say why.
