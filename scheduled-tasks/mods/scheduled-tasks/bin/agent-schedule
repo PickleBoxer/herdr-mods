@@ -28,7 +28,8 @@ const USAGE = `usage: agent-schedule <command> [<name>]
                   run a task on its schedule, and sync it. With a hash from list --json, only that version
   disable <name>  pause a task, and sync it
   sync            make the launchd jobs match the task files. A changed file does not run before this
-  uninstall       remove all launchd jobs, and keep the task files`;
+  uninstall       remove all launchd jobs, and keep the task files
+  --skill         print the manual for agents that create or change tasks`;
 const TASKS = join(homedir(), ".config/agent-schedule/tasks");
 const SCRIPT = realpathSync(process.argv[1]);
 
@@ -41,9 +42,10 @@ const COMMANDS = {
   check, list, run, start, sync, uninstall,
   enable: (name, seen) => pauseOrResume(name, true, seen),
   disable: (name) => pauseOrResume(name, false),
+  "--skill": () => console.log(readText(join(dirname(SCRIPT), "../skill/manual.md")).trimEnd()),
 };
 // How many arguments a command can have. The others need one.
-const ARGUMENTS = { list: [0, 1], enable: [1, 2], sync: [0], uninstall: [0] };
+const ARGUMENTS = { list: [0, 1], enable: [1, 2], sync: [0], uninstall: [0], "--skill": [0] };
 
 // The hash that sync stored in the launchd job, or undefined when a person runs the task. Removed from the environment,
 // so that nothing started from here gets it.
