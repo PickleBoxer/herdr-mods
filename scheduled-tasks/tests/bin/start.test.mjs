@@ -103,3 +103,15 @@ test("a task file that is a symlink stays one", (t) => {
   assert.ok(lstatSync(file).isSymbolicLink());
   assert.match(readFileSync(real, "utf8"), /enabled: true/);
 });
+
+test("enable with a hash refuses a file that changed since", (t) => {
+  const { tasks, writeTask, agentSchedule } = setUp(t);
+  const read = () => JSON.parse(agentSchedule("list", "--json").out).find(({ name }) => name === "example");
+  const seen = read().hash;
+  writeTask("example", { prompt: "/other", fields: "enabled: false" });
+  const { code, err } = agentSchedule("enable", "example", seen);
+  assert.deepEqual([code, err], [1, "example: the task file just changed. Look at it again first"]);
+  assert.match(readFileSync(join(tasks, "example.md"), "utf8"), /enabled: false/);
+  assert.equal(agentSchedule("enable", "example", read().hash).code, 0);
+  assert.equal(read().enabled, true);
+});

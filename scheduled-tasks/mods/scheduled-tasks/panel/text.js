@@ -4,7 +4,9 @@
 //   lastRun        { text, color } of the current or last run, or null. Color is a name in Herdr's theme
 //   problems       a list of { text, color }: errors of the task file, a missing sync or node, and why the last run failed
 //   pastRun        { time, status, color, duration, reason } of a run. Time is when it started
-//   actions        a list of { label, command, blocked }. Command is one of agent-schedule, blocked says why it can't run now
+//   details        what a task does, as a list of [label, text]. Empty for a broken one
+//   actions        a list of { label, command, hash, blocked }. Command is one of agent-schedule, hash is of the shown version,
+//                  for enable, and blocked says why it can't run now
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
 //
@@ -50,7 +52,21 @@ export function pastRun(run, now = new Date()) {
   };
 }
 
-export function actions({ enabled, synced, jobError, errors, runs: [run] }) {
+export function details({ folder, details: values }) {
+  if (!values) return [];
+  const { schedule, permissions, deny, check, maxLate, prompt } = values;
+  return [
+    ["Schedule", scheduleText(schedule)],
+    ["Folder", folder],
+    ["Permissions", permissions ?? "Claude's own settings"],
+    ["Denied", deny?.join(", ")],
+    ["Check", check],
+    ["Max late", maxLate && [[Math.floor(maxLate / 60), "h"], [maxLate % 60, "m"]].filter(([n]) => n).map((x) => x.join("")).join(" ")],
+    ["Prompt", prompt],
+  ].filter(([, text]) => text);
+}
+
+export function actions({ enabled, hash, synced, jobError, errors, runs: [run] }) {
   const working = run?.status === "running" || run?.status === "needs you";
   const broken = errors.length ? "Fix the task file first" : null;
   const noJob = jobError ? capitalized(jobError) : synced ? null : "Run agent-schedule sync first";
@@ -58,7 +74,7 @@ export function actions({ enabled, synced, jobError, errors, runs: [run] }) {
   const busy = working ? "Wait until the run is done" : null;
   return [
     { label: "Run now", command: "start", blocked: broken ?? (working ? "It is running" : noJob) },
-    enabled ? { label: "Pause", command: "disable", blocked: busy } : { label: "Resume", command: "enable", blocked: busy ?? broken },
+    enabled ? { label: "Pause", command: "disable", blocked: busy } : { label: "Resume", command: "enable", hash, blocked: busy ?? broken },
   ];
 }
 
@@ -72,8 +88,17 @@ function capitalized(text) {
   return text[0].toUpperCase() + text.slice(1);
 }
 
+const twoDigits = (n) => String(n).padStart(2, "0");
+
 function clock(time) {
-  return [time.getHours(), time.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+  return [time.getHours(), time.getMinutes()].map(twoDigits).join(":");
+}
+
+function scheduleText({ type, days, hour, minute }) {
+  if (type === "manual") return "Only by hand";
+  if (type === "hourly") return `Every hour at :${twoDigits(minute)}`;
+  const when = days.length === 7 ? "Every day" : days.join() === "1,2,3,4,5" ? "Weekdays" : days.map((day) => DAYS[day]).join(", ");
+  return `${when} ${twoDigits(hour)}:${twoDigits(minute)}`;
 }
 
 // By date and not by 24 hours, because a day with a clock change is shorter or longer.

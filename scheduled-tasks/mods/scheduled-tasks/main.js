@@ -6,7 +6,7 @@ import { Button, h_flex, v_flex } from "gpui-base";
 import { appHome, checking, exec, focused, home, layout, panes, props, run, spaces, terminals, theme, watchFolder, window } from "herdr";
 import { openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
-import { actions, checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
+import { actions, checkoutsIn, details, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
 
 const MINUTE = 60_000;
 const FILTERS = { all: "All", project: "This project" };
@@ -21,6 +21,7 @@ export default class ScheduledTasks extends View {
     this.reading = false;
     this.watching = false;
     this.selected = null; // The name of the task that shows its past runs and actions.
+    this.unfolded = null; // Whether its details show, once the person chose. Else only for a paused task.
     this.acting = false;
     this.failed = null; // { name, text } of the last action, when it failed.
     this.project = { cwd: null, checkouts: [] };
@@ -48,14 +49,14 @@ export default class ScheduledTasks extends View {
     });
   }
 
-  act(cx, name, command) {
+  act(cx, name, { command, hash }) {
     if (this.acting) return;
     this.acting = true;
     this.failed = null;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await agentSchedule(command, name);
+        const r = await agentSchedule(command, name, ...(hash ? [hash] : []));
         if (r.code !== 0) throw new Error(r.stderr.trim().replaceAll(`${name}: `, "") || `exit code ${r.code}`);
       } catch (e) {
         this.failed = { name, text: e.message ?? String(e) };
@@ -115,28 +116,43 @@ export default class ScheduledTasks extends View {
     // Not a Button, because text doesn't wrap in one.
     const row = v_flex().id(`task-${task.name}`).flex_none().px(8).py(7).gap(3).rounded(7).cursor_pointer()
       .when(open, (el) => el.bg(t.selected)).when(!open, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click((_e, cx) => { this.selected = open ? null : task.name; cx.notify(); })
+      .on_click((_e, cx) => { this.selected = open ? null : task.name; this.unfolded = null; cx.notify(); })
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).truncate().font_medium().child(task.name))
         .when(Boolean(last), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[last?.color]).child(last?.text ?? ""))))
       .child(div().text_size(11.5).text_color(t.muted).child(nextRun(task)))
       .children(shownProblems.map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
     return v_flex().id(`task-block-${task.name}`).flex_none().child(row)
-      .when(open, (el) => el.child(this.actionRow(t, task)).child(this.pastRuns(t, task)));
+      .when(open, (el) => el.child(this.actionRow(t, task)).children(this.detailsFold(t, task)).child(this.pastRuns(t, task)));
   }
 
   actionRow(t, task) {
     const failed = this.failed?.name === task.name ? this.failed.text : null;
     return v_flex().id(`actions-${task.name}`).flex_none().px(8).pt(6).pb(4).gap(4)
-      .child(h_flex().gap(6).children(actions(task).map(({ label, command, blocked }) => {
+      .child(h_flex().gap(6).children(actions(task).map((action) => {
+        const { label, command, blocked } = action;
         const off = this.acting || Boolean(blocked);
         return Button.new(`${command}-${task.name}`).disabled(off).flex().h(26).px(10).flex_none().items_center().rounded(7)
           .text_size(12).bg(t.raised).text_color(off ? t.dim : t.foreground)
           .when(Boolean(blocked), (el) => el.tooltip(blocked ?? ""))
-          .when(!off, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.act(cx, task.name, command)))
+          .when(!off, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.act(cx, task.name, action)))
           .child(label);
       })))
       .when(Boolean(failed), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.blocked).child(failed ?? "")));
+  }
+
+  // Returns elements for children(). Shown for a paused task, so that the person sees what Resume enables.
+  detailsFold(t, task) {
+    const lines = details(task), open = this.unfolded ?? !task.enabled;
+    if (!lines.length) return [];
+    const fold = Button.new(`details-${task.name}`).flex().h(24).mx(8).px(6).flex_none().self_start().items_center().rounded(5)
+      .text_size(11.5).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => { this.unfolded = !open; cx.notify(); }).child(open ? "Hide details" : "Show details");
+    if (!open) return [fold];
+    return [fold, v_flex().id(`details-text-${task.name}`).flex_none().px(14).py(4).gap(5).text_size(11.5).line_height("16px")
+      .children(lines.map(([label, text]) => h_flex().gap(8).items_start()
+        .child(div().w(72).flex_none().text_color(t.dim).child(label))
+        .child(div().flex_1().min_w(0).text_color(t.muted).child(text))))];
   }
 
   pastRuns(t, task) {

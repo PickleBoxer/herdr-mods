@@ -117,21 +117,24 @@ test("lists the past runs of a task, the newest first, also after it was deleted
   assert.match(agentSchedule("list", "../x").err, /a task name is/);
 });
 
-test("lists every task as JSON, without its prompt and check", (t) => {
+test("lists every task as JSON, with what it does", (t) => {
   const { home, writeTask, fakeHc, removeNodeOf, agentSchedule } = setUp(t, { status: ENDED, history: [{ ...ENDED, session: "s0" }, ENDED] });
   fakeHc({});
   const read = () => JSON.parse(agentSchedule("list", "--json").out);
-  writeTask("daily", { schedule: "daily 08:00", fields: "enabled: true\ncheck: test secret", prompt: "secret" });
+  writeTask("daily", { schedule: "daily 08:00", fields: "enabled: true\ncheck: test -e x\ndeny: [Write]\nmax_late: 3h", prompt: "/example" });
   writeTask("wrong", { schedule: "daily 08:00", fields: "enabled: true\ndenny: [Write]" });
   const before = read();
-  assert.ok(!JSON.stringify(before).includes("secret"));
   assert.deepEqual(before.map(({ name, synced, next }) => [name, synced, next]), [["daily", false, null], ["example", false, null], ["wrong", false, null]]);
-  assert.deepEqual(before[2].errors, ["denny: unknown field"]);
+  assert.deepEqual([before[2].errors, before[2].details], [["denny: unknown field"], null]);
 
   agentSchedule("sync");
   const [daily, example] = read();
-  const { next, ...rest } = daily;
-  assert.deepEqual(rest, { name: "daily", folder: join(home, "code"), enabled: true, synced: true, jobError: null, errors: [], runs: [] });
+  const { next, hash, ...rest } = daily;
+  assert.match(hash, /^\w{64}$/);
+  assert.deepEqual(rest, { name: "daily", folder: join(home, "code"), enabled: true, synced: true, jobError: null, errors: [], runs: [], details: {
+    schedule: { type: "days", days: [0, 1, 2, 3, 4, 5, 6], hour: 8, minute: 0 },
+    permissions: null, deny: ["Write"], check: "test -e x", maxLate: 180, prompt: "/example",
+  } });
   assert.match(next, /T08:00:00.000Z$/);
   assert.ok(new Date(next) > new Date());
   assert.equal(example.next, null);

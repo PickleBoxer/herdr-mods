@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actions, checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
+import { actions, checkoutsIn, details, inProject, lastRun, nextRun, pastRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
 
 process.env.TZ = "Europe/Ljubljana";
 
@@ -62,6 +62,26 @@ test("run now, and pause or resume", () => {
   const labels = (task) => actions({ ...TASK, ...task }).map(({ label, command }) => [label, command]);
   assert.deepEqual(labels({}), [["Run now", "start"], ["Pause", "disable"]]);
   assert.deepEqual(labels({ enabled: false }), [["Run now", "start"], ["Resume", "enable"]]);
+});
+
+test("resume enables only the file that was shown", () => {
+  assert.deepEqual(actions({ ...TASK, enabled: false, hash: "h1" }).map(({ hash }) => hash), [undefined, "h1"]);
+});
+
+test("what a task does", () => {
+  const DETAILS = { schedule: { type: "manual" }, permissions: null, deny: null, check: null, maxLate: null, prompt: "/example" };
+  const of = (values) => details({ ...TASK, details: { ...DETAILS, ...values } });
+  assert.deepEqual(of({}), [["Schedule", "Only by hand"], ["Folder", "/code/app"], ["Permissions", "Claude's own settings"], ["Prompt", "/example"]]);
+  assert.deepEqual(of({ permissions: "auto", deny: ["Write", "mcp__example"], check: "test -e x", maxLate: 90 }).slice(2, -1),
+    [["Permissions", "auto"], ["Denied", "Write, mcp__example"], ["Check", "test -e x"], ["Max late", "1h 30m"]]);
+  assert.equal(of({ maxLate: 180 })[3][1], "3h");
+  const schedule = (value) => of({ schedule: value })[0][1];
+  const at = (days) => schedule({ type: "days", days, hour: 8, minute: 5 });
+  assert.equal(at([0, 1, 2, 3, 4, 5, 6]), "Every day 08:05");
+  assert.equal(at([1, 2, 3, 4, 5]), "Weekdays 08:05");
+  assert.equal(at([1, 4]), "Mon, Thu 08:05");
+  assert.equal(schedule({ type: "hourly", minute: 7 }), "Every hour at :07");
+  assert.deepEqual(details({ ...TASK, details: null }), []);
 });
 
 test("why an action can't be done now", () => {
