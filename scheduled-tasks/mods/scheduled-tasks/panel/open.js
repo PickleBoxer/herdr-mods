@@ -6,7 +6,7 @@
 export function openRun({ session }, { name, folder }, { layout, panes, spaces, terminals }) {
   if (!session) return null;
   const local = spaces.filter((space) => !space.machine);
-  const space = local.find((s) => folder && s.folder === folder) ?? local.find((s) => s.active);
+  const space = local.find((s) => folder && folderOf(s, panes) === folder) ?? local.find((s) => s.active);
   const terminal = terminals.find((x) => isOpenIn(x, session))?.address;
   if (terminal) {
     const steps = panes.some((pane) => pane.terminal === terminal) ? [["agent.focus", { terminal }]]
@@ -18,6 +18,11 @@ export function openRun({ session }, { name, folder }, { layout, panes, spaces, 
   // An empty machine is this computer.
   const step = space ? ["tab.new", { ...tab, space: space.id }] : ["space.new", { ...tab, machine: "" }];
   return { tooltip: "Continue the conversation in a new tab", steps: [...showTerminals(layout), step] };
+}
+
+// Where its first terminal is now, as in Herdr's own name for a space. Its own folder is only where it was made.
+function folderOf({ tabs }, panes) {
+  return panes.find((pane) => pane.terminal && tabs.some((tab) => tab.id === pane.tab))?.cwd;
 }
 
 // Goes by the conversation, because another program can have the address after a restart of herdr-core. It also finds one

@@ -6,13 +6,18 @@ import { openRun } from "../../mods/scheduled-tasks/panel/open.js";
 const TASK = { name: "example", folder: "/code/app" };
 const RUN = { status: "finished", session: "s1", terminal: "t1" };
 const TERMINAL = { address: "t1", state: "live", argv: ["claude", "--session-id", "s1", "--", "/example"] };
-const SPACES = [
-  { id: "active", folder: "/code/other", machine: null, active: true },
-  { id: "remote", folder: "/code/app", machine: "server", active: false },
-  { id: "app", folder: "/code/app", machine: null, active: false },
+const space = (id, more) => ({ id, folder: "/", machine: null, active: false, tabs: [{ id: `${id}-1` }, { id: `${id}-2` }], ...more });
+// The folder is where a space was made, not where its terminals are now.
+const SPACES = [space("active", { folder: "/code/app", active: true }), space("remote", { machine: "server" }), space("app")];
+const PANES = [
+  { tab: "active-1", terminal: null, mod: "files" },
+  { tab: "active-1", terminal: "t20", cwd: "/code/other" },
+  { tab: "active-2", terminal: "t21", cwd: "/code/app" },
+  { tab: "remote-1", terminal: "server/t1", cwd: "/code/app" },
+  { tab: "app-1", terminal: "t22", cwd: "/code/app" },
 ];
 const open = ({ run = RUN, task = TASK, ...herdr } = {}) =>
-  openRun(run, task, { layout: null, panes: [], spaces: SPACES, terminals: [], ...herdr });
+  openRun(run, task, { layout: null, panes: PANES, spaces: SPACES, terminals: [], ...herdr });
 const steps = (options) => open(options).steps;
 
 test("goes to the run's terminal, and gives it a tab when it has none", () => {
@@ -38,7 +43,7 @@ test("a conversation that was continued is not opened twice", () => {
   assert.equal(steps(inTab(true))[0][0], "tab.new");
 });
 
-test("opens in a space of the task's folder, else in the shown one, else in a new one on this computer", () => {
+test("opens in the space whose first terminal is in the task's folder, else in the shown one, else in a new one here", () => {
   const spaceOf = (spaces) => { const [[name, args]] = steps({ spaces }); return [name, args.space ?? args.machine]; };
   assert.deepEqual(spaceOf(SPACES), ["tab.new", "app"]);
   assert.deepEqual(spaceOf(SPACES.slice(0, 2)), ["tab.new", "active"]);
