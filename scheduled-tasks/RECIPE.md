@@ -10,7 +10,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
   - **Run now**, **Pause** or **Resume**, **Edit** and **Delete**, 26 px on `raised`. Delete first asks in their place, with **Delete** and **Cancel**. When one can't run, it is in `dim` and its tooltip says why.
   - **Show details** or **Hide details:** schedule, folder, permissions, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
-- **Edit dialog:** 560 px wide, in the look of Herdr's own Settings: "Edit" and the task's name, then **Schedule** with the allowed formats under it, **Folder** and **Prompt**, which grows from 6 to 16 lines. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
+- **Edit dialog:** 560 px wide, in the look of Herdr's own Settings: "Edit" and the task's name, then **Schedule** with the allowed formats under it, **Folder**, **Prompt**, which grows from 6 to 16 lines, **Permissions** as a row of modes that starts with Default, **Denied tools** without brackets, **Check** and **Max late**, most with a hint in `dim`. Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
 - **Empty:** "No scheduled tasks yet", "No scheduled tasks in this project", or why the tasks can't be read in `blocked`.
 
 ## How it behaves
@@ -18,7 +18,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Colors:** running is `working`, needs you and failed are `blocked`, finished is `done`, skipped is `dim`.
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
 - **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
-- **Save** in the edit dialog changes only the edited fields in the file, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
+- **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
 - **During a run**, all of these are blocked, because a running job can't be synced.
 - **A click on a run** goes to the terminal that has its conversation. When there is none, a new tab runs `claude --resume` in the task's folder. It opens in the space whose first terminal is in that folder, else in the active one.
 - **This project** shows tasks whose folder is in a worktree of the focused repo.

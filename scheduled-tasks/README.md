@@ -105,7 +105,7 @@ A prompt that says "read only" does not stop a tool. Put the write tools that th
 
 ### Change a task
 
-Click the task in the panel, then **Edit**, to change its schedule, folder or prompt. **Save** checks the task first and writes nothing when something is wrong. It also approves the file, as described below. You can also edit the file itself.
+Click the task in the panel, then **Edit**, to change everything but its name. An emptied field is removed from the file. **Save** checks the task first and writes nothing when something is wrong. It also approves the file, as described below. You can also edit the file itself.
 
 A file that was changed outside the panel does not run until you approve it: its scheduled runs are skipped. This way, a `git pull` in your task folder can't change what runs on your Mac. To approve one task, run `agent-schedule enable <name>`. To approve all of them, and to remove the jobs of deleted files, run `agent-schedule sync`.
 

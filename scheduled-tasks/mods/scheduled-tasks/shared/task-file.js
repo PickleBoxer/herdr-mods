@@ -3,11 +3,12 @@
 // task more rights.
 //
 //   isTaskName    whether a file name (without .md) can be a task name. Herdr's terminal names have the same rule
+//   PERMISSIONS   the values of its "permissions" field
 //   parseTask     the task and a list of errors. Use the task only when there are none. maxLate is in minutes, and
 //                 the optional fields are null when they are not set
-//   readFields    { folder, schedule, prompt } of a file as they are written there, also when they are wrong. A missing
-//                 field is empty. Null when the file has no field lines at all
-//   writeFields   the text of a file with these values changed, and everything else as it was
+//   readFields    the prompt and every field but "enabled" as they are written in a file, also when they are wrong, but
+//                 deny without its brackets. A missing field is empty. Null when the file has no field lines at all
+//   writeFields   the text of a file with these values changed, and everything else as it was. An emptied field is removed
 //   setEnabled    the same for its "enabled" field, with true or false
 //
 // No Herdr imports, so node can load it. It uses no node modules either, so the mod can load it too.
@@ -15,7 +16,9 @@
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS = [1, 2, 3, 4, 5];
-const PERMISSIONS = ["auto", "acceptEdits", "manual"];
+export const PERMISSIONS = ["auto", "acceptEdits", "manual"];
+// The fields of the edit dialog.
+const EDITED = ["folder", "schedule", "permissions", "deny", "check", "max_late"];
 const TOOL = /^[A-Za-z][\w*-]*(\([^(),]+\))?$/;
 
 export const isTaskName = (name) => /^[a-z0-9_-]{1,32}$/.test(name);
@@ -97,17 +100,26 @@ const endOfFields = (lines) => lines[0].trimEnd() === "---" ? lines.findIndex((l
 
 const fieldLine = (lines, end, key) => lines.findIndex((line, i) => i > 0 && i < end && line.startsWith(`${key}:`));
 
-export function readFields(text) {
+function writtenFields(text) {
   const lines = text.split("\n"), end = endOfFields(lines);
   if (end < 0) return null;
   const value = (key) => lines[fieldLine(lines, end, key)]?.slice(key.length + 1).trim() ?? "";
-  return { folder: value("folder"), schedule: value("schedule"), prompt: lines.slice(end + 1).join("\n").trim() };
+  const fields = Object.fromEntries(EDITED.map((key) => [key, value(key)]));
+  return { ...fields, prompt: lines.slice(end + 1).join("\n").trim() };
+}
+
+export function readFields(text) {
+  const written = writtenFields(text);
+  return written && { ...written, deny: written.deny.replace(/^\[(.*)\]$/, "$1") };
 }
 
 export function writeFields(text, { prompt, ...fields }) {
-  const before = readFields(text);
+  const before = writtenFields(text);
   if (!before) return text;
-  for (const [key, value] of Object.entries(fields)) if (value !== before[key]) text = setField(text, key, value);
+  for (const [key, value] of Object.entries(fields)) {
+    const written = key === "deny" && value ? `[${value}]` : value;
+    if (written !== before[key]) text = written ? setField(text, key, written) : removeField(text, key);
+  }
   if (prompt === undefined || prompt.trim() === before.prompt) return text;
   const lines = text.split("\n");
   return `${lines.slice(0, endOfFields(lines) + 1).join("\n")}\n${prompt.trim()}\n`;
@@ -121,6 +133,12 @@ function setField(text, key, value) {
   const at = fieldLine(lines, end, key);
   const line = `${key}: ${value}${lines[end].endsWith("\r") ? "\r" : ""}`;
   return (at < 0 ? lines.toSpliced(end, 0, line) : lines.with(at, line)).join("\n");
+}
+
+// Every line of it, so that a field that was set twice doesn't come back with its other value.
+function removeField(text, key) {
+  const lines = text.split("\n"), end = endOfFields(lines);
+  return lines.filter((line, i) => i === 0 || i >= end || !line.startsWith(`${key}:`)).join("\n");
 }
 
 // Returns null after an error, so that the field still counts as set.

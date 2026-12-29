@@ -85,9 +85,10 @@ test("pausing changes only the enabled field", () => {
 });
 
 test("reads the fields as they are written, also wrong or missing ones", () => {
-  assert.deepEqual(readFields(file("folder: ~/a:b\nschedule: never", "One\n---\nfolder: x")),
-    { folder: "~/a:b", schedule: "never", prompt: "One\n---\nfolder: x" });
-  assert.deepEqual(readFields("---\r\nfolder: /a\r\n---\r\nx\r\n"), { folder: "/a", schedule: "", prompt: "x" });
+  const none = { folder: "", schedule: "", permissions: "", deny: "", check: "", max_late: "" };
+  assert.deepEqual(readFields(file("folder: ~/a:b\nschedule: never\npermissions: all\ncheck: a: b\nmax_late: 3", "One\n---\nfolder: x")),
+    { ...none, folder: "~/a:b", schedule: "never", permissions: "all", check: "a: b", max_late: "3", prompt: "One\n---\nfolder: x" });
+  assert.deepEqual(readFields("---\r\nfolder: /a\r\n---\r\nx\r\n"), { ...none, folder: "/a", prompt: "x" });
   for (const text of ["", "no fields", "---\nfolder: /a"]) assert.equal(readFields(text), null);
 });
 
@@ -97,4 +98,23 @@ test("writes only what changed", () => {
   assert.equal(writeFields(text, { schedule: "daily 08:00" }), text.replace("manual", "daily 08:00"));
   assert.equal(writeFields(text, { prompt: "New $& text\n---\n" }), text.replace("\n\n\nOld\n\n", () => "\nNew $& text\n---\n"));
   assert.equal(writeFields(file("folder: /a"), { schedule: "manual" }), file("folder: /a\nschedule: manual"));
+});
+
+test("shows denied tools without brackets, and writes them with", () => {
+  const text = file("folder: /a\ndeny: [Edit,  Bash(git push:*)]");
+  assert.equal(readFields(text).deny, "Edit,  Bash(git push:*)");
+  assert.equal(writeFields(text, readFields(text)), text);
+  assert.equal(writeFields(text, { deny: "Edit, Write" }), file("folder: /a\ndeny: [Edit, Write]"));
+  assert.equal(writeFields(file("folder: /a"), { deny: "Write" }), file("folder: /a\ndeny: [Write]"));
+  assert.equal(readFields(file("deny: Write")).deny, "Write");
+});
+
+test("an emptied field is removed, also when it was set twice", () => {
+  const text = file("folder: /a\npermissions: auto\ncheck: x\npermissions: manual\ndeny: [Write]", "check: y");
+  assert.equal(writeFields(text, { permissions: "", check: "", deny: "" }), file("folder: /a", "check: y"));
+});
+
+test("a field without a value stays an error until it gets one", () => {
+  const text = file(`${NEEDED}\ndeny:\n  - Write`);
+  assert.equal(writeFields(text, readFields(text)), text);
 });
