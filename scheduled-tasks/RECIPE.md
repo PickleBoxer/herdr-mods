@@ -10,9 +10,14 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
   - **Run now**, **Pause** or **Resume**, **Edit** and **Delete**, 26 px on `raised`. Delete first asks in their place, with **Delete** and **Cancel**. When one can't run, it is in `dim` and its tooltip says why.
   - **Show details** or **Hide details:** schedule, folder, permissions, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
-- **Edit dialog:** 560 px wide, in the look of Herdr's own Settings: "Edit" and the task's name, then **Schedule** with the allowed formats under it, **Folder** with **Choose…** beside it, **Prompt**, which grows from 6 to 16 lines, with **Pick a skill** at the right of its label, **Permissions** as a row of modes that starts with Default, **Denied tools** without brackets, **Check** and **Max late**, most with a hint in `dim`. Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
-- **Skill list:** above the prompt while it is open: a field to find a skill by name, then up to 180 px of skills, each with its command and its description in `dim`.
-- **New task dialog:** the same, but called "New task", with **Name** first, the active space's folder in **Folder**, "It starts paused." in `dim` at the bottom until there is an error, and **Create**.
+- **Edit dialog:** 580 px wide, with filled fields on `raised` and no borders. At the top "Edit" and the task's name, and a close button. Then:
+  - **Instructions**, which grows from 6 to 16 lines, with **Use a skill** at the right of its label and a menu of permission modes under it. The mode `manual` is called "Ask first", because a schedule can be manual too.
+  - **Trigger** and **Folder**, each on one line with its label. **Choose…** is beside the folder.
+  - **Advanced settings**, a fold with **Denied tools** without brackets, **Check first** and **Skip when late**: a title and a hint in `dim` at the left, the control at the right, and a `border` line between them. It starts open when the task uses one of them, and opens for an error in one.
+  - "Runs on this Mac, also while Herdr's window is closed." in `dim`.
+  - Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
+- **Skill list:** above the instructions while it is open: a field to find a skill by name, then up to 180 px of skills, each with its command and its description in `dim`.
+- **New task dialog:** the same, but called "New scheduled task", with **Name** first, the active space's folder in **Folder**, "Starts paused." after the line in `dim`, and **Create**.
 - **Empty:** "No scheduled tasks yet", "No scheduled tasks in this project", or why the tasks can't be read in `blocked`.
 
 ## How it behaves
@@ -21,7 +26,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
 - **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
 - **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
-- **Choose…** opens the system's folder picker. **Pick a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. Esc closes the list first, then the dialog.
+- **Choose…** opens the system's folder picker. **Use a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. Esc closes an open menu first, then the list, then the dialog.
 - **New task** starts with the folder where the active space's first terminal is, so that its runs open in that space. It is empty without a space, or when the space is on another machine.
 - **Create** writes a paused task and syncs only that one. It never replaces a file, so a taken name is an error.
 - **During a run**, all of these are blocked, because a running job can't be synced.
@@ -39,7 +44,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 - `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
 - `panel/`: what the panel says and how it opens a run, without Herdr imports, so node can test it.
-- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which has only a folder for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again.
+- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which has only a folder for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again. `options.js` has what its menus offer, without Herdr imports.
 - `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `skills.js` lists the skills for a folder, `node-path.js` picks the path of node and `notify.js` shows a notification.
 - `shared/`: the task file's parser and the schedule's times, for the script and the panel.
 - `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.

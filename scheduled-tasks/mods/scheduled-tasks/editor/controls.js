@@ -1,0 +1,35 @@
+// The buttons and menus of the edit dialog.
+
+import { div, svg } from "gpui-kit";
+import { Button, Popover, h_flex, v_flex } from "gpui-base";
+
+export const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+
+export function textButton(t, id, label, click) {
+  return Button.new(id).flex_none().text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.text_color(t.foreground))
+    .on_click(click).child(label);
+}
+
+export function button(t, id, label, solid, click) {
+  return Button.new(id).flex_none().px(12).py(6).rounded(8).bg(solid ? t.solid : t.raised).text_size(13)
+    .text_color(solid ? t.solid_foreground : t.foreground).cursor_pointer()
+    .hover((s) => solid ? s.opacity(0.88) : s.bg(t.hover)).on_click(click).child(label);
+}
+
+// Options are [value, label, hint], and the hint is optional. The dialog keeps whether it is open. A plain one has no
+// background until the pointer is on it.
+export function menu(t, id, options, { value, open, setOpen, pick, plain = false }) {
+  const label = options.find(([x]) => x === value)?.[1] ?? value;
+  // Not a Button, because the Popover owns the press.
+  const trigger = h_flex().id(id).flex_none().gap(6).px(plain ? 8 : 10).py(6).items_center().rounded(8).text_size(13).cursor_pointer()
+    .when(!plain, (el) => el.bg(t.raised)).when(open, (el) => el.bg(t.hover)).hover((s) => s.bg(t.hover))
+    .child(label).child(icon("chevron-down", 12).text_color(t.dim));
+  const item = ([x, name, hint], i) => Button.new(`${id}-${i}`).w_full().flex().flex_none().gap(12).items_center().px(10).py(6)
+    .rounded(6).cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { pick(x); setOpen(false, cx); })
+    .child(v_flex().flex_1().min_w(0).child(div().text_size(13).child(name))
+      .when(Boolean(hint), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(hint ?? ""))))
+    .when(x === value, (el) => el.child(icon("check", 13).text_color(t.muted)));
+  return Popover.new(`${id}-menu`).open(open).on_open_change(setOpen).trigger(trigger)
+    .content(v_flex().id(`${id}-list`).w(options.some(([, , hint]) => hint) ? 260 : 160).max_h(260).overflow_y_scroll().p(4).rounded(10)
+      .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground).shadow_lg().children(options.map(item)));
+}

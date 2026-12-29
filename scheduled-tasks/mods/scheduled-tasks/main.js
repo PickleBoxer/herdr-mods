@@ -74,7 +74,7 @@ export default class ScheduledTasks extends View {
 
   // Modal, so that a click beside it doesn't lose what the person wrote.
   edit(edit) {
-    openOverlay({ mod: "scheduled-tasks", kind: "dialog", modal: true, width: 560, props: { edit } });
+    openOverlay({ mod: "scheduled-tasks", kind: "dialog", modal: true, width: 580, props: { edit } });
   }
 
   // The script writes there when a run starts, changes or ends. The folder is missing before the first run, and the next

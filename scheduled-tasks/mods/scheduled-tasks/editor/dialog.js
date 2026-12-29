@@ -1,41 +1,35 @@
 // The dialog that edits a task or makes a new one. The script checks the text before it writes anything.
 
 import { div } from "gpui-kit";
-import { Button, h_flex, Input, InputState, Tab, Tabs, Textarea, TextareaState, v_flex } from "gpui-base";
+import { Button, h_flex, Input, InputState, Textarea, TextareaState, v_flex } from "gpui-base";
 import { closeOverlay, home, pickFolder, setShared, settings, theme } from "herdr";
-import { NEW_TASK, PERMISSIONS, readFields, writeFields } from "../shared/task-file.js";
+import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
+import { button, icon, menu, textButton } from "./controls.js";
+import { LATE, MODES, isAdvancedError, usesAdvanced, withValue } from "./options.js";
 import { SAVED, changeTask, readSkills } from "./script.js";
 import { matching, withSkill } from "./skill.js";
-
-const HINTS = {
-  name: "1 to 32 of a-z 0-9 - _",
-  schedule: "daily 08:00, weekdays 08:00, mon,thu 08:00, hourly :15 or manual",
-  permissions: "Claude's permission mode. Default is what your own Claude settings say.",
-  deny: "Tools that the task can't use, with a comma between them. Edit and Write don't cover shell commands.",
-  check: "A shell command. Claude starts only when it succeeds.",
-  max_late: "A run that would start later than this is skipped, such as 30m or 3h. Empty is no limit.",
-};
-const MODES = [["", "Default"], ...PERMISSIONS.map((mode) => [mode, mode])];
 
 const shortPath = (path) => path.startsWith(`${home()}/`) ? `~${path.slice(home().length)}` : path;
 
 export class TaskEditor {
   // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
   constructor({ name = null, hash, text = NEW_TASK, folder }, overlay) {
-    const { prompt, permissions, ...fields } = readFields(text);
+    const { prompt, permissions, max_late: maxLate, ...fields } = readFields(text);
     if (folder) fields.folder = shortPath(folder);
-    Object.assign(this, { name, hash, text, overlay, permissions, saving: false, error: null });
+    Object.assign(this, { name, hash, text, overlay, permissions, maxLate, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
     this.newName = name === null ? InputState.new({ placeholder: "morning-brief" }) : null;
     this.inputs = {
       schedule: input("schedule", "weekdays 08:00"), folder: input("folder", "~/code/example"),
-      deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"), max_late: input("max_late", "3h"),
+      deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
     };
+    this.menu = null; // The id of the open menu.
+    this.advanced = usesAdvanced({ ...fields, max_late: maxLate });
     this.picking = false; // True while the list of skills is open.
     this.skills = null; // Null until they are read.
     this.search = InputState.new({ placeholder: "Find a skill" });
     this.search.on("change", (_e, cx) => cx.notify());
-    this.prompt = TextareaState.new();
+    this.prompt = TextareaState.new({ placeholder: "Give instructions for how you want this task to go" });
     this.prompt.set_auto_grow(6, 16);
     this.prompt.set_value(prompt);
     (this.newName ?? this.inputs.schedule).focus();
@@ -50,7 +44,7 @@ export class TaskEditor {
     this.error = null;
     cx.notify();
     const fields = Object.fromEntries(Object.entries(this.inputs).map(([key, input]) => [key, input.value().trim()]));
-    const text = writeFields(this.text, { ...fields, permissions: this.permissions, prompt: this.prompt.value() });
+    const text = writeFields(this.text, { ...fields, permissions: this.permissions, max_late: this.maxLate, prompt: this.prompt.value() });
     cx.spawn(async (cx) => {
       try {
         if (this.newName) await changeTask("create", this.newName.value().trim(), text);
@@ -58,6 +52,7 @@ export class TaskEditor {
         this.close();
       } catch (e) {
         this.error = e.message ?? String(e);
+        if (isAdvancedError(this.error)) this.advanced = true;
         this.saving = false;
       }
       // Also after an error, because the file may have changed.
@@ -122,62 +117,75 @@ export class TaskEditor {
           .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(description)))));
   }
 
-  // None is on for a wrong value, and Save then says so.
-  modes(t) {
-    return Tabs.new("editor-permissions").flex().self_start().p(2).gap(2).rounded(8).border_1().border_color(t.input).bg(t.background)
-      .children(MODES.map(([mode, label]) => {
-        const on = mode === this.permissions;
-        return Tab.new(`editor-permissions-${label}`).selected(on).px(10).py(3).rounded(6).text_size(12).cursor_pointer()
-          .text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected))
-          .when(!on, (el) => el.hover((s) => s.text_color(t.foreground)))
-          .on_click((_e, cx) => { this.permissions = mode; cx.notify(); }).child(label);
-      }));
+  // Key is the property with its value.
+  pickOne(t, key, options, plain = false) {
+    const id = `editor-${key}`;
+    return menu(t, id, withValue(options, this[key]), {
+      value: this[key], plain, open: this.menu === id,
+      setOpen: (open, cx) => { this.menu = open ? id : null; cx.notify(); },
+      pick: (value) => { this[key] = value; },
+    });
+  }
+
+  advancedSettings(t, line) {
+    const setting = (title, hint, control) => h_flex().w_full().py(11).gap(20).items_center()
+      .child(v_flex().flex_1().min_w(0).gap(2).child(div().font_medium().child(title))
+        .child(div().text_size(12).line_height("17px").text_color(t.dim).child(hint)))
+      .child(control);
+    const wide = (key) => div().w(210).flex_none().child(line(this.inputs[key]));
+    const fold = Button.new("editor-advanced").accessibility_label("Advanced settings").w_full().flex().py(4).items_center()
+      .cursor_pointer()
+      .on_click((_e, cx) => { this.advanced = !this.advanced; cx.notify(); })
+      .child(div().flex_1().font_medium().child("Advanced settings"))
+      .child(icon(this.advanced ? "chevron-down" : "chevron-right", 13).text_color(t.dim));
+    return v_flex().w_full().child(fold).when(this.advanced, (el) => el
+      .child(setting("Denied tools", "Tools that the task can't use. Edit and Write don't cover shell commands.", wide("deny")))
+      .child(setting("Check first", "A shell command. Claude starts only when it succeeds.", wide("check"))
+        .border_t(1).border_color(t.border))
+      .child(setting("Skip when late", "A run that would start later than this is skipped.", this.pickOne(t, "maxLate", LATE))
+        .border_t(1).border_color(t.border)));
   }
 
   render() {
     const t = theme();
-    const box = (el) => el.w_full().px(10).rounded(8).border_1().border_color(t.input).bg(t.background)
-      .text_size(13).text_color(t.foreground);
-    const field = (label, control, hint) => v_flex().gap(5).child(div().text_size(12).text_color(t.muted).child(label)).child(control)
-      .when(Boolean(hint), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.dim).child(hint ?? "")));
-    const line = (label, key, input = this.inputs[key]) => field(label, box(Input.new(input)).h(32), HINTS[key]);
+    const box = (el) => el.w_full().px(11).rounded(8).bg(t.raised).text_size(13).text_color(t.foreground);
+    const line = (input) => box(Input.new(input)).h(32);
+    const label = (text) => div().font_medium().child(text);
+    const row = (text, control) => h_flex().w_full().gap(8).items_center().child(label(text).w(64).flex_none()).child(control);
     // Only the fields scroll, so an error and the buttons always show.
-    const room = Math.max(200, globalThis.window.viewport_size().height * 0.85 / settings().zoom - 110);
-    const promptLabel = h_flex().items_center().child(div().flex_1().child("Prompt"))
-      .child(textButton(t, "editor-skill", this.picking ? "Close skills" : "Pick a skill",
+    const room = Math.max(200, globalThis.window.viewport_size().height * 0.85 / settings().zoom - 120);
+    const instructions = h_flex().items_center().child(label("Instructions").flex_1())
+      .child(textButton(t, "editor-skill", this.picking ? "Close skills" : "Use a skill",
         (_e, cx) => this.picking ? this.closeSkills(cx) : this.openSkills(cx)));
-    const folder = h_flex().gap(8).items_center().child(box(Input.new(this.inputs.folder)).flex_1().min_w(0).h(32))
+    const folder = h_flex().flex_1().min_w(0).gap(8).items_center().child(div().flex_1().min_w(0).child(line(this.inputs.folder)))
       .child(button(t, "editor-folder", "Choose…", false, (_e, cx) => this.chooseFolder(cx)));
-    const escape = (cx) => { cx.stop_propagation(); if (this.picking) this.closeSkills(cx); else this.close(); };
+    const escape = (cx) => {
+      cx.stop_propagation();
+      if (this.menu) { this.menu = null; cx.notify(); }
+      else if (this.picking) this.closeSkills(cx);
+      else this.close();
+    };
     return v_flex().id("task-editor").w_full().bg(t.popover).text_color(t.foreground).text_size(13)
-      .when(this.picking, (el) => el.on_action("overlay.close", (_e, cx) => escape(cx)))
+      .when(this.picking || Boolean(this.menu), (el) => el.on_action("overlay.close", (_e, cx) => escape(cx)))
       .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })
-      .child(div().px(20).pt(18).pb(4).text_size(16).font_semibold().truncate().child(this.newName ? "New task" : `Edit ${this.name}`))
-      .child(div().id("task-editor-fields").w_full().max_h(room).overflow_y_scrollbar().child(v_flex().px(20).py(12).gap(14)
-        .children(this.newName ? [line("Name", "name", this.newName)] : [])
-        .child(line("Schedule", "schedule"))
-        .child(field("Folder", folder))
-        .child(field(promptLabel, v_flex().gap(6).children(this.picking ? [this.skillList(t)] : [])
-          .child(box(Textarea.new(this.prompt)).py(8).line_height("19px"))))
-        .child(field("Permissions", this.modes(t), HINTS.permissions))
-        .child(line("Denied tools", "deny"))
-        .child(line("Check", "check"))
-        .child(line("Max late", "max_late"))))
-      .child(h_flex().px(20).py(12).gap(8).items_center().border_t(1).border_color(t.border)
-        .child(div().flex_1().min_w(0).text_size(12).line_height("17px").text_color(this.error ? t.blocked : t.dim)
-          .child(this.error ?? (this.newName ? "It starts paused." : "")))
+      .child(h_flex().pl(24).pr(18).pt(18).pb(6).gap(8).items_center()
+        .child(div().flex_1().min_w(0).text_size(17).font_semibold().truncate()
+          .child(this.newName ? "New scheduled task" : `Edit ${this.name}`))
+        .child(Button.new("editor-close").accessibility_label("Close").flex().flex_none().p(6).rounded(7).text_color(t.muted)
+          .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child(icon("x", 15))))
+      .child(div().id("task-editor-fields").w_full().max_h(room).overflow_y_scrollbar().child(v_flex().px(24).pt(6).pb(18).gap(16)
+        .children(this.newName ? [v_flex().gap(6).child(label("Name")).child(line(this.newName))] : [])
+        .child(v_flex().gap(6).child(instructions).children(this.picking ? [this.skillList(t)] : [])
+          .child(box(Textarea.new(this.prompt)).py(8).line_height("19px"))
+          .child(h_flex().child(this.pickOne(t, "permissions", MODES, true))))
+        .child(row("Trigger", line(this.inputs.schedule).flex_1().min_w(0)))
+        .child(row("Folder", folder))
+        .child(this.advancedSettings(t, line))
+        .child(div().text_size(12).line_height("17px").text_color(t.dim)
+          .child(`Runs on this Mac, also while Herdr's window is closed.${this.newName ? " Starts paused." : ""}`))))
+      .child(h_flex().px(24).py(14).gap(8).items_center().border_t(1).border_color(t.border)
+        .child(div().flex_1().min_w(0).text_size(12).line_height("17px").text_color(t.blocked).child(this.error ?? ""))
         .child(button(t, "editor-cancel", "Cancel", false, () => this.close()))
         .child(button(t, "editor-save", this.saving ? "Saving…" : this.newName ? "Create" : "Save", true, (_e, cx) => this.save(cx))));
   }
-}
-
-function textButton(t, id, label, click) {
-  return Button.new(id).flex_none().text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.text_color(t.foreground))
-    .on_click(click).child(label);
-}
-
-function button(t, id, label, solid, click) {
-  return Button.new(id).flex_none().px(12).py(5).rounded(7).border_1().border_color(solid ? t.solid : t.border)
-    .bg(solid ? t.solid : t.raised).text_size(13).text_color(solid ? t.solid_foreground : t.foreground).cursor_pointer()
-    .hover((s) => solid ? s.opacity(0.88) : s.bg(t.hover)).on_click(click).child(label);
 }
