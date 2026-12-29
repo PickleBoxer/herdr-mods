@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkoutsIn, inProject, lastRun, nextRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
+import { checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
 
 process.env.TZ = "Europe/Ljubljana";
 
@@ -36,6 +36,25 @@ test("the last run, with its age once it ended", () => {
 
 test("a run that died has no end", () => {
   assert.equal(lastRun({ ...TASK, runs: [{ ...RUN, status: "failed", ended: null }] }, NOW).text, "Failed");
+});
+
+test("a past run", () => {
+  const past = (run) => pastRun({ ...RUN, ...run }, NOW);
+  assert.deepEqual(past({}), { time: "today 08:00", status: "Finished", color: "done", duration: "2m 0s", reason: null });
+  assert.deepEqual(past({ status: "failed", reason: "Claude reported an error", ended: "2026-01-05T08:00:42" }),
+    { time: "today 08:00", status: "Failed", color: "blocked", duration: "42s", reason: "Claude reported an error" });
+  // Claude did not start, so the time of the check says nothing.
+  assert.equal(past({ status: "skipped" }).duration, "");
+  assert.equal(past({ status: "running", ended: null }).duration, "");
+});
+
+test("when a past run started", () => {
+  const time = (started, now = NOW) => pastRun({ ...RUN, started }, now).time;
+  assert.equal(time("2026-01-04T23:59:00"), "yesterday 23:59");
+  assert.equal(time("2025-12-30T08:05:00"), "Tue 08:05");
+  assert.equal(time("2025-12-29T08:00:00"), "29 Dec 08:00");
+  // The night of a clock change has 23 hours.
+  assert.equal(time("2026-03-28T23:30:00", new Date("2026-03-30T00:15:00")), "Sat 23:30");
 });
 
 test("problems", () => {

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { duration } from "../shared/duration.js";
 import { minutesLate, nextTime } from "../shared/schedule.js";
 import { isTaskName, parseTask, setEnabled } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
@@ -143,12 +144,6 @@ function pauseOrResume(name, enabled) {
 function printTable(rows) {
   const widths = rows[0].map((_, i) => Math.max(...rows.map((row) => row[i].length)));
   for (const row of rows) console.log(row.map((cell, i) => cell.padEnd(widths[i])).join("  ").trimEnd());
-}
-
-function duration({ started, ended }) {
-  if (!ended) return "";
-  const seconds = Math.round((new Date(ended) - new Date(started)) / 1000);
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
 async function run(name) {

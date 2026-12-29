@@ -3,12 +3,16 @@
 //   nextRun        when it runs next, or why it doesn't
 //   lastRun        { text, color } of the current or last run, or null. Color is a name in Herdr's theme
 //   problems       a list of { text, color }: what the person should know: errors of the task file, a missing sync, why the last run failed
+//   pastRun        { time, status, color, duration, reason } of a run. Time is when it started
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
 //
 // No Herdr imports, so node can load it. Herdr's own engine has no Intl, so the dates are made by hand.
 
+import { duration } from "../shared/duration.js";
+
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MINUTE = 60_000;
 const COLORS = { running: "working", "needs you": "blocked", finished: "done", failed: "blocked", skipped: "dim" };
 const NOT_SYNCED = { text: "The task file is new or changed. Run agent-schedule sync", color: "blocked" };
@@ -22,7 +26,7 @@ export function nextRun({ next, enabled, synced, errors }, now = new Date()) {
 
 export function lastRun({ runs: [run] }, now = new Date()) {
   if (!run) return null;
-  const label = run.status[0].toUpperCase() + run.status.slice(1);
+  const label = capitalized(run.status);
   return { text: run.ended ? `${label} ${ago(new Date(run.ended), now)}` : label, color: COLORS[run.status] };
 }
 
@@ -35,18 +39,43 @@ export function problems({ enabled, synced, errors, runs: [run] }) {
   ];
 }
 
+// A skipped run has no duration, because Claude did not start.
+export function pastRun(run, now = new Date()) {
+  const { status, reason } = run, time = new Date(run.started);
+  return {
+    time: `${pastDay(time, now)} ${clock(time)}`, status: capitalized(status), color: COLORS[status],
+    duration: status === "skipped" ? "" : duration(run), reason,
+  };
+}
+
 export const checkoutsIn = (output) =>
   output.split("\n").filter((line) => line.startsWith("worktree ")).map((line) => line.slice("worktree ".length));
 
 export const inProject = ({ folder }, checkouts) =>
   Boolean(folder) && checkouts.some((dir) => folder === dir || folder.startsWith(`${dir.replace(/\/$/, "")}/`));
 
+function capitalized(text) {
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+function clock(time) {
+  return [time.getHours(), time.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+// By date and not by 24 hours, because a day with a clock change is shorter or longer.
+function midnight(date, days = 0) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime();
+}
+
 function when(time, now) {
-  const midnight = (date, days = 0) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime();
-  const clock = [time.getHours(), time.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
   const days = [0, 1, 2, 3, 4, 5, 6].find((n) => midnight(now, n) === midnight(time));
   const day = days === 0 ? "today" : days === 1 ? "tomorrow" : days ? DAYS[time.getDay()] : `next ${DAYS[time.getDay()]}`;
-  return `${day} ${clock}`;
+  return `${day} ${clock(time)}`;
+}
+
+function pastDay(time, now) {
+  const days = [0, 1, 2, 3, 4, 5, 6].find((n) => midnight(now, -n) === midnight(time));
+  return days === 0 ? "today" : days === 1 ? "yesterday" : days ? DAYS[time.getDay()] : `${time.getDate()} ${MONTHS[time.getMonth()]}`;
 }
 
 function ago(time, now) {

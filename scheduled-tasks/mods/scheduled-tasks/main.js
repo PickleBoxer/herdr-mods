@@ -5,7 +5,7 @@ import { View, div } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
 import { appHome, checking, exec, focused, home, layout, panes, props, spaces, theme, watchFolder, window } from "herdr";
 import { isShown } from "./panel/shown.js";
-import { checkoutsIn, inProject, lastRun, nextRun, problems } from "./panel/text.js";
+import { checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
 
 const MINUTE = 60_000;
 const FILTERS = { all: "All", project: "This project" };
@@ -18,6 +18,7 @@ export default class ScheduledTasks extends View {
     this.readAt = 0; // When the last read started. 0 makes the next render read.
     this.reading = false;
     this.watching = false;
+    this.selected = null; // The name of the task that shows its past runs.
     this.project = { cwd: null, checkouts: [] };
     if (checking()) return;
     // Also shows a run whose runner died, a changed task file, and how long ago a run was.
@@ -86,13 +87,34 @@ export default class ScheduledTasks extends View {
   }
 
   task(t, task) {
-    const last = lastRun(task);
-    return v_flex().id(`task-${task.name}`).flex_none().px(8).py(7).gap(3).rounded(7)
+    const last = lastRun(task), open = this.selected === task.name;
+    // The past runs already show why the last one failed.
+    const shownProblems = problems(open ? { ...task, runs: [] } : task);
+    // Not a Button, because text doesn't wrap in one.
+    const row = v_flex().id(`task-${task.name}`).flex_none().px(8).py(7).gap(3).rounded(7).cursor_pointer()
+      .when(open, (el) => el.bg(t.selected)).when(!open, (el) => el.hover((s) => s.bg(t.hover)))
+      .on_click((_e, cx) => { this.selected = open ? null : task.name; cx.notify(); })
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).truncate().font_medium().child(task.name))
         .when(Boolean(last), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[last?.color]).child(last?.text ?? ""))))
       .child(div().text_size(11.5).text_color(t.muted).child(nextRun(task)))
-      .children(problems(task).map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
+      .children(shownProblems.map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
+    return v_flex().id(`task-block-${task.name}`).flex_none().child(row)
+      .when(open, (el) => el.child(this.pastRuns(t, task)));
+  }
+
+  pastRuns(t, { name, runs }) {
+    return v_flex().id(`runs-${name}`).flex_none().ml(13).pl(6).mt(2).mb(6).border_l(1).border_color(t.border).text_size(11.5)
+      .when(!runs.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No runs yet")))
+      .children(runs.map((run) => {
+        const { time, status, color, duration, reason } = pastRun(run);
+        return v_flex().flex_none().px(8).py(4).gap(2)
+          .child(h_flex().gap(8).items_center()
+            .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(time))
+            .child(div().flex_none().text_color(t.dim).child(duration))
+            .child(div().flex_none().text_color(t[color]).child(status)))
+          .when(Boolean(reason), (el) => el.child(div().line_height("16px").text_color(t.dim).child(reason ?? "")));
+      }));
   }
 
   render(cx) {
