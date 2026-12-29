@@ -7,7 +7,7 @@ import { checking, exec, focused, home, layout, openOverlay, panes, props, run, 
   from "herdr";
 import { TaskEditor } from "./editor/dialog.js";
 import { SAVED, agentSchedule, changeTask } from "./editor/script.js";
-import { openRun } from "./panel/open.js";
+import { activeFolder, openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
 import { actions, checkoutsIn, details, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
 
@@ -121,7 +121,8 @@ export default class ScheduledTasks extends View {
 
   newButton(t) {
     return Button.new("new-task").flex().h(26).px(8).flex_none().items_center().rounded(7).text_size(12).text_color(t.muted)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.edit({})).child("New task");
+      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click(() => this.edit({ folder: activeFolder({ panes: panes(), spaces: spaces() }) })).child("New task");
   }
 
   task(t, task) {

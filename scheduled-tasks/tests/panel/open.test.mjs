@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { openRun } from "../../mods/scheduled-tasks/panel/open.js";
+import { activeFolder, openRun } from "../../mods/scheduled-tasks/panel/open.js";
 
 const TASK = { name: "example", folder: "/code/app" };
 const RUN = { status: "finished", session: "s1", terminal: "t1" };
@@ -63,4 +63,13 @@ test("nothing to open without a conversation or its folder", () => {
   assert.equal(open({ run: { ...RUN, session: null } }), null);
   assert.equal(open({ task: { ...TASK, folder: null } }), null);
   assert.ok(open({ task: { ...TASK, folder: null }, terminals: [TERMINAL] }));
+});
+
+test("a new task gets the folder where the active space's first terminal is", () => {
+  const folder = (more, panes = PANES) => activeFolder({ panes, spaces: [space("app"), space("active", { active: true, ...more })] });
+  assert.equal(folder(), "/code/other");
+  assert.equal(folder({ folder: "/code/made" }, []), "/code/made");
+  assert.equal(folder({ folder: "" }, []), null);
+  assert.equal(folder({ machine: "server" }), null);
+  assert.equal(activeFolder({ panes: PANES, spaces: [space("app")] }), null);
 });

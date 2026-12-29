@@ -17,10 +17,13 @@ const HINTS = {
 };
 const MODES = [["", "Default"], ...PERMISSIONS.map((mode) => [mode, mode])];
 
+const shortPath = (path) => path.startsWith(`${home()}/`) ? `~${path.slice(home().length)}` : path;
+
 export class TaskEditor {
-  // Text is the task file, and hash belongs to it. A new task has none of them.
-  constructor({ name = null, hash, text = NEW_TASK }, overlay) {
+  // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
+  constructor({ name = null, hash, text = NEW_TASK, folder }, overlay) {
     const { prompt, permissions, ...fields } = readFields(text);
+    if (folder) fields.folder = shortPath(folder);
     Object.assign(this, { name, hash, text, overlay, permissions, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
     this.newName = name === null ? InputState.new({ placeholder: "morning-brief" }) : null;
@@ -67,7 +70,7 @@ export class TaskEditor {
     cx.spawn(async (cx) => {
       try {
         const folder = await pickFolder({ prompt: "Choose" });
-        if (folder) this.inputs.folder.set_value(folder.startsWith(`${home()}/`) ? `~${folder.slice(home().length)}` : folder);
+        if (folder) this.inputs.folder.set_value(shortPath(folder));
       } catch (e) {
         this.error = e.message ?? String(e);
       }
