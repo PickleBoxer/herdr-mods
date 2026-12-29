@@ -3,6 +3,7 @@
 //
 //   syncJobs            makes the jobs of a list of { name, task, hash } match it. Returns [name, what it did] for each
 //   removeJobsExcept    removes the jobs of all other names, and returns the same
+//   removeJob           removes the job of one name. Throws when it is running
 //   isSynced            whether a task's job was made from the file with this hash
 //   jobError            why launchd can't start a task's job, or null. Without node, nothing runs that could record it
 //   startJob            starts a task's job now. Throws when the job is missing, old, running or has an error
@@ -61,10 +62,20 @@ export function removeJobsExcept(keep) {
   const extra = [...new Set([...saved, ...loaded.keys()])].filter((name) => !keep.includes(name)).sort();
   return extra.map((name) => {
     if (loaded.get(name)) return [name, "not removed, because it is running. Try again later"];
-    if (loaded.has(name)) unload(name);
-    rmSync(jobFile(name), { force: true });
+    unloadAndRemove(name, loaded);
     return [name, "removed"];
   });
+}
+
+export function removeJob(name) {
+  const loaded = loadedJobs();
+  if (loaded.get(name)) throw new Error("it is running. Try again later");
+  unloadAndRemove(name, loaded);
+}
+
+function unloadAndRemove(name, loaded) {
+  if (loaded.has(name)) unload(name);
+  rmSync(jobFile(name), { force: true });
 }
 
 // The names of our loaded jobs, and whether each one is running. The lines of launchctl are "PID, last exit code, label".

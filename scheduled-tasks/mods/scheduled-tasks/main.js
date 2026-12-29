@@ -22,6 +22,7 @@ export default class ScheduledTasks extends View {
     this.watching = false;
     this.selected = null; // The name of the task that shows its past runs and actions.
     this.unfolded = null; // Whether its details show, once the person chose. Else only for a paused task.
+    this.asking = null; // The action that waits for a yes.
     this.acting = false;
     this.failed = null; // { name, text } of the last action, when it failed.
     this.project = { cwd: null, checkouts: [] };
@@ -116,7 +117,7 @@ export default class ScheduledTasks extends View {
     // Not a Button, because text doesn't wrap in one.
     const row = v_flex().id(`task-${task.name}`).flex_none().px(8).py(7).gap(3).rounded(7).cursor_pointer()
       .when(open, (el) => el.bg(t.selected)).when(!open, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click((_e, cx) => { this.selected = open ? null : task.name; this.unfolded = null; cx.notify(); })
+      .on_click((_e, cx) => { this.selected = open ? null : task.name; this.unfolded = this.asking = null; cx.notify(); })
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).truncate().font_medium().child(task.name))
         .when(Boolean(last), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[last?.color]).child(last?.text ?? ""))))
@@ -128,17 +129,31 @@ export default class ScheduledTasks extends View {
 
   actionRow(t, task) {
     const failed = this.failed?.name === task.name ? this.failed.text : null;
+    const all = actions(task), asked = all.find(({ command, blocked }) => command === this.asking && !blocked);
+    const click = (action) => (_e, cx) => {
+      this.asking = action.confirm && !asked ? action.command : null;
+      if (this.asking) cx.notify();
+      else this.act(cx, task.name, action);
+    };
+    const cancel = (_e, cx) => { this.asking = null; cx.notify(); };
+    // Asks here and not with Herdr's "confirm", because that one runs a command of Herdr, which can't pass the task to a mod.
+    const buttons = asked
+      ? [this.actionButton(t, `yes-${task.name}`, asked, click(asked)),
+        this.actionButton(t, `no-${task.name}`, { label: "Cancel" }, cancel)]
+      : all.map((action) => this.actionButton(t, `${action.command}-${task.name}`, action, click(action)));
     return v_flex().id(`actions-${task.name}`).flex_none().px(8).pt(6).pb(4).gap(4)
-      .child(h_flex().gap(6).children(actions(task).map((action) => {
-        const { label, command, blocked } = action;
-        const off = this.acting || Boolean(blocked);
-        return Button.new(`${command}-${task.name}`).disabled(off).flex().h(26).px(10).flex_none().items_center().rounded(7)
-          .text_size(12).bg(t.raised).text_color(off ? t.dim : t.foreground)
-          .when(Boolean(blocked), (el) => el.tooltip(blocked ?? ""))
-          .when(!off, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.act(cx, task.name, action)))
-          .child(label);
-      })))
+      .when(Boolean(asked), (el) => el.child(div().text_size(12).line_height("17px").child(asked?.confirm ?? "")))
+      .child(h_flex().gap(6).children(buttons))
       .when(Boolean(failed), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.blocked).child(failed ?? "")));
+  }
+
+  actionButton(t, id, { label, blocked }, click) {
+    const off = this.acting || Boolean(blocked);
+    return Button.new(id).disabled(off).flex().h(26).px(10).flex_none().items_center().rounded(7)
+      .text_size(12).bg(t.raised).text_color(off ? t.dim : t.foreground)
+      .when(Boolean(blocked), (el) => el.tooltip(blocked ?? ""))
+      .when(!off, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(click))
+      .child(label);
   }
 
   // Returns elements for children(). Shown for a paused task, so that the person sees what Resume enables.

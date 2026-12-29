@@ -3,14 +3,14 @@
 // The tasks are files in ~/.config/agent-schedule/tasks/, and shared/task-file.js reads their format.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { duration } from "../shared/duration.js";
 import { minutesLate, nextTime } from "../shared/schedule.js";
 import { isTaskName, parseTask, setEnabled } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
-import { isSynced, jobError, removeJobsExcept, startJob, syncJobs } from "./jobs.js";
+import { isSynced, jobError, removeJob, removeJobsExcept, startJob, syncJobs } from "./jobs.js";
 import { notify } from "./notify.js";
 import { addToHistory, clearStart, isRunning, lastRun, markStart, pastRuns, saveRun, takeStart } from "./run-state.js";
 import { runCheck } from "./run-check.js";
@@ -27,6 +27,7 @@ const USAGE = `usage: agent-schedule <command> [<name>]
   enable <name> [<hash>]
                   run a task on its schedule, and sync it. With a hash from list --json, only that version
   disable <name>  pause a task, and sync it
+  delete <name>   delete a task file and its launchd job, and keep its past runs
   sync            make the launchd jobs match the task files. A changed file does not run before this
   uninstall       remove all launchd jobs, and keep the task files
   --skill         print the manual for agents that create or change tasks`;
@@ -42,6 +43,7 @@ const COMMANDS = {
   check, list, run, start, sync, uninstall,
   enable: (name, seen) => pauseOrResume(name, true, seen),
   disable: (name) => pauseOrResume(name, false),
+  delete: deleteTask,
   "--skill": () => console.log(readText(join(dirname(SCRIPT), "../skill/manual.md")).trimEnd()),
 };
 // How many arguments a command can have. The others need one.
@@ -150,6 +152,21 @@ function pauseOrResume(name, enabled, seen) {
   if (changed.errors.length) return fail(name, changed.errors);
   const [[, done]] = syncJobs([{ name, ...changed }], SCRIPT);
   console.log(`${name}: ${enabled ? "enabled" : "paused"}, job ${done}`);
+}
+
+// Also deletes a broken task. The job goes first, because the file must stay when the job can't be removed.
+function deleteTask(name) {
+  const { exists, errors } = readTask(name);
+  if (!exists) return fail(name, errors);
+  // Also a run started with "run", which has no job.
+  if (isRunning(name)) return fail(name, ["it is running. Try again later"]);
+  try {
+    removeJob(name);
+  } catch (e) {
+    return fail(name, [e.message]);
+  }
+  rmSync(join(TASKS, `${name}.md`));
+  console.log(`${name}: deleted`);
 }
 
 function printTable(rows) {

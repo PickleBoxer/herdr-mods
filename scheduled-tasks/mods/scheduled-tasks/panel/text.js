@@ -5,8 +5,8 @@
 //   problems       a list of { text, color }: errors of the task file, a missing sync or node, and why the last run failed
 //   pastRun        { time, status, color, duration, reason } of a run. Time is when it started
 //   details        what a task does, as a list of [label, text]. Empty for a broken one
-//   actions        a list of { label, command, hash, blocked }. Command is one of agent-schedule, hash is of the shown version,
-//                  for enable, and blocked says why it can't run now
+//   actions        a list of { label, command, hash, blocked, confirm }. Command is one of agent-schedule, hash is of the shown version,
+//                  for enable, blocked says why it can't run now, and confirm is what to ask first
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
 //
@@ -66,6 +66,8 @@ export function details({ folder, details: values }) {
   ].filter(([, text]) => text);
 }
 
+const DELETE = "Delete this task? Its file is removed for good. Its past runs stay.";
+
 export function actions({ enabled, hash, synced, jobError, errors, runs: [run] }) {
   const working = run?.status === "running" || run?.status === "needs you";
   const broken = errors.length ? "Fix the task file first" : null;
@@ -75,6 +77,7 @@ export function actions({ enabled, hash, synced, jobError, errors, runs: [run] }
   return [
     { label: "Run now", command: "start", blocked: broken ?? (working ? "It is running" : noJob) },
     enabled ? { label: "Pause", command: "disable", blocked: busy } : { label: "Resume", command: "enable", hash, blocked: busy ?? broken },
+    { label: "Delete", command: "delete", blocked: busy, confirm: DELETE },
   ];
 }
 

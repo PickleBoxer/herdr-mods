@@ -1,13 +1,13 @@
 # Scheduled tasks
 
-A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, and buttons to run, pause or resume it. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
+A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, and buttons to run, pause, resume or delete it. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
 
 ## What you see
 
 - **Filter:** at the top, **All** and **This project**, 26 px high, the chosen one on `selected`. It starts on All and remembers the choice.
 - **Task:** its name, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it in `muted`, 11.5 px: "Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken". Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
 - **Clicked task:** on `selected`, one at a time. Under it:
-  - **Run now**, and **Pause** or **Resume**, 26 px on `raised`. When one can't run, it is in `dim` and its tooltip says why.
+  - **Run now**, **Pause** or **Resume**, and **Delete**, 26 px on `raised`. Delete first asks in their place, with **Delete** and **Cancel**. When one can't run, it is in `dim` and its tooltip says why.
   - **Show details** or **Hide details:** schedule, folder, permissions, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
 - **Empty:** "No scheduled tasks yet", "No scheduled tasks in this project", or why the tasks can't be read in `blocked`.
@@ -16,7 +16,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 - **Colors:** running is `working`, needs you and failed are `blocked`, finished is `done`, skipped is `dim`.
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
-- **Run now** starts the task's launchd job, also for a paused task. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
+- **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
 - **During a run**, all of these are blocked, because a running job can't be synced.
 - **A click on a run** goes to the terminal that has its conversation. When there is none, a new tab runs `claude --resume` in the task's folder. It opens in the space whose first terminal is in that folder, else in the active one.
 - **This project** shows tasks whose folder is in a worktree of the focused repo.

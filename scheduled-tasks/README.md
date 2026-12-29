@@ -4,7 +4,7 @@ Start Claude Code on a schedule, in a folder you choose, in a Herdr terminal tha
 
 It has three parts, all in the mod folder:
 
-- **The panel** in Herdr shows the tasks, their next and past runs, and has buttons to run, pause and resume them.
+- **The panel** in Herdr shows the tasks, their next and past runs, and has buttons to run, pause, resume and delete them.
 - **The `agent-schedule` script** runs the tasks through launchd, macOS's own scheduler. It also works without the panel.
 - **The `schedule-task` skill** lets Claude create a task when you ask for one. It is optional.
 
@@ -139,6 +139,7 @@ Each run starts a new conversation in a new terminal, and closes the terminal of
 | `run <name>` | The same in this terminal, and waits until Claude is done. It also runs a changed file |
 | `enable <name>` | Turns on its schedule, and approves the file as it is now |
 | `disable <name>` | Pauses it. This also approves other changes in the file |
+| `delete <name>` | Deletes the task file and its launchd job. Its past runs stay |
 | `sync` | Makes the launchd jobs match all task files, and approves them |
 | `uninstall` | Removes all launchd jobs, and keeps the task files |
 | `--skill` | Prints the manual for agents |

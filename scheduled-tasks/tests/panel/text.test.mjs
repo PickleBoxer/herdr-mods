@@ -60,12 +60,16 @@ test("when a past run started", () => {
 
 test("run now, and pause or resume", () => {
   const labels = (task) => actions({ ...TASK, ...task }).map(({ label, command }) => [label, command]);
-  assert.deepEqual(labels({}), [["Run now", "start"], ["Pause", "disable"]]);
-  assert.deepEqual(labels({ enabled: false }), [["Run now", "start"], ["Resume", "enable"]]);
+  assert.deepEqual(labels({}), [["Run now", "start"], ["Pause", "disable"], ["Delete", "delete"]]);
+  assert.deepEqual(labels({ enabled: false }), [["Run now", "start"], ["Resume", "enable"], ["Delete", "delete"]]);
 });
 
 test("resume enables only the file that was shown", () => {
-  assert.deepEqual(actions({ ...TASK, enabled: false, hash: "h1" }).map(({ hash }) => hash), [undefined, "h1"]);
+  assert.deepEqual(actions({ ...TASK, enabled: false, hash: "h1" }).map(({ hash }) => hash), [undefined, "h1", undefined]);
+});
+
+test("only delete asks first", () => {
+  assert.deepEqual(actions(TASK).filter(({ confirm }) => confirm).map(({ command }) => command), ["delete"]);
 });
 
 test("what a task does", () => {
@@ -86,19 +90,19 @@ test("what a task does", () => {
 
 test("why an action can't be done now", () => {
   const blocked = (task) => actions({ ...TASK, ...task }).map((action) => action.blocked);
-  assert.deepEqual(blocked({ runs: [RUN] }), [null, null]);
-  assert.deepEqual(blocked({ enabled: false }), [null, null]);
-  const running = ["It is running", "Wait until the run is done"];
+  assert.deepEqual(blocked({ runs: [RUN] }), [null, null, null]);
+  assert.deepEqual(blocked({ enabled: false }), [null, null, null]);
+  const running = ["It is running", "Wait until the run is done", "Wait until the run is done"];
   assert.deepEqual(blocked({ runs: [{ ...RUN, status: "running", ended: null }] }), running);
   assert.deepEqual(blocked({ runs: [{ ...RUN, status: "needs you", ended: null }] }), running);
-  assert.deepEqual(blocked({ runs: [{ ...RUN, status: "failed", ended: null }] }), [null, null]);
+  assert.deepEqual(blocked({ runs: [{ ...RUN, status: "failed", ended: null }] }), [null, null, null]);
   // Enabling and pausing sync the task, so they also work without a job.
-  assert.deepEqual(blocked({ synced: false }), ["Run agent-schedule sync first", null]);
-  assert.deepEqual(blocked({ jobError: "node was moved" }), ["Node was moved", null]);
-  // A broken task can be paused, but not resumed.
+  assert.deepEqual(blocked({ synced: false }), ["Run agent-schedule sync first", null, null]);
+  assert.deepEqual(blocked({ jobError: "node was moved" }), ["Node was moved", null, null]);
+  // A broken task can be paused and deleted, but not resumed.
   const errors = ["denny: unknown field"];
-  assert.deepEqual(blocked({ errors }), ["Fix the task file first", null]);
-  assert.deepEqual(blocked({ errors, enabled: false }), ["Fix the task file first", "Fix the task file first"]);
+  assert.deepEqual(blocked({ errors }), ["Fix the task file first", null, null]);
+  assert.deepEqual(blocked({ errors, enabled: false }), ["Fix the task file first", "Fix the task file first", null]);
 });
 
 test("problems", () => {
