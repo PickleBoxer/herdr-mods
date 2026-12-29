@@ -1,14 +1,15 @@
 // How to open a run: go to its terminal, or continue its conversation in a new tab when the terminal is gone.
-// And the folder that a new task starts with, so that its runs open in the space where it was made, and the
-// folders to choose from.
+// How to make a new task with Claude, the folder that a new task starts with, so that its runs open in the space where
+// it was made, and the folders to choose from.
 // No Herdr imports, so node can load it.
+
+export const SETUP_SKILL = "schedule-task";
 
 // Herdr is { layout, panes, spaces, terminals }, as its functions return them. Returns { tooltip, steps }, with the
 // commands to run as [name, args], or null when there is nothing to open.
 export function openRun({ session }, { name, folder }, { layout, panes, spaces, terminals }) {
   if (!session) return null;
-  const local = spaces.filter((space) => !space.machine);
-  const space = local.find((s) => folder && folderOf(s, panes) === folder) ?? local.find((s) => s.active);
+  const space = spaceFor(folder, { panes, spaces });
   const terminal = terminals.find((x) => isOpenIn(x, session))?.address;
   if (terminal) {
     const steps = panes.some((pane) => pane.terminal === terminal) ? [["agent.focus", { terminal }]]
@@ -16,10 +17,25 @@ export function openRun({ session }, { name, folder }, { layout, panes, spaces, 
     return { tooltip: "Go to its terminal", steps: [...showTerminals(layout), ...steps] };
   }
   if (!folder) return null;
-  const tab = { name, folder, argv: ["claude", "--resume", session] };
-  // An empty machine is this computer.
-  const step = space ? ["tab.new", { ...tab, space: space.id }] : ["space.new", { ...tab, machine: "" }];
+  const step = newTab(space, { name, folder, argv: ["claude", "--resume", session] });
   return { tooltip: "Continue the conversation in a new tab", steps: [...showTerminals(layout), step] };
+}
+
+// The commands that open Claude with the schedule-task skill in a new tab. Text is what the person wrote so far.
+export function setUpWithClaude({ folder, text }, { layout, panes, spaces }) {
+  const argv = ["claude", `/${SETUP_SKILL} ${text.trim()}`.trim()];
+  return [...showTerminals(layout), newTab(spaceFor(folder, { panes, spaces }), { folder, argv })];
+}
+
+// The one whose first terminal is in the folder, else the shown one. None on another machine, because tasks run on this one.
+function spaceFor(folder, { panes, spaces }) {
+  const local = spaces.filter((space) => !space.machine);
+  return local.find((s) => folder && folderOf(s, panes) === folder) ?? local.find((s) => s.active);
+}
+
+// An empty machine is this computer.
+function newTab(space, tab) {
+  return space ? ["tab.new", { ...tab, space: space.id }] : ["space.new", { ...tab, machine: "" }];
 }
 
 // Null without a space, or when it is on another machine, because tasks run on this one.

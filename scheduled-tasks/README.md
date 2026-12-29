@@ -46,7 +46,7 @@ mkdir -p ~/.claude/skills/schedule-task
 cp ~/.config/herdr-app/mods/scheduled-tasks/skill/SKILL.md ~/.claude/skills/schedule-task/
 ```
 
-Then ask, for example: "Every Monday at 9, list the outdated dependencies of ~/code/example." Claude writes the task paused, shows it to you, and enables it only after you say yes. That is an instruction and not a lock: an agent with access to your shell could enable a task itself.
+Then click **New task** in the panel and **Set up with Claude instead**, which opens Claude in a new tab with the skill and the instructions you wrote so far. Or ask in any conversation, for example: "Every Monday at 9, list the outdated dependencies of ~/code/example." Claude writes the task paused, shows it to you, and enables it only after you say yes. That is an instruction and not a lock: an agent with access to your shell could enable a task itself.
 
 The file is short. It tells Claude to run `agent-schedule --skill`, which prints the manual of the installed version.
 

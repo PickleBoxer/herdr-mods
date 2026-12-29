@@ -18,7 +18,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
   - "Runs on this Mac, also while Herdr's window is closed." in `dim`.
   - Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`).
 - **Skill list:** above the instructions while it is open: a field to find a skill by name, then up to 180 px of skills, each with its command and its description in `dim`.
-- **New task dialog:** the same, but called "New scheduled task", with **Name** first, the active space's folder in **Folder**, "Starts paused." after the line in `dim`, and **Create**.
+- **New task dialog:** the same, but called "New scheduled task", with the underlined link **Set up with Claude instead** and **Name** first, the active space's folder in **Folder**, "Starts paused." after the line in `dim`, and **Create**.
 - **Empty:** "No scheduled tasks yet", "No scheduled tasks in this project", or why the tasks can't be read in `blocked`.
 
 ## How it behaves
@@ -29,6 +29,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
 - **Choose another folder…** opens the system's folder picker. **Use a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. Esc closes an open menu first, then the list, then the dialog.
 - **New task** starts with the folder where the active space's first terminal is, so that its runs open in that space. It is empty without a space, or when the space is on another machine.
+- **Set up with Claude instead** closes the dialog and runs `claude` with `/schedule-task` and the instructions written so far, in a new tab. The tab opens in the space of the folder, else in the active one. Without the skill, the dialog stays open and says so.
 - **Create** writes a paused task and syncs only that one. It never replaces a file, so a taken name is an error.
 - **During a run**, all of these are blocked, because a running job can't be synced.
 - **A click on a run** goes to the terminal that has its conversation. When there is none, a new tab runs `claude --resume` in the task's folder. It opens in the space whose first terminal is in that folder, else in the active one.

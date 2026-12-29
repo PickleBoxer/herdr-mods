@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { activeFolder, openRun, spaceFolders } from "../../mods/scheduled-tasks/panel/open.js";
+import { activeFolder, openRun, setUpWithClaude, spaceFolders } from "../../mods/scheduled-tasks/panel/open.js";
 
 const TASK = { name: "example", folder: "/code/app" };
 const RUN = { status: "finished", session: "s1", terminal: "t1" };
@@ -77,4 +77,12 @@ test("a new task gets the folder where the active space's first terminal is", ()
 test("lists the folder of each space on this computer once", () => {
   const spaces = [...SPACES, space("twin", { folder: "/code/app" }), space("empty", { folder: "" })];
   assert.deepEqual(spaceFolders({ panes: PANES, spaces }), ["/code/other", "/code/app"]);
+});
+
+test("sets up a task with Claude in the folder's space, with what the person wrote so far", () => {
+  const steps = (text, spaces = SPACES) => setUpWithClaude({ folder: "/code/app", text }, { layout: null, panes: PANES, spaces });
+  const tab = (prompt) => ({ folder: "/code/app", argv: ["claude", prompt] });
+  assert.deepEqual(steps(" \n"), [["tab.new", { ...tab("/schedule-task"), space: "app" }]]);
+  assert.deepEqual(steps("List the PRs\nin short\n"), [["tab.new", { ...tab("/schedule-task List the PRs\nin short"), space: "app" }]]);
+  assert.deepEqual(steps("", []), [["space.new", { ...tab("/schedule-task"), machine: "" }]]);
 });

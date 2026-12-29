@@ -2,8 +2,8 @@
 
 import { div } from "gpui-kit";
 import { Button, h_flex, Input, InputState, Textarea, TextareaState, v_flex } from "gpui-base";
-import { closeOverlay, home, panes, pickFolder, setShared, settings, spaces, theme } from "herdr";
-import { spaceFolders } from "../panel/open.js";
+import { closeOverlay, home, layout, panes, pickFolder, run, setShared, settings, spaces, theme } from "herdr";
+import { SETUP_SKILL, setUpWithClaude, spaceFolders } from "../panel/open.js";
 import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
 import { button, icon, menu, textButton } from "./controls.js";
 import { LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, shortPath, usesAdvanced, withValue } from "./options.js";
@@ -79,6 +79,27 @@ export class TaskEditor {
         this.error = e.message ?? String(e);
       }
       cx.notify();
+    });
+  }
+
+  // Claude would only say that it doesn't know the command, so this looks for the skill first.
+  setUp(cx) {
+    this.error = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const skills = await readSkills(this.folder);
+        if (!skills.some(({ name }) => name === SETUP_SKILL)) {
+          throw new Error(`The ${SETUP_SKILL} skill is not installed. The README of scheduled-tasks says how.`);
+        }
+        const folder = this.folder ? this.folder.replace(/^~(?=\/|$)/, home()) : home();
+        const steps = setUpWithClaude({ folder, text: this.prompt.value() }, { layout: layout(), panes: panes(), spaces: spaces() });
+        this.close();
+        for (const [command, args] of steps) run(command, args);
+      } catch (e) {
+        this.error = e.message ?? String(e);
+        cx.notify();
+      }
     });
   }
 
@@ -207,7 +228,10 @@ export class TaskEditor {
         .child(Button.new("editor-close").accessibility_label("Close").flex().flex_none().p(6).rounded(7).text_color(t.muted)
           .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child(icon("x", 15))))
       .child(div().id("task-editor-fields").w_full().max_h(room).overflow_y_scrollbar().child(v_flex().px(24).pt(6).pb(18).gap(16)
-        .children(this.newName ? [v_flex().gap(6).child(label("Name")).child(line(this.newName))] : [])
+        .children(this.newName ? [
+          h_flex().child(textButton(t, "editor-setup", "Set up with Claude instead", (_e, cx) => this.setUp(cx)).underline()),
+          v_flex().gap(6).child(label("Name")).child(line(this.newName)),
+        ] : [])
         .child(v_flex().gap(6).child(instructions).children(this.picking ? [this.skillList(t)] : [])
           .child(box(Textarea.new(this.prompt)).py(8).line_height("19px"))
           .child(h_flex().justify_between().child(this.pickOne(t, "permissions", MODES, { plain: true }))
