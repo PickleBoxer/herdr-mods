@@ -13,16 +13,16 @@ export function runCheck(command, folder, limit = LIMIT) {
   return new Promise((resolve, reject) => {
     // A login shell, because launchd's own PATH misses Homebrew. Then a check also works the same by hand and on schedule.
     const shell = userInfo().shell || "/bin/sh";
+    // sh sends stderr to the pipe of stdout, because with two pipes the order of the lines is lost.
+    const args = ["-c", 'exec "$0" "$@" 2>&1', shell, "-l", "-c", command];
     // Detached gives it a process group, so that everything it started can be stopped too.
-    const child = spawn(shell, ["-l", "-c", command], { cwd: folder, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("/bin/sh", args, { cwd: folder, detached: true, stdio: ["ignore", "pipe", "ignore"] });
     let output = "", late = false;
     const timer = setTimeout(() => {
       late = true;
       killGroup(child.pid);
     }, limit);
-    for (const stream of [child.stdout, child.stderr]) {
-      stream.setEncoding("utf8").on("data", (text) => { output = (output + text).slice(-KEEP); });
-    }
+    child.stdout.setEncoding("utf8").on("data", (text) => { output = (output + text).slice(-KEEP); });
     child.on("error", (e) => {
       clearTimeout(timer);
       reject(e);

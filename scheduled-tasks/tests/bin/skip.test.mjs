@@ -64,6 +64,16 @@ test("says why a check failed", async (t) => {
   assert.equal(await runCheck("kill $$", "/"), "check failed with SIGTERM");
 });
 
+test("the last line is the one written last, on stdout or stderr", async (t) => {
+  useFakeHome(t);
+  for (const [command, last] of [["echo error >&2; echo out; exit 2", "out"], ["echo out; echo error >&2; exit 2", "error"]]) {
+    const result = runCheck(command, "/");
+    // Blocks this process until the command has ended, so that all its output is there to read at once.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+    assert.equal(await result, `check failed with exit code 2: ${last}`);
+  }
+});
+
 test("stops a slow check, and what it started", async (t) => {
   const home = useFakeHome(t);
   assert.equal(await runCheck("(sleep 2; touch late) & wait", home, 1000), "check took over 1 seconds");
