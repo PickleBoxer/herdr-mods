@@ -116,3 +116,39 @@ test("lists the past runs of a task, the newest first, also after it was deleted
   assert.match(agentSchedule("list", "missing").err, /missing.md does not exist$/);
   assert.match(agentSchedule("list", "../x").err, /a task name is/);
 });
+
+test("lists every task as JSON, without its prompt and check", (t) => {
+  const { home, writeTask, fakeHc, agentSchedule } = setUp(t, { status: ENDED, history: [{ ...ENDED, session: "s0" }, ENDED] });
+  fakeHc({});
+  const read = () => JSON.parse(agentSchedule("list", "--json").out);
+  writeTask("daily", { schedule: "daily 08:00", fields: "enabled: true\ncheck: test secret", prompt: "secret" });
+  writeTask("wrong", { schedule: "daily 08:00", fields: "enabled: true\ndenny: [Write]" });
+  const before = read();
+  assert.ok(!JSON.stringify(before).includes("secret"));
+  assert.deepEqual(before.map(({ name, synced, next }) => [name, synced, next]), [["daily", false, null], ["example", false, null], ["wrong", false, null]]);
+  assert.deepEqual(before[2].errors, ["denny: unknown field"]);
+
+  agentSchedule("sync");
+  const [daily, example] = read();
+  const { next, ...rest } = daily;
+  assert.deepEqual(rest, { name: "daily", folder: join(home, "code"), enabled: true, synced: true, errors: [], runs: [] });
+  assert.match(next, /T08:00:00.000Z$/);
+  assert.ok(new Date(next) > new Date());
+  assert.equal(example.next, null);
+  assert.deepEqual(example.runs.map((run) => run.session), ["s1", "s0"]);
+
+  writeTask("daily", { schedule: "daily 09:00", fields: "enabled: true" });
+  assert.deepEqual([read()[0].synced, read()[0].next], [false, null]);
+});
+
+test("the first run in the JSON is the current one, or failed when its runner died", (t) => {
+  for (const [pid, status] of [[startRunner(t, "example"), "running"], [RUNNING.pid, "failed"]]) {
+    const { agentSchedule } = setUp(t, { status: { ...RUNNING, pid }, history: [ENDED] });
+    const [{ runs }] = JSON.parse(agentSchedule("list", "--json").out);
+    assert.deepEqual(runs.map((run) => run.status), [status, "finished"]);
+  }
+});
+
+test("the JSON is an empty list without tasks", (t) => {
+  assert.equal(fakeHome(t).agentSchedule("list", "--json").out, "[]");
+});

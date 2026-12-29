@@ -3,6 +3,7 @@
 //
 //   syncJobs            makes the jobs of a list of { name, task, hash } match it. Returns [name, what it did] for each
 //   removeJobsExcept    removes the jobs of all other names, and returns the same
+//   isSynced            whether a task's job was made from the file with this hash
 //   startJob            starts a task's job now. Throws when the job is missing, old or running
 
 import { spawnSync } from "node:child_process";
@@ -33,10 +34,12 @@ export function syncJobs(tasks, script) {
   });
 }
 
+export const isSynced = (name, hash) => Boolean(readText(jobFile(name))?.includes(hash));
+
 export function startJob(name, hash) {
   const loaded = loadedJobs();
   if (loaded.get(name)) throw new Error("it is already running");
-  if (!loaded.has(name) || !readText(jobFile(name))?.includes(hash)) {
+  if (!loaded.has(name) || !isSynced(name, hash)) {
     throw new Error("the task file is new or changed. Run agent-schedule sync first");
   }
   launchctl("kickstart", `${domain()}/${PREFIX}${name}`);

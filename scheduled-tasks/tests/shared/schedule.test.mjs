@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { minutesLate } from "../../mods/scheduled-tasks/shared/schedule.js";
+import { minutesLate, nextTime } from "../../mods/scheduled-tasks/shared/schedule.js";
 
 // Has clock changes on 2026-03-29 (02:00 becomes 03:00) and 2026-10-25 (03:00 becomes 02:00).
 process.env.TZ = "Europe/Ljubljana";
 
 const at = (hour, minute = 0, days = [0, 1, 2, 3, 4, 5, 6]) => ({ type: "days", days, hour, minute });
 const late = (schedule, now) => minutesLate(schedule, new Date(now));
+const next = (schedule, now) => nextTime(schedule, new Date(now));
 
 test("minutes since the last time", () => {
   assert.equal(late(at(8), "2026-01-05T08:00:05"), 0);
@@ -37,4 +38,20 @@ test("across a clock change, it counts the time that really passed", () => {
 test("hourly", () => {
   assert.equal(late({ type: "hourly", minute: 45 }, "2026-01-05T09:05:00"), 20);
   assert.equal(late({ type: "hourly", minute: 5 }, "2026-01-05T09:05:00"), 0);
+});
+
+test("the next time", () => {
+  assert.deepEqual(next(at(8), "2026-01-05T07:59:59"), new Date("2026-01-05T08:00:00"));
+  assert.deepEqual(next(at(8), "2026-01-05T08:00:00"), new Date("2026-01-06T08:00:00"));
+  // 2026-01-30 is a Friday.
+  assert.deepEqual(next(at(8, 0, [1, 2, 3, 4, 5]), "2026-01-30T09:00:00"), new Date("2026-02-02T08:00:00"));
+  assert.deepEqual(next(at(8, 0, [1]), "2026-01-05T08:00:00"), new Date("2026-01-12T08:00:00"));
+  assert.deepEqual(next({ type: "hourly", minute: 45 }, "2026-01-05T09:05:00"), new Date("2026-01-05T09:45:00"));
+  assert.deepEqual(next({ type: "hourly", minute: 5 }, "2026-01-05T23:05:00"), new Date("2026-01-06T00:05:00"));
+  assert.equal(next({ type: "manual" }, "2026-01-05T08:00:00"), null);
+});
+
+test("the next time keeps its hour across a clock change", () => {
+  assert.deepEqual(next(at(8), "2026-03-28T09:00:00"), new Date("2026-03-29T08:00:00"));
+  assert.deepEqual(next(at(8), "2026-10-24T09:00:00"), new Date("2026-10-25T08:00:00"));
 });
