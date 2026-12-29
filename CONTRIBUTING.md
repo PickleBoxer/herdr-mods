@@ -15,6 +15,8 @@ agent-tasks/
 └── tests/           one folder per view, plus hooks/
 ```
 
+`scheduled-tasks/` has the same structure for a mod without a layout. Its mod folder also has the `agent-schedule` script in `bin/` and the skill in `skill/`.
+
 The images in the main README are in `assets/`.
 
 ## Try a change in Herdr

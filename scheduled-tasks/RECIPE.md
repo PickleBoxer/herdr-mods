@@ -1,0 +1,65 @@
+# Scheduled tasks
+
+A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, and buttons to run, pause or resume it. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
+
+## What you see
+
+- **Filter:** at the top, **All** and **This project**, 26 px high, the chosen one on `selected`. It starts on All and remembers the choice.
+- **Task:** its name, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it in `muted`, 11.5 px: "Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken". Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
+- **Clicked task:** on `selected`, one at a time. Under it:
+  - **Run now**, and **Pause** or **Resume**, 26 px on `raised`. When one can't run, it is in `dim` and its tooltip says why.
+  - **Show details** or **Hide details:** schedule, folder, permissions, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
+  - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
+- **Empty:** "No scheduled tasks yet", "No scheduled tasks in this project", or why the tasks can't be read in `blocked`.
+
+## How it behaves
+
+- **Colors:** running is `working`, needs you and failed are `blocked`, finished is `done`, skipped is `dim`.
+- **Updates:** at once when the script writes a status, and once a minute while the panel shows.
+- **Run now** starts the task's launchd job, also for a paused task. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
+- **During a run**, all of these are blocked, because a running job can't be synced.
+- **A click on a run** goes to the terminal that has its conversation. When there is none, a new tab runs `claude --resume` in the task's folder. It opens in the space whose first terminal is in that folder, else in the active one.
+- **This project** shows tasks whose folder is in a worktree of the focused repo.
+
+### A run
+
+1. launchd starts `agent-schedule run <name>`, with the hash of the approved file in its environment.
+2. It is skipped when the file changed, the task is paused, it is too late, `check` fails, or the last run still works.
+3. It closes the last run's terminal and starts Claude in a new one, with a new session ID, the task's permissions and its denied tools.
+4. It waits until Claude is done, records each change of status, and shows a notification when Claude finishes, needs the person or fails.
+
+## Built from
+
+- `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
+- `panel/`: what the panel says and how it opens a run, without Herdr imports, so node can test it.
+- `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `node-path.js` picks the path of node and `notify.js` shows a notification.
+- `shared/`: the task file's parser and the schedule's times, for the script and the panel.
+- `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.
+- Files: tasks in `~/.config/agent-schedule/tasks/<name>.md`, runs in `~/.local/state/agent-schedule/`, and jobs in `~/Library/LaunchAgents/dev.agent-schedule.<name>.plist`.
+- From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `panes`, `props`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
+- Programs: `node`, `claude`, `hc`, `launchctl`, `osascript`, `ps`, `git` and the person's login shell for `check`.
+- The **Scheduled** button is in `agent-tabs`, and the hidden block for the panel is in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
+
+## Watch out
+
+- **Access:** the mod runs the script, which starts Claude without anyone watching, runs the shell command in `check` and writes launchd jobs. It reads `~/.claude.json` to see if Claude trusts a folder, which Claude does not document.
+- **launchd is shared:** `launchctl` works on the real jobs, also with another `HOME`. A `sync` in a test home would then remove the person's jobs. Put a fake `launchctl` first on the `PATH`, as `tests/bin/fake-home.mjs` does.
+- **Running jobs:** removing a job from launchd stops its runner. `sync` and `uninstall` leave a running one alone and say so.
+- **launchd's `PATH`** has neither `node` nor `hc`, so a job has their full paths. A versioned path of node is gone after an upgrade, so the job gets the link of Homebrew or fnm when it leads to the same node.
+- **Runner's process:** it counts as alive only when its command ends with `agent-schedule run <name>`, because another process can get its ID after a restart. Keep that form in the job.
+- **`hc wait`** returns after its own time limit, and at once while Claude still starts. Ask again in a loop.
+- **Denied tools:** `--disallowedTools` takes a list, so put `--` before the prompt.
+- **Clock changes:** count days by date, not by 24 hours.
+- **Dates in the panel:** Herdr's engine has no `Intl`.
+- **`package.json`:** the mod folder has one with `"type": "module"`. Without it, the script works in this repo, but in a copy it depends on the version of node.
+- **Mod folder name:** the panel and the skill find the script at `mods/scheduled-tasks/`. Don't rename the folder.
+- **Limits:** only macOS and Claude Code. 50 past runs for each task, without their output. No one-time or monthly schedules.
+
+## Done when
+
+- `scripts/check.sh` passes, and `herdr-app status` shows no errors.
+- A new task file shows as **Paused**. After **Resume**, its next time shows and `launchctl list` has its job.
+- **Run now** shows **Running**, then **Finished**, and a click on that run goes to its terminal. After the terminal is closed, a click opens the same conversation in a new tab.
+- A task runs at its time with Herdr's window closed.
+- After an edit of an enabled task's file, the panel says that it needs a sync, and its next scheduled run is skipped.
+- `agent-schedule uninstall` leaves no `dev.agent-schedule.` job in `launchctl list`, and all the task files.
