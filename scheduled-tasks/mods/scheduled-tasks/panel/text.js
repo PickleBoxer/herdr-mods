@@ -4,6 +4,7 @@
 //   lastRun        { text, color } of the current or last run, or null. Color is a name in Herdr's theme
 //   problems       a list of { text, color }: errors of the task file, a missing sync or node, and why the last run failed
 //   pastRun        { time, status, color, duration, reason } of a run. Time is when it started
+//   actions        a list of { label, command, blocked }. Command is one of agent-schedule, blocked says why it can't run now
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
 //
@@ -47,6 +48,18 @@ export function pastRun(run, now = new Date()) {
     time: `${pastDay(time, now)} ${clock(time)}`, status: capitalized(status), color: COLORS[status],
     duration: status === "skipped" ? "" : duration(run), reason,
   };
+}
+
+export function actions({ enabled, synced, jobError, errors, runs: [run] }) {
+  const working = run?.status === "running" || run?.status === "needs you";
+  const broken = errors.length ? "Fix the task file first" : null;
+  const noJob = jobError ? capitalized(jobError) : synced ? null : "Run agent-schedule sync first";
+  // A running job can't be synced. Without a sync, a resumed task would not run on its schedule.
+  const busy = working ? "Wait until the run is done" : null;
+  return [
+    { label: "Run now", command: "start", blocked: broken ?? (working ? "It is running" : noJob) },
+    enabled ? { label: "Pause", command: "disable", blocked: busy } : { label: "Resume", command: "enable", blocked: busy ?? broken },
+  ];
 }
 
 export const checkoutsIn = (output) =>

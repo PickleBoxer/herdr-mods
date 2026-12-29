@@ -5,10 +5,11 @@ import { View, div } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
 import { appHome, checking, exec, focused, home, layout, panes, props, spaces, theme, watchFolder, window } from "herdr";
 import { isShown } from "./panel/shown.js";
-import { checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
+import { actions, checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
 
 const MINUTE = 60_000;
 const FILTERS = { all: "All", project: "This project" };
+const agentSchedule = (...args) => exec(`${appHome()}/mods/scheduled-tasks/bin/agent-schedule`, args);
 const savedFilter = () => localStorage.getItem("filter") === "project" ? "project" : "all";
 
 export default class ScheduledTasks extends View {
@@ -18,7 +19,9 @@ export default class ScheduledTasks extends View {
     this.readAt = 0; // When the last read started. 0 makes the next render read.
     this.reading = false;
     this.watching = false;
-    this.selected = null; // The name of the task that shows its past runs.
+    this.selected = null; // The name of the task that shows its past runs and actions.
+    this.acting = false;
+    this.failed = null; // { name, text } of the last action, when it failed.
     this.project = { cwd: null, checkouts: [] };
     if (checking()) return;
     // Also shows a run whose runner died, a changed task file, and how long ago a run was.
@@ -32,7 +35,7 @@ export default class ScheduledTasks extends View {
     this.watch(cx);
     cx.spawn(async (cx) => {
       try {
-        const r = await exec(`${appHome()}/mods/scheduled-tasks/bin/agent-schedule`, ["list", "--json"]);
+        const r = await agentSchedule("list", "--json");
         if (r.code !== 0) throw new Error(r.stderr.trim() || `exit code ${r.code}`);
         this.tasks = JSON.parse(r.stdout);
         this.error = null;
@@ -40,6 +43,24 @@ export default class ScheduledTasks extends View {
         this.error = e.message ?? String(e);
       }
       this.reading = false;
+      cx.notify();
+    });
+  }
+
+  act(cx, name, command) {
+    if (this.acting) return;
+    this.acting = true;
+    this.failed = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = await agentSchedule(command, name);
+        if (r.code !== 0) throw new Error(r.stderr.trim().replaceAll(`${name}: `, "") || `exit code ${r.code}`);
+      } catch (e) {
+        this.failed = { name, text: e.message ?? String(e) };
+      }
+      this.acting = false;
+      this.readAt = 0;
       cx.notify();
     });
   }
@@ -100,7 +121,21 @@ export default class ScheduledTasks extends View {
       .child(div().text_size(11.5).text_color(t.muted).child(nextRun(task)))
       .children(shownProblems.map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
     return v_flex().id(`task-block-${task.name}`).flex_none().child(row)
-      .when(open, (el) => el.child(this.pastRuns(t, task)));
+      .when(open, (el) => el.child(this.actionRow(t, task)).child(this.pastRuns(t, task)));
+  }
+
+  actionRow(t, task) {
+    const failed = this.failed?.name === task.name ? this.failed.text : null;
+    return v_flex().id(`actions-${task.name}`).flex_none().px(8).pt(6).pb(4).gap(4)
+      .child(h_flex().gap(6).children(actions(task).map(({ label, command, blocked }) => {
+        const off = this.acting || Boolean(blocked);
+        return Button.new(`${command}-${task.name}`).disabled(off).flex().h(26).px(10).flex_none().items_center().rounded(7)
+          .text_size(12).bg(t.raised).text_color(off ? t.dim : t.foreground)
+          .when(Boolean(blocked), (el) => el.tooltip(blocked ?? ""))
+          .when(!off, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.act(cx, task.name, command)))
+          .child(label);
+      })))
+      .when(Boolean(failed), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.blocked).child(failed ?? "")));
   }
 
   pastRuns(t, { name, runs }) {

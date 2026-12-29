@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
+import { actions, checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
 
 process.env.TZ = "Europe/Ljubljana";
 
@@ -56,6 +56,29 @@ test("when a past run started", () => {
   assert.equal(time("2025-12-29T08:00:00"), "29 Dec 08:00");
   // The night of a clock change has 23 hours.
   assert.equal(time("2026-03-28T23:30:00", new Date("2026-03-30T00:15:00")), "Sat 23:30");
+});
+
+test("run now, and pause or resume", () => {
+  const labels = (task) => actions({ ...TASK, ...task }).map(({ label, command }) => [label, command]);
+  assert.deepEqual(labels({}), [["Run now", "start"], ["Pause", "disable"]]);
+  assert.deepEqual(labels({ enabled: false }), [["Run now", "start"], ["Resume", "enable"]]);
+});
+
+test("why an action can't be done now", () => {
+  const blocked = (task) => actions({ ...TASK, ...task }).map((action) => action.blocked);
+  assert.deepEqual(blocked({ runs: [RUN] }), [null, null]);
+  assert.deepEqual(blocked({ enabled: false }), [null, null]);
+  const running = ["It is running", "Wait until the run is done"];
+  assert.deepEqual(blocked({ runs: [{ ...RUN, status: "running", ended: null }] }), running);
+  assert.deepEqual(blocked({ runs: [{ ...RUN, status: "needs you", ended: null }] }), running);
+  assert.deepEqual(blocked({ runs: [{ ...RUN, status: "failed", ended: null }] }), [null, null]);
+  // Enabling and pausing sync the task, so they also work without a job.
+  assert.deepEqual(blocked({ synced: false }), ["Run agent-schedule sync first", null]);
+  assert.deepEqual(blocked({ jobError: "node was moved" }), ["Node was moved", null]);
+  // A broken task can be paused, but not resumed.
+  const errors = ["denny: unknown field"];
+  assert.deepEqual(blocked({ errors }), ["Fix the task file first", null]);
+  assert.deepEqual(blocked({ errors, enabled: false }), ["Fix the task file first", "Fix the task file first"]);
 });
 
 test("problems", () => {
