@@ -118,7 +118,7 @@ test("lists the past runs of a task, the newest first, also after it was deleted
 });
 
 test("lists every task as JSON, without its prompt and check", (t) => {
-  const { home, writeTask, fakeHc, agentSchedule } = setUp(t, { status: ENDED, history: [{ ...ENDED, session: "s0" }, ENDED] });
+  const { home, writeTask, fakeHc, removeNodeOf, agentSchedule } = setUp(t, { status: ENDED, history: [{ ...ENDED, session: "s0" }, ENDED] });
   fakeHc({});
   const read = () => JSON.parse(agentSchedule("list", "--json").out);
   writeTask("daily", { schedule: "daily 08:00", fields: "enabled: true\ncheck: test secret", prompt: "secret" });
@@ -131,11 +131,17 @@ test("lists every task as JSON, without its prompt and check", (t) => {
   agentSchedule("sync");
   const [daily, example] = read();
   const { next, ...rest } = daily;
-  assert.deepEqual(rest, { name: "daily", folder: join(home, "code"), enabled: true, synced: true, errors: [], runs: [] });
+  assert.deepEqual(rest, { name: "daily", folder: join(home, "code"), enabled: true, synced: true, jobError: null, errors: [], runs: [] });
   assert.match(next, /T08:00:00.000Z$/);
   assert.ok(new Date(next) > new Date());
   assert.equal(example.next, null);
   assert.deepEqual(example.runs.map((run) => run.session), ["s1", "s0"]);
+
+  removeNodeOf("daily");
+  assert.deepEqual([read()[0].jobError, read()[0].next], ["node was moved or removed. Run agent-schedule sync", null]);
+  assert.match(agentSchedule("list").out, /daily +enabled +no runs yet +node was moved or removed/);
+  agentSchedule("sync");
+  assert.equal(read()[0].jobError, null);
 
   writeTask("daily", { schedule: "daily 09:00", fields: "enabled: true" });
   assert.deepEqual([read()[0].synced, read()[0].next], [false, null]);

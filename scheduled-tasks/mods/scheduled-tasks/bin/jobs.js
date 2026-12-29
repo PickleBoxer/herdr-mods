@@ -4,10 +4,11 @@
 //   syncJobs            makes the jobs of a list of { name, task, hash } match it. Returns [name, what it did] for each
 //   removeJobsExcept    removes the jobs of all other names, and returns the same
 //   isSynced            whether a task's job was made from the file with this hash
-//   startJob            starts a task's job now. Throws when the job is missing, old or running
+//   jobError            why launchd can't start a task's job, or null. Without node, nothing runs that could record it
+//   startJob            starts a task's job now. Throws when the job is missing, old, running or has an error
 
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, readdirSync, rmSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { readText, unlessMissing, writeText } from "./files.js";
@@ -37,12 +38,19 @@ export function syncJobs(tasks, script) {
 
 export const isSynced = (name, hash) => Boolean(readText(jobFile(name))?.includes(hash));
 
+export function jobError(name) {
+  const [, node] = readText(jobFile(name))?.match(/<key>ProgramArguments<\/key>\n<array>\n<string>(.*)<\/string>/) ?? [];
+  return node && !existsSync(unescapeXml(node)) ? "node was moved or removed. Run agent-schedule sync" : null;
+}
+
 export function startJob(name, hash) {
   const loaded = loadedJobs();
   if (loaded.get(name)) throw new Error("it is already running");
   if (!loaded.has(name) || !isSynced(name, hash)) {
     throw new Error("the task file is new or changed. Run agent-schedule sync first");
   }
+  const error = jobError(name);
+  if (error) throw new Error(error);
   launchctl("kickstart", `${domain()}/${PREFIX}${name}`);
 }
 
@@ -125,4 +133,8 @@ function toXml(value) {
 
 function escapeXml(text) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function unescapeXml(text) {
+  return text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
 }

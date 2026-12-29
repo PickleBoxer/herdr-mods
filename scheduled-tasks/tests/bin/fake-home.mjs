@@ -63,6 +63,11 @@ export function fakeHome(t) {
     startedJobs: () => lines("started"),
     loadedJobs: () => JSON.parse(readFileSync(join(bin, "jobs"), "utf8")),
     setJobs: (jobs) => writeFileSync(join(bin, "jobs"), JSON.stringify(jobs)),
+    // As when the node of the last sync was uninstalled.
+    removeNodeOf(name) {
+      const file = join(home, "Library/LaunchAgents", `dev.agent-schedule.${name}.plist`);
+      writeFileSync(file, readFileSync(file, "utf8").replace(/(ProgramArguments<\/key>\n<array>\n<string>).*(?=<)/, "$1/gone/node"));
+    },
     agentSchedule: (...args) => start(args),
     // As the launchd job does it, with the hash from the last sync.
     scheduledRun: (name, hash) => start(["run", name], { AGENT_SCHEDULE_HASH: hash }),

@@ -2,7 +2,7 @@
 //
 //   nextRun        when it runs next, or why it doesn't
 //   lastRun        { text, color } of the current or last run, or null. Color is a name in Herdr's theme
-//   problems       a list of { text, color }: what the person should know: errors of the task file, a missing sync, why the last run failed
+//   problems       a list of { text, color }: errors of the task file, a missing sync or node, and why the last run failed
 //   pastRun        { time, status, color, duration, reason } of a run. Time is when it started
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
@@ -17,10 +17,10 @@ const MINUTE = 60_000;
 const COLORS = { running: "working", "needs you": "blocked", finished: "done", failed: "blocked", skipped: "dim" };
 const NOT_SYNCED = { text: "The task file is new or changed. Run agent-schedule sync", color: "blocked" };
 
-export function nextRun({ next, enabled, synced, errors }, now = new Date()) {
+export function nextRun({ next, enabled, synced, jobError, errors }, now = new Date()) {
   if (errors.length) return "Broken";
   if (!enabled) return "Paused";
-  if (!synced) return "Not scheduled";
+  if (!synced || jobError) return "Not scheduled";
   return next ? `Next: ${when(new Date(next), now)}` : "Only by hand";
 }
 
@@ -30,10 +30,11 @@ export function lastRun({ runs: [run] }, now = new Date()) {
   return { text: run.ended ? `${label} ${ago(new Date(run.ended), now)}` : label, color: COLORS[run.status] };
 }
 
-export function problems({ enabled, synced, errors, runs: [run] }) {
+export function problems({ enabled, synced, jobError, errors, runs: [run] }) {
   return [
     ...errors.map((text) => ({ text, color: "blocked" })),
-    ...(enabled && !synced && !errors.length ? [NOT_SYNCED] : []),
+    // One of them is enough, because a sync solves both.
+    ...(errors.length ? [] : jobError ? [{ text: capitalized(jobError), color: "blocked" }] : enabled && !synced ? [NOT_SYNCED] : []),
     // The errors already say it when the task file broke the last run.
     ...(run?.reason && !errors.length ? [{ text: `Last run ${run.status}: ${run.reason}`, color: COLORS[run.status] }] : []),
   ];

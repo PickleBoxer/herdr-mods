@@ -45,8 +45,8 @@ test("a scheduled run skips a paused task, also with an old marker", (t) => {
   assert.deepEqual(hcCalls(), []);
 });
 
-test("start refuses a running, changed, broken or unsynced task, and leaves no marker", (t) => {
-  const { marker, startedJobs, setJobs, writeTask, agentSchedule } = setUp(t);
+test("start refuses a running, changed, broken or unsynced task or a missing node, and leaves no marker", (t) => {
+  const { marker, removeNodeOf, startedJobs, setJobs, writeTask, agentSchedule } = setUp(t);
   const refused = (name, reason) => {
     const { code, err } = agentSchedule("start", name);
     assert.equal(code, 1);
@@ -56,6 +56,8 @@ test("start refuses a running, changed, broken or unsynced task, and leaves no m
   setJobs({ [LABEL]: "42" });
   refused("example", /already running/);
   setJobs({ [LABEL]: "-" });
+  removeNodeOf("example");
+  refused("example", /node was moved or removed/);
   writeTask("example", { prompt: "/other" });
   refused("example", /new or changed\. Run agent-schedule sync first/);
   writeTask("example", { fields: "denny: [Write]" });

@@ -4,7 +4,7 @@ import { checkoutsIn, inProject, lastRun, nextRun, pastRun, problems } from "../
 
 process.env.TZ = "Europe/Ljubljana";
 
-const TASK = { name: "example", folder: "/code/app", enabled: true, synced: true, errors: [], next: null, runs: [] };
+const TASK = { name: "example", folder: "/code/app", enabled: true, synced: true, jobError: null, errors: [], next: null, runs: [] };
 const RUN = { status: "finished", reason: null, started: "2026-01-05T08:00:00", ended: "2026-01-05T08:02:00" };
 const NOW = new Date("2026-01-05T09:00:00"); // A Monday.
 
@@ -22,6 +22,7 @@ test("says why a task doesn't run", () => {
   assert.equal(nextRun({ ...TASK, enabled: false, synced: false }), "Paused");
   assert.equal(nextRun({ ...TASK, synced: false }), "Not scheduled");
   assert.equal(nextRun({ ...TASK, enabled: false, errors: ["denny: unknown field"] }), "Broken");
+  assert.equal(nextRun({ ...TASK, jobError: "node was moved" }), "Not scheduled");
   assert.equal(nextRun(TASK), "Only by hand");
 });
 
@@ -65,6 +66,10 @@ test("problems", () => {
   assert.equal(problems({ ...TASK, runs: [{ ...failed, status: "skipped" }] })[0].color, "dim");
   assert.match(problems({ ...TASK, synced: false })[0].text, /sync$/);
   assert.deepEqual(problems({ ...TASK, enabled: false, synced: false }), []);
+  // Also for a paused task, because Run now needs its job.
+  const jobError = { ...TASK, enabled: false, jobError: "node was moved" };
+  assert.deepEqual(problems(jobError), [{ text: "Node was moved", color: "blocked" }]);
+  assert.equal(problems({ ...jobError, enabled: true, synced: false }).length, 1);
 });
 
 test("a task belongs to a project when its folder is in one of its worktrees", () => {

@@ -37,6 +37,19 @@ test("keeps the path when Homebrew has no link to this version", (t) => {
   assert.equal(stableNode(node), node);
 });
 
+test("a node from fnm has the path of its default link, but only while that leads to it", (t) => {
+  const { brew: fnm } = setUp(t);
+  const folder = (version) => join(fnm, "node-versions", version, "installation");
+  for (const version of ["v24.1.0", "v26.1.0"]) {
+    mkdirSync(join(folder(version), "bin"), { recursive: true });
+    writeFileSync(join(folder(version), "bin/node"), "");
+  }
+  mkdirSync(join(fnm, "aliases"));
+  symlinkSync(folder("v24.1.0"), join(fnm, "aliases/default"));
+  assert.equal(stableNode(join(folder("v24.1.0"), "bin/node")), join(fnm, "aliases/default/bin/node"));
+  assert.equal(stableNode(join(folder("v26.1.0"), "bin/node")), join(folder("v26.1.0"), "bin/node"));
+});
+
 test("keeps any other path", () => {
   assert.equal(stableNode("/versions/v24.1.0/bin/node"), "/versions/v24.1.0/bin/node");
 });

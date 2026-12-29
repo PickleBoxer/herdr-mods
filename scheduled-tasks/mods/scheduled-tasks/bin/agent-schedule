@@ -10,7 +10,7 @@ import { duration } from "../shared/duration.js";
 import { minutesLate, nextTime } from "../shared/schedule.js";
 import { isTaskName, parseTask, setEnabled } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
-import { isSynced, removeJobsExcept, startJob, syncJobs } from "./jobs.js";
+import { isSynced, jobError, removeJobsExcept, startJob, syncJobs } from "./jobs.js";
 import { notify } from "./notify.js";
 import { addToHistory, clearStart, isRunning, lastRun, markStart, pastRuns, saveRun, takeStart } from "./run-state.js";
 import { runCheck } from "./run-check.js";
@@ -79,7 +79,8 @@ function listTasks() {
     if (errors.length) return [name, "broken", "", "", errors.join("; ")];
     const run = lastRun(name);
     const state = task.enabled ? "enabled" : "paused";
-    return run ? [name, state, run.status, localTime(run.started), run.reason ?? ""] : [name, state, "no runs yet", "", ""];
+    const problem = jobError(name) ?? run?.reason ?? "";
+    return run ? [name, state, run.status, localTime(run.started), problem] : [name, state, "no runs yet", "", problem];
   }));
 }
 
@@ -88,14 +89,15 @@ function listAsJson() {
 }
 
 // What the panel shows. It leaves out the prompt and the check, because they can be private. The first run is the current
-// or last one. Next is null when launchd would not start Claude, also because the file changed since the last sync.
+// or last one. Next is null when launchd would not start Claude, also because the file changed since the last sync
+// or node is gone.
 // The folder has no symlinks, so that it can be compared with the paths of git.
 function describeTask(name) {
   const { task, hash, errors } = readTask(name);
-  const enabled = task?.enabled === true, synced = isSynced(name, hash);
-  const next = enabled && synced && !errors.length ? nextTime(task.schedule, new Date()) : null;
+  const enabled = task?.enabled === true, synced = isSynced(name, hash), error = jobError(name);
+  const next = enabled && synced && !error && !errors.length ? nextTime(task.schedule, new Date()) : null;
   const folder = task?.folder ? unlessMissing(() => realpathSync(task.folder)) : null;
-  return { name, folder, enabled, synced, errors, next, runs: pastRuns(name) };
+  return { name, folder, enabled, synced, jobError: error, errors, next, runs: pastRuns(name) };
 }
 
 // Keeps the job of a broken task. Its hash is old, so its runs are skipped and say why.
