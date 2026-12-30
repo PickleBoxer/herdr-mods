@@ -53,3 +53,7 @@ test("the arrow keys go around the ends of a menu, and other keys don't move", (
   assert.deepEqual(from(0), [1, 2, 0, 2, null, null]);
   assert.deepEqual(from(2), [0, 1, 0, 2, null, null]);
 });
+
+test("the arrow keys have nowhere to go in an empty list", () => {
+  assert.deepEqual(["down", "up", "home", "end"].map((key) => movedTo(key, 0, 0)), [null, null, null, null]);
+});

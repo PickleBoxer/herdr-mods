@@ -6,7 +6,9 @@ import { closeOverlay, home, layout, panes, pickFolder, run, setShared, settings
 import { SETUP_SKILL, setUpWithClaude, spaceFolders } from "../panel/open.js";
 import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
 import { button, icon, menu, textButton } from "./controls.js";
-import { LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, shortPath, usesAdvanced, withValue } from "./options.js";
+import {
+  LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, shortPath, usesAdvanced, withValue,
+} from "./options.js";
 import { SAVED, changeTask, readSkills } from "./script.js";
 import { matching, withSkill } from "./skill.js";
 import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTrigger } from "./trigger.js";
@@ -34,7 +36,13 @@ export class TaskEditor {
     this.picking = false; // True while the list of skills is open.
     this.skills = null; // Null until they are read.
     this.search = InputState.new({ placeholder: "Find a skill" });
-    this.search.on("change", (_e, cx) => cx.notify());
+    this.skillAt = 0; // The skill that the arrow keys are on.
+    this.skillScroll = ScrollHandle.new();
+    this.search.on("change", (_e, cx) => this.moveSkill(cx, 0));
+    this.search.on("submit", (_e, cx) => {
+      const skill = this.shownSkills()[this.skillAt];
+      if (skill) this.pickSkill(cx, skill.name);
+    });
     this.prompt = TextareaState.new({ placeholder: "Give instructions for how you want this task to go" });
     this.prompt.set_auto_grow(6, 16);
     this.prompt.set_value(prompt);
@@ -112,6 +120,7 @@ export class TaskEditor {
     this.skills = null;
     this.error = null;
     this.search.set_value("");
+    this.skillAt = 0;
     this.search.focus();
     cx.notify();
     cx.spawn(async (cx) => {
@@ -136,15 +145,33 @@ export class TaskEditor {
     this.closeSkills(cx);
   }
 
+  shownSkills() { return matching(this.skills ?? [], this.search.value()); }
+
+  moveSkill(cx, at) {
+    this.skillAt = at;
+    this.skillScroll.scroll_to_item(at);
+    cx.notify();
+  }
+
   skillList(t) {
-    const shown = matching(this.skills ?? [], this.search.value());
+    const shown = this.shownSkills();
+    // Home and End stay with the text in the search field.
+    const searchKey = ({ key }, cx) => {
+      const to = key === "up" || key === "down" ? movedTo(key, this.skillAt, shown.length) : null;
+      if (to === null) return;
+      cx.stop_propagation();
+      this.moveSkill(cx, to);
+    };
     const message = !this.skills ? "Loading skills…" : shown.length ? null : "No skills found";
     return v_flex().id("editor-skills").w_full().rounded(8).border_1().border_color(t.input).bg(t.background)
+      .on_key_down(searchKey)
       .child(Input.new(this.search).w_full().h(32).px(10).text_size(13).text_color(t.foreground))
-      .child(v_flex().id("editor-skill-list").w_full().max_h(180).overflow_y_scroll().p(4).border_t(1).border_color(t.border)
+      .child(v_flex().id("editor-skill-list").track_scroll(this.skillScroll).w_full().max_h(180).overflow_y_scroll().p(4)
+        .border_t(1).border_color(t.border)
         .when(Boolean(message), (el) => el.child(div().px(8).py(5).text_size(12).text_color(t.dim).child(message ?? "")))
-        .children(shown.map(({ name, description }) => Button.new(`skill-${name}`).w_full().flex().flex_none().gap(10).items_center()
-          .px(8).py(5).rounded(6).text_size(12).cursor_pointer().hover((s) => s.bg(t.hover))
+        .children(shown.map(({ name, description }, i) => Button.new(`skill-${name}`).w_full().flex().flex_none().gap(10).items_center()
+          .px(8).py(5).rounded(6).text_size(12).cursor_pointer().when(i === this.skillAt, (el) => el.bg(t.selected))
+          .hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => this.pickSkill(cx, name))
           .child(div().flex_none().text_color(t.foreground).child(`/${name}`))
           .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(description)))));
