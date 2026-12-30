@@ -17,8 +17,8 @@ export class TaskEditor {
   // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
   constructor({ name = null, hash, text = NEW_TASK, folder }, overlay, cx) {
     const { prompt, permissions, model, max_late: maxLate, schedule, folder: own, ...fields } = readFields(text);
-    const { trigger, repeat, days, time, minute } = readTrigger(schedule);
-    Object.assign(this, { name, hash, text, overlay });
+    const { trigger, repeat, days, date, time, minute } = readTrigger(schedule);
+    Object.assign(this, { name, hash, text, overlay, schedule });
     this.folder = folder ? shortPath(folder, home()) : own;
     Object.assign(this, { permissions, model, maxLate, trigger, repeat, days, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
@@ -26,6 +26,7 @@ export class TaskEditor {
     this.inputs = {
       deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
     };
+    this.date = InputState.new({ value: date, placeholder: "2027-01-05" });
     this.time = InputState.new({ value: time, placeholder: "08:00" });
     this.minute = InputState.new({ value: minute, placeholder: "00" });
     this.menu = null; // The id of the open menu.
@@ -55,8 +56,8 @@ export class TaskEditor {
   save(cx) {
     if (this.saving) return;
     const { trigger, repeat, days } = this;
-    const choices = { trigger, repeat, days, time: this.time.value(), minute: this.minute.value() };
-    this.error = triggerError(choices);
+    const choices = { trigger, repeat, days, date: this.date.value(), time: this.time.value(), minute: this.minute.value() };
+    this.error = triggerError(choices, this.schedule);
     this.saving = !this.error;
     cx.notify();
     if (this.error) return;
@@ -206,6 +207,7 @@ export class TaskEditor {
     return h_flex().flex_1().min_w(0).flex_wrap().gap(8).items_center()
       .child(this.pickOne(t, "trigger", TRIGGERS, { glyph: "clock" }))
       .when(scheduled, (el) => el.child(this.pickOne(t, "repeat", REPEATS))
+        .when(this.repeat === "once", (el) => el.child(div().w(100).flex_none().child(line(this.date))))
         .child(div().flex_none().text_color(t.muted).child(hourly ? "at minute" : "at"))
         .child(div().w(68).flex_none().child(line(hourly ? this.minute : this.time))))
       .when(scheduled && this.repeat === "days", (el) => el.child(h_flex().w_full().gap(4).children(DAYS.map(day))));

@@ -24,9 +24,10 @@ test("a wrong schedule shows as its text, until another one is picked", () => {
 test("every choice in the menus is a schedule that the script takes", () => {
   const changes = [
     { trigger: "manual" }, { repeat: "weekdays" }, { repeat: "days" }, { repeat: "hourly" }, { time: "7:30" }, { repeat: "hourly", minute: "5" },
+    { repeat: "once", date: "2027-1-5", time: "7:30" },
   ];
   const written = changes.map((change) => saved("daily 08:00", change));
-  assert.deepEqual(written, ["manual", "weekdays 08:00", "mon 08:00", "hourly :00", "daily 07:30", "hourly :05"]);
+  assert.deepEqual(written, ["manual", "weekdays 08:00", "mon 08:00", "hourly :00", "daily 07:30", "hourly :05", "once 2027-01-05 07:30"]);
   for (const schedule of written) assert.deepEqual(parseTask(`---\nfolder: ~/a\nschedule: ${schedule}\n---\nHi`).errors, []);
 });
 
@@ -42,4 +43,20 @@ test("says what is wrong, only for what shows", () => {
   assert.equal(error({ repeat: "days", days: [] }), "Choose at least one day");
   assert.equal(error({ repeat: "hourly", time: "", minute: "60" }), "The minute must be 00 to 59");
   assert.equal(error({ trigger: "manual", time: "" }), null);
+});
+
+test("a single time starts at tomorrow", () => {
+  assert.equal(readTrigger("", new Date("2026-12-31T23:30:00")).date, "2027-01-01");
+  assert.equal(readTrigger("daily 08:00", new Date("2026-02-28T08:00:00")).date, "2026-03-01");
+  assert.equal(readTrigger("once 2027-01-05 08:00").date, "2027-01-05");
+});
+
+test("refuses a single time that has passed, unless the file already has it", () => {
+  const now = new Date("2027-01-05T08:00:00"), before = "once 2027-01-05 08:00";
+  const error = (changes, was) => triggerError({ ...readTrigger(before), ...changes }, was, now);
+  assert.equal(error({ time: "8:01" }), null);
+  assert.equal(error({}), "This time has passed");
+  assert.equal(error({}, before), null);
+  assert.equal(error({ time: "07:59" }, before), "This time has passed");
+  for (const date of ["", "tomorrow", "2027-02-30"]) assert.equal(error({ date }), "The date must be a real one, like 2027-01-05");
 });
