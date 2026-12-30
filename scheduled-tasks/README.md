@@ -96,7 +96,7 @@ Only `folder` and `schedule` are needed.
 | Field | Values |
 |---|---|
 | `folder` | A full path, or one that starts with `~/` |
-| `schedule` | `daily 08:00`, `weekdays 08:00`, `mon,thu 08:00`, `hourly :15`, or `manual` for a task that runs only when you start it |
+| `schedule` | `daily 08:00`, `weekdays 08:00`, `mon,thu 08:00`, `hourly :15`, `once 2027-01-05 08:00`, or `manual` for a task that runs only when you start it. After its run, a `once` task stays in the list as "Done" |
 | `enabled` | `true` or `false`. A task without it is paused |
 | `permissions` | Claude's permission mode: `auto`, `acceptEdits` or `manual`. Without it, your own Claude settings apply. `bypassPermissions` is refused, because nobody watches these runs |
 | `model` | A name for Claude's `--model`, such as `opus` or `sonnet`. Without it, your own Claude settings apply. The name is not checked, so a wrong one fails only when the task runs |

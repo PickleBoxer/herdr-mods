@@ -129,9 +129,11 @@ ${toXml(values)}
 }
 
 // Null for a paused or manual task: its job is there for "start", and has no time.
-function startTimes({ enabled, schedule: { type, days, hour, minute } }) {
+function startTimes({ enabled, schedule: { type, days, month, day, hour, minute } }) {
   if (!enabled || type === "manual") return null;
   if (type === "hourly") return [{ Minute: minute }];
+  // Every year, because launchd has no field for it. The runner skips the other years.
+  if (type === "once") return [{ Month: month, Day: day, Hour: hour, Minute: minute }];
   return days.map((day) => ({ Weekday: day, Hour: hour, Minute: minute }));
 }
 

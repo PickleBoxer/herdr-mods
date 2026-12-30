@@ -64,15 +64,25 @@ const FIELDS = {
   },
 };
 
-// { type: "manual" }, { type: "hourly", minute } or { type: "days", days, hour, minute }, where day 0 is Sunday.
+// { type: "manual" }, { type: "hourly", minute }, { type: "days", days, hour, minute }, where day 0 is Sunday, or
+// { type: "once", year, month, day, hour, minute }, where month 1 is January.
 export function parseSchedule(value) {
   if (value === "manual") return { type: "manual" };
   const hourly = value.match(/^hourly :([0-5]\d)$/);
   if (hourly) return { type: "hourly", minute: Number(hourly[1]) };
+  const once = value.match(/^once (\d{4})-(\d\d)-(\d\d) ([01]\d|2[0-3]):([0-5]\d)$/);
+  if (once) return parseOnce(once.slice(1).map(Number));
   const [, when, hour, minute] = value.match(/^(\S+) ([01]\d|2[0-3]):([0-5]\d)$/) ?? [];
   const days = when && parseDays(when);
-  if (!days) throw new Error("must be daily HH:MM, weekdays HH:MM, mon,thu HH:MM, hourly :MM or manual");
+  if (!days) throw new Error("must be daily HH:MM, weekdays HH:MM, mon,thu HH:MM, hourly :MM, once YYYY-MM-DD HH:MM or manual");
   return { type: "days", days, hour: Number(hour), minute: Number(minute) };
+}
+
+function parseOnce([year, month, day, hour, minute]) {
+  // A Date turns 30 February into a day in March.
+  const date = new Date(year, month - 1, day);
+  if (date.getMonth() !== month - 1 || date.getDate() !== day) throw new Error("has a date that does not exist");
+  return { type: "once", year, month, day, hour, minute };
 }
 
 function parseDays(when) {

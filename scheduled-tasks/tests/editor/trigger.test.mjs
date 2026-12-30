@@ -6,7 +6,7 @@ import { parseTask } from "../../mods/scheduled-tasks/shared/task-file.js";
 const saved = (schedule, changes = {}) => writeTrigger({ ...readTrigger(schedule), ...changes });
 
 test("an unchanged schedule stays as it is written, also a wrong one", () => {
-  for (const schedule of ["daily 08:00", "weekdays 08:05", "thu,mon 23:59", "sun 00:00", "hourly :15", "manual", "daily 8", "monthly 1"]) {
+  for (const schedule of ["daily 08:00", "weekdays 08:05", "thu,mon 23:59", "sun 00:00", "hourly :15", "manual", "once 2027-01-05 08:00", "daily 8", "monthly 1"]) {
     assert.equal(saved(schedule), schedule);
   }
 });

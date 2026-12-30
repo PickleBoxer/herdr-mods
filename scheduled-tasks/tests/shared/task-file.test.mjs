@@ -43,8 +43,11 @@ test("schedules", () => {
   assert.deepEqual(parsed("thu,mon 00:00"), { type: "days", days: [1, 4], hour: 0, minute: 0 });
   assert.deepEqual(parsed("hourly :07"), { type: "hourly", minute: 7 });
   assert.deepEqual(parsed("manual"), { type: "manual" });
+  assert.deepEqual(parsed("once 2028-02-29 08:05"), { type: "once", year: 2028, month: 2, day: 29, hour: 8, minute: 5 });
+  assert.deepEqual(schedule("once 2027-02-29 08:05").errors, ["schedule: has a date that does not exist"]);
+  assert.deepEqual(schedule("once 2027-13-01 08:05").errors, ["schedule: has a date that does not exist"]);
   for (const wrong of ["daily", "daily 24:00", "daily 8:00", "daily 08:60", "hourly 08:00", "monday 08:00", "mon, thu 08:00",
-    "mon,mon 08:00", "* 08:00", "manual 08:00"]) {
+    "mon,mon 08:00", "* 08:00", "manual 08:00", "once 08:00", "once 2027-1-5 08:00"]) {
     assert.match(schedule(wrong).errors.join(), /^schedule: must be daily/, wrong);
   }
 });

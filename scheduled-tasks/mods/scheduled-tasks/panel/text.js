@@ -13,6 +13,7 @@
 // No Herdr imports, so node can load it. Herdr's own engine has no Intl, so the dates are made by hand.
 
 import { duration } from "../shared/duration.js";
+import { onceTime } from "../shared/schedule.js";
 import { readFields } from "../shared/task-file.js";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -21,11 +22,22 @@ const MINUTE = 60_000;
 const COLORS = { running: "working", "needs you": "blocked", finished: "done", failed: "blocked", skipped: "dim" };
 const NOT_SYNCED = { text: "The task file is new or changed. Run agent-schedule sync", color: "blocked" };
 
-export function nextRun({ next, enabled, synced, jobError, errors }, now = new Date()) {
+export function nextRun({ next, enabled, synced, jobError, errors, details: values, runs }, now = new Date()) {
   if (errors.length) return "Broken";
   if (!enabled) return "Paused";
   if (!synced || jobError) return "Not scheduled";
-  return next ? `Next: ${when(new Date(next), now)}` : "Only by hand";
+  if (next) return `Next: ${when(new Date(next), now)}`;
+  const time = values && onceTime(values.schedule);
+  return time ? onceResult(time, runs, now) : "Only by hand";
+}
+
+// After the only time of a task. A run by hand counts too.
+function onceResult(time, runs, now) {
+  // launchd can start a job slightly early, and the runner needs a moment to save its run.
+  const since = runs.filter(({ started }) => new Date(started) >= time - MINUTE);
+  if (since.some(({ status }) => status === "finished")) return "Done";
+  if (now - time < MINUTE || since.some(({ status }) => status !== "skipped")) return "No next run";
+  return `Missed: ${pastDay(time, now)} ${clock(time)}`;
 }
 
 export function lastRun({ runs: [run] }, now = new Date()) {
@@ -100,9 +112,10 @@ function clock(time) {
   return [time.getHours(), time.getMinutes()].map(twoDigits).join(":");
 }
 
-function scheduleText({ type, days, hour, minute }) {
+function scheduleText({ type, days, year, month, day, hour, minute }) {
   if (type === "manual") return "Only by hand";
   if (type === "hourly") return `Every hour at :${twoDigits(minute)}`;
+  if (type === "once") return `Once, ${day} ${MONTHS[month - 1]} ${year} ${twoDigits(hour)}:${twoDigits(minute)}`;
   const when = days.length === 7 ? "Every day" : days.join() === "1,2,3,4,5" ? "Weekdays" : days.map((day) => DAYS[day]).join(", ");
   return `${when} ${twoDigits(hour)}:${twoDigits(minute)}`;
 }
@@ -113,8 +126,10 @@ function midnight(date, days = 0) {
 }
 
 function when(time, now) {
-  const days = [0, 1, 2, 3, 4, 5, 6].find((n) => midnight(now, n) === midnight(time));
-  const day = days === 0 ? "today" : days === 1 ? "tomorrow" : days ? DAYS[time.getDay()] : `next ${DAYS[time.getDay()]}`;
+  const days = [0, 1, 2, 3, 4, 5, 6, 7].find((n) => midnight(now, n) === midnight(time));
+  const year = time.getFullYear() === now.getFullYear() ? "" : ` ${time.getFullYear()}`;
+  const day = days === 0 ? "today" : days === 1 ? "tomorrow" : days === 7 ? `next ${DAYS[time.getDay()]}`
+    : days ? DAYS[time.getDay()] : `${time.getDate()} ${MONTHS[time.getMonth()]}${year}`;
   return `${day} ${clock(time)}`;
 }
 

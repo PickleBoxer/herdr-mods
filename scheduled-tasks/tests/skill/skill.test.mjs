@@ -21,7 +21,7 @@ test("the example is a valid, paused task that uses every field", (t) => {
 test("the schedules it names are valid", (t) => {
   const [, row] = manual(t).match(/^\| `schedule` \| (.*) \|$/m);
   const schedules = [...new Set([...row.matchAll(/`([^`]+)`/g)].map(([, value]) => value))];
-  assert.equal(schedules.length, 5);
+  assert.equal(schedules.length, 6);
   for (const schedule of schedules) {
     assert.deepEqual(parseTask(`---\nfolder: /example\nschedule: ${schedule}\n---\n/example\n`).errors, [], schedule);
   }

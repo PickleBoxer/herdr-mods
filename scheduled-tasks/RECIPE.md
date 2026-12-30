@@ -70,7 +70,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Dates in the panel:** Herdr's engine has no `Intl`.
 - **`package.json`:** the mod folder has one with `"type": "module"`. Without it, the script works in this repo, but in a copy it depends on the version of node.
 - **Mod folder name:** the panel and the skill find the script at `mods/scheduled-tasks/`. Don't rename the folder.
-- **Limits:** only macOS and Claude Code. 50 past runs for each task, without their output. No one-time or monthly schedules.
+- **Limits:** only macOS and Claude Code. 50 past runs for each task, without their output. No monthly schedules.
 
 ## Done when
 

@@ -40,7 +40,7 @@ Ask only about these, in this order, and only when they are open. A request that
 | Question | Ask when |
 |---|---|
 | What should the task do? | The request doesn't say. Offer starting points that work here as they are: the user's own skills, from `agent-schedule skills <folder>`, and work with the tools you have, such as "Pull requests that wait for my review". Each has a short description. Say that they can type their own |
-| How often should it run? | The request doesn't say. Offer "Every weekday", "Every day", "Every Monday" and "Only when I start it". Say that they can type other days, or "every hour" |
+| How often should it run? | The request doesn't say. Offer "Every weekday", "Every day", "Just once", described as "Tomorrow, or type another date", and "Only when I start it". Say that they can type other days, or "every hour" |
 | What time should it run? | The request has no time. Offer 07:00, 08:00, 12:00 and 20:00, or times that fit the work better. Say that they can type an exact time. Ignore the answer for a task that runs every hour or only when they start it |
 | Which folder? | The work is about a project, and neither the request nor the current folder says which one |
 | May it change things? | The work could send, publish, push or delete something, and the request doesn't clearly say so. Recommend the choice that only reads |
@@ -79,7 +79,7 @@ The name is 1 to 32 of `a-z 0-9 - _`. Only `folder` and `schedule` are needed.
 | Field | Values |
 |---|---|
 | `folder` | A full path, or one that starts with `~/` |
-| `schedule` | `daily 08:00`, `weekdays 08:00`, `mon,thu 08:00`, `hourly :15` or `manual`, in this Mac's time zone. `manual` runs only when the user starts it |
+| `schedule` | `daily 08:00`, `weekdays 08:00`, `mon,thu 08:00`, `hourly :15`, `once 2027-01-05 08:00` or `manual`, in this Mac's time zone. `manual` runs only when the user starts it |
 | `enabled` | `true` or `false` |
 | `permissions` | Claude's permission mode: `auto`, `acceptEdits` or `manual`. Without it, Claude's own settings apply |
 | `model` | A name for Claude's `--model`, such as `opus` or `sonnet`. Without it, Claude's own settings apply. The name is not checked, so a wrong one fails only when the task runs |
@@ -95,4 +95,5 @@ This is not full YAML: one line for each field, no comments, and no value that s
 - **Permissions:** use `auto` for a task that must finish alone. With `manual`, it stops at the first question until the user answers.
 - **Model:** leave it out unless the user asks for one.
 - **Deny:** a prompt that says "read only" does not stop a tool. Deny the write tools that the task does not need, with their exact names. Denying `Edit` and `Write` does not stop shell commands.
+- **Once:** get today's date with `date`, and write the full date. `enable` refuses a time that has passed. After its run, the task stays in the list, and the user can delete it.
 - **Other schedules:** for a time that the format cannot say, such as once a month, tell the user. Do not pick another time silently.

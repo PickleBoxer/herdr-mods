@@ -41,6 +41,7 @@ test("gives the job the times of an enabled task, and none to a paused or manual
   assert.deepEqual(timesOf("sun,thu 08:05"), [{ Weekday: 0, Hour: 8, Minute: 5 }, { Weekday: 4, Hour: 8, Minute: 5 }]);
   assert.equal(timesOf("daily 08:05").length, 7);
   assert.deepEqual(timesOf("hourly :07"), [{ Minute: 7 }]);
+  assert.deepEqual(timesOf("once 2099-01-05 08:05"), [{ Month: 1, Day: 5, Hour: 8, Minute: 5 }]);
   assert.deepEqual(timesOf("manual"), []);
   assert.deepEqual(timesOf("daily 08:05", false), []);
 });

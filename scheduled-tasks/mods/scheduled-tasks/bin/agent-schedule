@@ -7,7 +7,7 @@ import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync }
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { duration } from "../shared/duration.js";
-import { minutesLate, nextTime } from "../shared/schedule.js";
+import { isOtherYear, minutesLate, nextTime, onceTime } from "../shared/schedule.js";
 import { isTaskName, parseTask, setEnabled } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
 import { isSynced, jobError, removeJob, removeJobsExcept, startJob, syncJobs } from "./jobs.js";
@@ -152,9 +152,12 @@ function start(name) {
 
 // Pausing also works for a broken task, but enabling does not. Seen is the hash of the version that the person looked at.
 function pauseOrResume(name, enabled, seen) {
-  const { exists, hash, errors } = readTask(name);
+  const { exists, task, hash, errors } = readTask(name);
   if (!exists || (enabled && errors.length)) return fail(name, errors);
   if (seen !== undefined && seen !== hash) return fail(name, ["the task file just changed. Look at it again first"]);
+  if (enabled && onceTime(task.schedule) && !nextTime(task.schedule, new Date())) {
+    return fail(name, ["its only time has passed. Set a new one first"]);
+  }
   const file = join(TASKS, `${name}.md`);
   // Written in place, because the file can be a symlink.
   writeFileSync(file, setEnabled(readText(file), enabled));
@@ -237,6 +240,10 @@ async function run(name) {
     saveRun(name, end(failed));
     notifyResult(name, failed);
     return fail(name, errors);
+  }
+  // Not saved, so that the panel still shows how the only run went.
+  if (!byHand && isOtherYear(task.schedule, new Date(record.started))) {
+    return printResult(name, { status: "skipped", reason: `it runs only in ${task.schedule.year}` });
   }
   if (!byHand && task.maxLate !== null) {
     const late = minutesLate(task.schedule, new Date(record.started));

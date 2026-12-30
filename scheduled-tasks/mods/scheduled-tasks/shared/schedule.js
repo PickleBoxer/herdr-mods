@@ -1,12 +1,24 @@
 // Works with the schedule of a task, as parseTask in task-file.js returns it. All times are in this computer's time zone.
 //
 //   minutesLate    how many minutes ago the schedule's last time was. 0 for a manual one, which has no times
-//   nextTime       the schedule's first time after now, or null for a manual one
+//   nextTime       the schedule's first time after now, or null for a manual one and for a single time that has passed
+//   onceTime       the time of a schedule that runs once, or null for the others
+//   isOtherYear    whether launchd started a schedule that runs once in a wrong year, because its jobs have no year
 //
 // No Herdr imports, so node can load it.
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export const onceTime = ({ type, year, month, day, hour, minute }) =>
+  type === "once" ? new Date(year, month - 1, day, hour, minute) : null;
+
+// Late in the same year is fine, because the Mac could have slept.
+export function isOtherYear(schedule, now) {
+  const time = onceTime(schedule);
+  return time !== null && (now < time - DAY || now - time > 364 * DAY);
+}
 
 export function minutesLate(schedule, now) {
   // launchd could start a job slightly early. Without the extra minute, that would count from the time before.
@@ -14,8 +26,10 @@ export function minutesLate(schedule, now) {
   return last ? Math.max(0, Math.floor((now - last) / MINUTE)) : 0;
 }
 
-export function nextTime({ type, days, hour, minute }, now) {
+export function nextTime(schedule, now) {
+  const { type, days, hour, minute } = schedule;
   if (type === "manual") return null;
+  if (type === "once") return onceTime(schedule) > now ? onceTime(schedule) : null;
   if (type === "hourly") {
     const time = new Date(now);
     time.setMinutes(minute, 0, 0);
@@ -29,8 +43,10 @@ export function nextTime({ type, days, hour, minute }, now) {
   return null;
 }
 
-function lastTime({ type, days, hour, minute }, now) {
+function lastTime(schedule, now) {
+  const { type, days, hour, minute } = schedule;
   if (type === "manual") return null;
+  if (type === "once") return onceTime(schedule) <= now ? onceTime(schedule) : null;
   if (type === "hourly") {
     const time = new Date(now);
     time.setMinutes(minute, 0, 0);

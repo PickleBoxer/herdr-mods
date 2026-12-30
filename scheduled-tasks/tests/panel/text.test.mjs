@@ -14,8 +14,25 @@ test("says when a task runs next", () => {
   assert.equal(next("2026-01-06T08:00:00"), "Next: tomorrow 08:00");
   assert.equal(next("2026-01-11T08:00:00"), "Next: Sun 08:00");
   assert.equal(next("2026-01-12T08:00:00"), "Next: next Mon 08:00");
+  assert.equal(next("2026-02-03T08:00:00"), "Next: 3 Feb 08:00");
+  assert.equal(next("2027-01-05T08:00:00"), "Next: 5 Jan 2027 08:00");
   // The night of a clock change has 23 hours.
   assert.equal(next("2026-03-29T23:30:00", new Date("2026-03-28T23:45:00")), "Next: tomorrow 23:30");
+});
+
+test("a task that runs once says how that went", () => {
+  const schedule = { type: "once", year: 2026, month: 1, day: 5, hour: 8, minute: 0 };
+  const after = (runs, now = NOW) => nextRun({ ...TASK, details: { schedule }, runs: runs.map((run) => ({ ...RUN, ...run })) }, now);
+  assert.equal(after([{}]), "Done");
+  // A run by hand after a failed one.
+  assert.equal(after([{ started: "2026-01-05T08:30:00" }, { status: "failed" }]), "Done");
+  assert.equal(after([{ status: "failed" }]), "No next run");
+  assert.equal(after([{ status: "running", ended: null }]), "No next run");
+  assert.equal(after([]), "Missed: today 08:00");
+  assert.equal(after([{ status: "skipped" }]), "Missed: today 08:00");
+  // From before its time, so by hand.
+  assert.equal(after([{ started: "2026-01-04T08:00:00" }]), "Missed: today 08:00");
+  assert.equal(after([], new Date("2026-01-05T08:00:20")), "No next run");
 });
 
 test("says why a task doesn't run", () => {
@@ -85,6 +102,7 @@ test("what a task does", () => {
   assert.equal(at([1, 2, 3, 4, 5]), "Weekdays 08:05");
   assert.equal(at([1, 4]), "Mon, Thu 08:05");
   assert.equal(schedule({ type: "hourly", minute: 7 }), "Every hour at :07");
+  assert.equal(schedule({ type: "once", year: 2027, month: 1, day: 5, hour: 8, minute: 5 }), "Once, 5 Jan 2027 08:05");
   assert.deepEqual(details({ ...TASK, details: null }), []);
 });
 

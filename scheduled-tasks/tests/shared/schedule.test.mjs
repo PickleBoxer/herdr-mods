@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { minutesLate, nextTime } from "../../mods/scheduled-tasks/shared/schedule.js";
+import { isOtherYear, minutesLate, nextTime } from "../../mods/scheduled-tasks/shared/schedule.js";
 
 // Has clock changes on 2026-03-29 (02:00 becomes 03:00) and 2026-10-25 (03:00 becomes 02:00).
 process.env.TZ = "Europe/Ljubljana";
@@ -54,4 +54,20 @@ test("the next time", () => {
 test("the next time keeps its hour across a clock change", () => {
   assert.deepEqual(next(at(8), "2026-03-28T09:00:00"), new Date("2026-03-29T08:00:00"));
   assert.deepEqual(next(at(8), "2026-10-24T09:00:00"), new Date("2026-10-25T08:00:00"));
+});
+
+const ONCE = { type: "once", year: 2027, month: 1, day: 5, hour: 8, minute: 0 };
+
+test("a single time", () => {
+  assert.deepEqual(next(ONCE, "2026-12-30T09:00:00"), new Date("2027-01-05T08:00:00"));
+  assert.equal(next(ONCE, "2027-01-05T08:00:00"), null);
+  assert.equal(late(ONCE, "2027-01-05T07:59:59.900"), 0);
+  assert.equal(late(ONCE, "2027-01-06T08:00:00"), 24 * 60);
+});
+
+test("a single time belongs to one year, also when the Mac slept for weeks", () => {
+  const other = (now, schedule = ONCE) => isOtherYear(schedule, new Date(now));
+  assert.deepEqual(["2026-01-05T08:00:00", "2028-01-05T08:00:00"].map((now) => other(now)), [true, true]);
+  assert.deepEqual(["2027-01-05T07:59:59.900", "2027-01-05T08:00:00", "2027-03-01T08:00:00"].map((now) => other(now)), [false, false, false]);
+  assert.equal(other("2028-01-05T08:00:00", at(8)), false);
 });

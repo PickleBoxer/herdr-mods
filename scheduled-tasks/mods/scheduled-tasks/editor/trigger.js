@@ -26,6 +26,8 @@ export function readTrigger(schedule) {
     return { ...START, trigger: schedule };
   }
   if (type === "manual") return { ...START, trigger: "manual" };
+  // Kept as its text, because the menus can't set it yet.
+  if (type === "once") return { ...START, trigger: schedule };
   const [when, time] = schedule.split(" ");
   if (type === "hourly") return { ...START, repeat: "hourly", minute: time.slice(1) };
   if (when === "daily" || when === "weekdays") return { ...START, repeat: when, time };
