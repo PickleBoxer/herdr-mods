@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actions, checkoutsIn, details, inProject, lastRun, nextRun, pastRun, problems } from "../../mods/scheduled-tasks/panel/text.js";
+import {
+  actions, checkoutsIn, details, inProject, lastRun, menuActions, nextRun, pastRun, problems, repeats,
+} from "../../mods/scheduled-tasks/panel/text.js";
 
 process.env.TZ = "Europe/Ljubljana";
 
@@ -87,6 +89,24 @@ test("resume enables only the file that was shown", () => {
 
 test("only delete asks first", () => {
   assert.deepEqual(actions(TASK).filter(({ confirm }) => confirm).map(({ command }) => command), ["delete"]);
+});
+
+test("the menu has the last run between two lines, before delete", () => {
+  const menu = (task, opens) => menuActions({ ...TASK, ...task }, opens);
+  assert.deepEqual(menu({}, true).map(({ command, line }) => [command, Boolean(line)]),
+    [["start", false], ["disable", false], ["edit", false], ["open", true], ["delete", true]]);
+  const open = (task, opens) => menu(task, opens)[3].blocked;
+  assert.equal(open({ runs: [RUN] }, true), null);
+  assert.equal(open({ runs: [RUN] }, false), "It has no conversation to open");
+  assert.equal(open({}, false), "No runs yet");
+});
+
+test("when a task repeats, but not what the next run already says", () => {
+  const of = (schedule) => repeats({ ...TASK, details: { schedule } });
+  assert.equal(of({ type: "hourly", minute: 7 }), "Every hour at :07");
+  assert.equal(of({ type: "manual" }), null);
+  assert.equal(of({ type: "once", year: 2027, month: 1, day: 5, hour: 8, minute: 5 }), null);
+  assert.equal(repeats({ ...TASK, details: null }), null);
 });
 
 test("what a task does", () => {

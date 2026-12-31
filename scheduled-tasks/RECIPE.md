@@ -1,13 +1,13 @@
 # Scheduled tasks
 
-A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, and buttons to run, pause, resume, edit or delete it, or to add a new one. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
+A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, a menu to run, pause, resume, edit or delete it, and a button to add a new one. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
 
 ## What you see
 
 - **Filter:** at the top, **All** and **This project**, 26 px high, the chosen one on `selected`. It starts on All and remembers the choice. At the right, **New task** in `muted`.
-- **Task:** its name, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it in `muted`, 11.5 px: "Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken". Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
+- **Task:** a card on `surface` with a 1 px `border` and 10 px corners. Its name, `muted` when paused, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it the first two lines of the prompt in `muted`, 12 px. Then in `dim`, 11.5 px, the next run ("Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken") and the schedule when it repeats. Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
+- **Menu of a task:** `⋯` at the top right of the card, with **Run now**, **Pause** or **Resume**, **Edit**, a line, **Open last run**, a line, and **Delete** in `blocked`. An item that can't run is in `dim`, and its tooltip says why. **Delete** first asks under the card, with **Delete** and **Cancel**.
 - **Clicked task:** on `selected`, one at a time. Under it:
-  - **Run now**, **Pause** or **Resume**, **Edit** and **Delete**, 26 px on `raised`. Delete first asks in their place, with **Delete** and **Cancel**. When one can't run, it is in `dim` and its tooltip says why.
   - **Show details** or **Hide details:** schedule, folder, permissions, model, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
   - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
 - **Edit dialog:** 580 px wide, with filled fields on `raised` and no borders. At the top "Edit" and the task's name, and a close button. Then:
@@ -27,6 +27,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
 - **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
 - **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
+- **Open last run** does the same as a click on the newest past run.
 - **Menus** open with a click, or with Enter, Space or an arrow key when they have the keyboard. ↑ and ↓ go around the ends, Home and End to them. Enter or Space picks. The item that the keys are on has `selected`, and the chosen one a check mark.
 - **Choose another folder…** opens the system's folder picker. **Use a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. While you type in its search field, ↑ and ↓ move through the skills and Enter picks. The one that the keys are on has `selected`, and a new search starts at the first. Esc closes an open menu first, then the list, then the dialog.
 - **New task** starts with the folder where the active space's first terminal is, so that its runs open in that space. It is empty without a space, or when the space is on another machine.

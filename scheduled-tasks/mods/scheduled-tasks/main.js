@@ -1,15 +1,18 @@
 // The panel with the scheduled tasks. It gets everything from the agent-schedule script in bin/.
 /* global localStorage */
 
-import { View, div } from "gpui-kit";
-import { Button, h_flex, v_flex } from "gpui-base";
+import { View, div, svg } from "gpui-kit";
+import { Button, ScrollHandle, h_flex, v_flex } from "gpui-base";
 import { checking, exec, focused, home, layout, openOverlay, panes, props, run, shared, spaces, terminals, theme, watchFolder, window }
   from "herdr";
+import { button, popupMenu } from "./editor/controls.js";
 import { TaskEditor } from "./editor/dialog.js";
 import { SAVED, agentSchedule, changeTask } from "./editor/script.js";
 import { activeFolder, openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
-import { actions, checkoutsIn, details, inProject, lastRun, nextRun, pastRun, problems } from "./panel/text.js";
+import {
+  checkoutsIn, details, inProject, lastRun, menuActions, nextRun, pastRun, problems, repeats,
+} from "./panel/text.js";
 
 const MINUTE = 60_000;
 const FILTERS = { all: "All", project: "This project" };
@@ -25,9 +28,13 @@ export default class ScheduledTasks extends View {
     this.readAt = 0; // When the last read started. 0 makes the next render read.
     this.reading = false;
     this.watching = false;
-    this.selected = null; // The name of the task that shows its past runs and actions.
+    this.selected = null; // The name of the task that shows its past runs.
     this.unfolded = null; // Whether its details show, once the person chose. Else only for a paused task.
-    this.asking = null; // The action that waits for a yes.
+    this.asking = null; // { name, action } that waits for a yes.
+    this.menu = null; // The name of the task with the open menu.
+    this.menuAt = 0; // Its item that the arrow keys are on.
+    this.menuFocus = cx.focus_handle();
+    this.menuScroll = ScrollHandle.new();
     this.acting = false;
     this.failed = null; // { name, text } of the last action, when it failed.
     this.project = { cwd: null, checkouts: [] };
@@ -126,50 +133,73 @@ export default class ScheduledTasks extends View {
   }
 
   task(t, task) {
-    const last = lastRun(task), open = this.selected === task.name;
+    const open = this.selected === task.name;
+    return v_flex().id(`task-block-${task.name}`).flex_none().gap(6).child(this.card(t, task, open)).children(this.question(t, task))
+      .when(open, (el) => el.children(this.detailsFold(t, task)).child(this.pastRuns(t, task)));
+  }
+
+  // The menu lies over the card and not in it, and keeps its presses, so that they don't open the task.
+  card(t, task, open) {
+    const last = lastRun(task), prompt = task.details?.prompt;
     // The past runs already show why the last one failed.
     const shownProblems = problems(open ? { ...task, runs: [] } : task);
-    // Not a Button, because text doesn't wrap in one.
-    const row = v_flex().id(`task-${task.name}`).flex_none().px(8).py(7).gap(3).rounded(7).cursor_pointer()
-      .when(open, (el) => el.bg(t.selected)).when(!open, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click((_e, cx) => { this.selected = open ? null : task.name; this.unfolded = this.asking = null; cx.notify(); })
-      .child(h_flex().gap(8).items_center()
-        .child(div().flex_1().min_w(0).truncate().font_medium().child(task.name))
+    // Not a Button, because text doesn't wrap in one. The height cuts the prompt after two lines.
+    const body = v_flex().id(`task-${task.name}`).w_full().px(12).py(10).gap(4).rounded(10).border_1().border_color(t.border)
+      .bg(open ? t.selected : t.surface).cursor_pointer().when(!open, (el) => el.hover((s) => s.bg(t.hover)))
+      .on_click((_e, cx) => { this.selected = open ? null : task.name; this.unfolded = null; cx.notify(); })
+      .child(h_flex().pr(28).gap(8).items_center()
+        .child(div().flex_1().min_w(0).truncate().font_medium().text_color(task.enabled ? t.foreground : t.muted).child(task.name))
         .when(Boolean(last), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[last?.color]).child(last?.text ?? ""))))
-      .child(div().text_size(11.5).text_color(t.muted).child(nextRun(task)))
+      .when(Boolean(prompt), (el) => el.child(div().w_full().max_h(34).overflow_hidden().text_size(12).line_height("17px")
+        .text_color(t.muted).child(prompt ?? "")))
+      .child(div().w_full().truncate().text_size(11.5).text_color(t.dim)
+        .child([nextRun(task), repeats(task)].filter(Boolean).join("  ·  ")))
       .children(shownProblems.map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
-    return v_flex().id(`task-block-${task.name}`).flex_none().child(row)
-      .when(open, (el) => el.child(this.actionRow(t, task)).children(this.detailsFold(t, task)).child(this.pastRuns(t, task)));
+    return div().relative().w_full().flex_none().child(body)
+      .child(div().absolute().top(6).right(8).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(this.taskMenu(t, task)));
   }
 
-  actionRow(t, task) {
-    const failed = this.failed?.name === task.name ? this.failed.text : null;
-    const all = actions(task), asked = all.find(({ command, blocked }) => command === this.asking && !blocked);
-    const click = (action) => (_e, cx) => {
-      this.asking = action.confirm && !asked ? action.command : null;
-      if (this.asking) cx.notify();
-      else if (action.command === "edit") this.edit({ name: task.name, hash: task.hash, text: task.text });
-      else this.act(cx, task.name, action);
-    };
-    const cancel = (_e, cx) => { this.asking = null; cx.notify(); };
-    // Asks here and not with Herdr's "confirm", because that one runs a command of Herdr, which can't pass the task to a mod.
-    const buttons = asked
-      ? [this.actionButton(t, `yes-${task.name}`, asked, click(asked)),
-        this.actionButton(t, `no-${task.name}`, { label: "Cancel" }, cancel)]
-      : all.map((action) => this.actionButton(t, `${action.command}-${task.name}`, action, click(action)));
-    return v_flex().id(`actions-${task.name}`).flex_none().px(8).pt(6).pb(4).gap(4)
-      .when(Boolean(asked), (el) => el.child(div().text_size(12).line_height("17px").child(asked?.confirm ?? "")))
-      .child(h_flex().flex_wrap().gap(6).children(buttons))
-      .when(Boolean(failed), (el) => el.child(div().text_size(11.5).line_height("16px").text_color(t.blocked).child(failed ?? "")));
+  taskMenu(t, task) {
+    const { name } = task, open = this.menu === name, lastRunSteps = this.openLast(task);
+    const items = menuActions(task, Boolean(lastRunSteps)).map((action) => ({
+      ...action, key: action.command, danger: action.command === "delete",
+      blocked: this.acting && action.command !== "open" ? "Wait until the last change is done" : action.blocked,
+    }));
+    const move = (at, cx) => { this.menuAt = at; this.menuScroll.scroll_to_item(at); cx.notify(); };
+    const trigger = h_flex().accessibility_label(`Actions of ${name}`).size(24).flex_none().items_center().justify_center().rounded(6)
+      .cursor_pointer().text_color(open ? t.foreground : t.muted).when(open, (el) => el.bg(t.raised)).focus((s) => s.bg(t.raised))
+      .hover((s) => s.bg(t.raised).text_color(t.foreground)).child(svg("mods/scheduled-tasks/icons/more.svg").size(15).flex_none());
+    return popupMenu(t, `task-menu-${name}`, trigger, items, {
+      open, at: this.menuAt, move, focus: this.menuFocus, scroll: this.menuScroll, width: 170, anchor: "top_right",
+      setOpen: (open, cx) => { this.menu = open ? name : null; if (open) move(0, cx); cx.notify(); },
+      choose: (action, cx) => {
+        this.asking = action.confirm ? { name, action } : null;
+        if (action.confirm) cx.notify();
+        else if (action.command === "open") runSteps(lastRunSteps);
+        else if (action.command === "edit") this.edit({ name, hash: task.hash, text: task.text });
+        else this.act(cx, name, action);
+      },
+    });
   }
 
-  actionButton(t, id, { label, blocked }, click) {
-    const off = this.acting || Boolean(blocked);
-    return Button.new(id).disabled(off).flex().h(26).px(10).flex_none().items_center().rounded(7)
-      .text_size(12).bg(t.raised).text_color(off ? t.dim : t.foreground)
-      .when(Boolean(blocked), (el) => el.tooltip(blocked ?? ""))
-      .when(!off, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(click))
-      .child(label);
+  // Null when there is nothing to open.
+  openLast(task) {
+    return task.runs.length ? openRun(task.runs[0], task, herdrNow())?.steps ?? null : null;
+  }
+
+  // Returns elements for children(): what waits for a yes, and why the last action failed. Asks here and not with Herdr's
+  // "confirm", because that one runs a command of Herdr, which can't pass the task to a mod.
+  question(t, task) {
+    const { name } = task, action = this.asking?.name === name ? this.asking.action : null;
+    const failed = this.failed?.name === name ? [this.failed.text] : [];
+    const answer = (yes) => (_e, cx) => { this.asking = null; cx.notify(); if (yes) this.act(cx, name, action); };
+    return [
+      ...(action ? [v_flex().id(`question-${name}`).flex_none().px(12).py(10).gap(8).rounded(10).border_1().border_color(t.blocked)
+        .child(div().w_full().text_size(12).line_height("17px").child(action.confirm))
+        .child(h_flex().gap(6).child(button(t, `yes-${name}`, action.label, false, answer(true)))
+          .child(button(t, `no-${name}`, "Cancel", false, answer(false))))] : []),
+      ...failed.map((text) => div().px(12).text_size(11.5).line_height("16px").text_color(t.blocked).child(text)),
+    ];
   }
 
   // Returns elements for children(). Shown for a paused task, so that the person sees what Resume enables.
@@ -188,14 +218,14 @@ export default class ScheduledTasks extends View {
 
   pastRuns(t, task) {
     const { name, runs } = task;
-    const herdr = { layout: layout(), panes: panes(), spaces: spaces(), terminals: terminals() };
+    const herdr = herdrNow();
     return v_flex().id(`runs-${name}`).flex_none().ml(13).pl(6).mt(2).mb(6).border_l(1).border_color(t.border).text_size(11.5)
       .when(!runs.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No runs yet")))
       .children(runs.map((past) => {
         const { time, status, color, duration, reason } = pastRun(past), open = openRun(past, task, herdr);
         return v_flex().id(`run-${name}-${past.started}`).flex_none().px(8).py(4).gap(2).rounded(6)
           .when(Boolean(open), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(open?.tooltip ?? "")
-            .on_click(() => { for (const [command, args] of open.steps) run(command, args); }))
+            .on_click(() => runSteps(open.steps)))
           .child(h_flex().gap(8).items_center()
             .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(time))
             .child(div().flex_none().text_color(t.dim).child(duration))
@@ -215,12 +245,20 @@ export default class ScheduledTasks extends View {
     return v_flex().id("scheduled-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).children(Object.keys(FILTERS).map((name) => this.filterButton(t, name)))
         .child(div().flex_1()).child(this.newButton(t)))
-      .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(6).pb(6)
+      .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(8).pt(4).pb(8).gap(8)
         .when(Boolean(this.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked)
           .child(`Cannot read the tasks: ${this.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message ?? "")))
         .children(shown.map((task) => this.task(t, task))));
   }
+}
+
+function herdrNow() {
+  return { layout: layout(), panes: panes(), spaces: spaces(), terminals: terminals() };
+}
+
+function runSteps(steps) {
+  for (const [command, args] of steps) run(command, args);
 }
 
 // In an overlay, a pane or a block of the layout.

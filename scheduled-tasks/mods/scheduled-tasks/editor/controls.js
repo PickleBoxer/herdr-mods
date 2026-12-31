@@ -1,4 +1,4 @@
-// The buttons and menus of the edit dialog.
+// The buttons and menus of the edit dialog and the panel.
 
 import { div, svg } from "gpui-kit";
 import { Button, Popover, h_flex, v_flex } from "gpui-base";
@@ -17,17 +17,16 @@ export function button(t, id, label, solid, click) {
     .hover((s) => solid ? s.opacity(0.88) : s.bg(t.hover)).on_click(click).child(label);
 }
 
-// Options are [value, label, hint], and the hint is optional. The dialog keeps whether it is open. A plain one has no
-// background until the pointer is on it. Glyph is the name of an icon, and optional. At is the item that the arrow keys are
-// on, and move changes it. Focus and scroll are the handles of the open list.
-export function menu(t, id, options, { value, open, setOpen, pick, at, move, focus, scroll, plain = false, glyph = null }) {
-  const label = options.find(([x]) => x === value)?.[1] ?? value;
-  const choose = ([x], cx) => { pick(x, cx); setOpen(false, cx); };
+// A list that opens from a trigger. Items are { key, label, hint, checked, blocked, danger, line }, and only the first two
+// are required: blocked is why an item can't be picked, and line draws a line before it. The caller keeps whether it is open.
+// At is the item that the arrow keys are on, and move changes it. Focus and scroll are the handles of the open list.
+export function popupMenu(t, id, trigger, items, { open, setOpen, choose, at, move, focus, scroll, width, anchor = null }) {
+  const pick = (item, cx) => { if (!item.blocked) { setOpen(false, cx); choose(item, cx); } };
   // Escape goes on to the dialog, which closes the menu.
   const listKey = ({ key }, cx) => {
-    const to = movedTo(key, at, options.length);
+    const to = movedTo(key, at, items.length);
     if (to !== null) move(to, cx);
-    else if ((key === "enter" || key === "space") && options[at]) choose(options[at], cx);
+    else if ((key === "enter" || key === "space") && items[at]) pick(items[at], cx);
     else return;
     cx.stop_propagation();
   };
@@ -36,23 +35,36 @@ export function menu(t, id, options, { value, open, setOpen, pick, at, move, foc
     cx.stop_propagation();
     setOpen(true, cx);
   };
-  // Not a Button, because the Popover owns the press.
-  const trigger = h_flex().id(id).flex_none().gap(6).px(plain ? 8 : 10).py(6).items_center().rounded(8).text_size(13).cursor_pointer()
-    .tab_index(0).on_key_down(triggerKey).focus((s) => s.bg(t.hover))
-    .when(!plain, (el) => el.bg(t.raised)).when(open, (el) => el.bg(t.hover)).hover((s) => s.bg(t.hover))
+  const row = (item, i) => {
+    const { key, label, hint, checked, blocked, danger, line } = item;
+    const button = Button.new(`${id}-${key || i}`).disabled(Boolean(blocked)).w_full().flex().flex_none().gap(12).items_center()
+      .px(10).py(6).rounded(6).when(i === at, (el) => el.bg(t.selected)).when(Boolean(blocked), (el) => el.tooltip(blocked ?? ""))
+      .when(!blocked, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => pick(item, cx)))
+      .child(v_flex().flex_1().min_w(0).text_color(blocked ? t.dim : danger ? t.blocked : t.foreground)
+        .child(div().text_size(13).truncate().child(label))
+        .when(Boolean(hint), (el) => el.child(div().text_size(11.5).truncate().text_color(t.dim).child(hint ?? ""))))
+      .when(Boolean(checked), (el) => el.child(icon("check", 13).text_color(t.muted)));
+    return v_flex().w_full().flex_none().when(Boolean(line), (el) => el.child(div().mx(10).my(4).h(1).bg(t.border))).child(button);
+  };
+  // The trigger is not a Button, because the Popover owns the press.
+  return Popover.new(`${id}-menu`).when(Boolean(anchor), (el) => el.anchor(anchor ?? "top_left"))
+    .open(open).on_open_change(setOpen).track_focus(focus)
+    .trigger(trigger.id(id).tab_index(0).on_key_down(triggerKey))
+    .content(v_flex().id(`${id}-list`).track_focus(focus).on_key_down(listKey).track_scroll(scroll)
+      .w(width).max_h(260).overflow_y_scroll().p(4).rounded(10)
+      .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground).shadow_lg().children(items.map(row)));
+}
+
+// Picks a value. Options are [value, label, hint], and the hint is optional. A plain one has no background until the pointer
+// is on it. Glyph is the name of an icon, and optional. The rest is for popupMenu.
+export function menu(t, id, options, { value, pick, plain = false, glyph = null, ...list }) {
+  const label = options.find(([x]) => x === value)?.[1] ?? value;
+  const trigger = h_flex().flex_none().gap(6).px(plain ? 8 : 10).py(6).items_center().rounded(8).text_size(13).cursor_pointer()
+    .focus((s) => s.bg(t.hover)).when(!plain, (el) => el.bg(t.raised)).when(list.open, (el) => el.bg(t.hover)).hover((s) => s.bg(t.hover))
     .when(Boolean(glyph), (el) => el.child(icon(glyph ?? "", 13).text_color(t.muted)))
     .child(div().max_w(280).truncate().child(label)).child(icon("chevron-down", 12).text_color(t.dim));
-  const item = (option, i) => {
-    const [x, name, hint] = option;
-    return Button.new(`${id}-${i}`).w_full().flex().flex_none().gap(12).items_center().px(10).py(6)
-      .rounded(6).cursor_pointer().when(i === at, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => choose(option, cx))
-      .child(v_flex().flex_1().min_w(0).child(div().text_size(13).truncate().child(name))
-        .when(Boolean(hint), (el) => el.child(div().text_size(11.5).truncate().text_color(t.dim).child(hint ?? ""))))
-      .when(x === value, (el) => el.child(icon("check", 13).text_color(t.muted)));
-  };
-  return Popover.new(`${id}-menu`).open(open).on_open_change(setOpen).track_focus(focus).trigger(trigger)
-    .content(v_flex().id(`${id}-list`).track_focus(focus).on_key_down(listKey).track_scroll(scroll)
-      .w(options.some(([, , hint]) => hint) ? 260 : 160).max_h(260).overflow_y_scroll().p(4).rounded(10)
-      .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground).shadow_lg().children(options.map(item)));
+  const items = options.map(([key, label, hint]) => ({ key, label, hint, checked: key === value }));
+  return popupMenu(t, id, trigger, items, {
+    ...list, choose: ({ key }, cx) => pick(key, cx), width: options.some(([, , hint]) => hint) ? 260 : 160,
+  });
 }
