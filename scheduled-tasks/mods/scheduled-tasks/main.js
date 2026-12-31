@@ -13,7 +13,7 @@ import { taskPage } from "./page/task.js";
 import { activeFolder, openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
 import {
-  checkoutsIn, inProject, lastRun, menuActions, nextRun, problems, repeats,
+  cardActions, checkoutsIn, inProject, lastRun, menuActions, nextRun, problems, repeats,
 } from "./panel/text.js";
 
 const MINUTE = 60_000;
@@ -86,6 +86,8 @@ export default class ScheduledTasks extends View {
     openOverlay({ mod: "scheduled-tasks", kind: "dialog", modal: true, width: 580, props: { edit } });
   }
 
+  editTask({ name, hash, text }) { this.edit({ name, hash, text }); }
+
   // The script writes there when a run starts, changes or ends. The folder is missing before the first run, and the next
   // read tries again then.
   watch(cx) {
@@ -141,9 +143,10 @@ export default class ScheduledTasks extends View {
   page(t, task) {
     const { name } = task;
     return taskPage(t, task, {
-      width: this.width, menu: this.taskMenu(t, task), question: this.question(t, task),
+      width: this.width, menu: this.taskMenu(t, task, this.actionsOf(task)), question: this.question(t, task),
       actions: Object.fromEntries(this.actionsOf(task).map((action) => [action.command, action])),
       act: (action, cx) => this.act(cx, name, action), back: (_e, cx) => this.select(null, cx),
+      edit: () => this.editTask(task),
       openRun: (past) => {
         const open = openRun(past, task, herdrNow());
         return open && { tooltip: open.tooltip, open: () => runSteps(open.steps) };
@@ -171,8 +174,9 @@ export default class ScheduledTasks extends View {
       .child(div().w_full().truncate().text_size(11.5).text_color(t.dim)
         .child([nextRun(task), repeats(task)].filter(Boolean).join("  ·  ")))
       .children(problems(task).map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
+    const menu = this.taskMenu(t, task, cardActions(this.actionsOf(task)));
     return div().relative().w_full().flex_none().child(body)
-      .child(div().absolute().top(6).right(8).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(this.taskMenu(t, task)));
+      .child(div().absolute().top(6).right(8).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(menu));
   }
 
   actionsOf(task) {
@@ -180,9 +184,9 @@ export default class ScheduledTasks extends View {
       this.acting && action.command !== "open" ? { ...action, blocked: "Wait until the last change is done" } : action);
   }
 
-  taskMenu(t, task) {
+  taskMenu(t, task, all) {
     const { name } = task, open = this.menu === name;
-    const items = this.actionsOf(task).map((action) => ({ ...action, key: action.command, danger: action.command === "delete" }));
+    const items = all.map((action) => ({ ...action, key: action.command, danger: action.command === "delete" }));
     const move = (at, cx) => { this.menuAt = at; this.menuScroll.scroll_to_item(at); cx.notify(); };
     const trigger = h_flex().accessibility_label(`Actions of ${name}`).size(24).flex_none().items_center().justify_center().rounded(6)
       .cursor_pointer().text_color(open ? t.foreground : t.muted).when(open, (el) => el.bg(t.raised)).focus((s) => s.bg(t.raised))
@@ -194,7 +198,8 @@ export default class ScheduledTasks extends View {
         this.asking = action.confirm ? { name, action } : null;
         if (action.confirm) cx.notify();
         else if (action.command === "open") runSteps(this.openLast(task));
-        else if (action.command === "edit") this.edit({ name, hash: task.hash, text: task.text });
+        else if (action.command === "show") this.select(name, cx);
+        else if (action.command === "edit") this.editTask(task);
         else this.act(cx, name, action);
       },
     });

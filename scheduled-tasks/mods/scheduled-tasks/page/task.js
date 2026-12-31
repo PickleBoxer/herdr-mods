@@ -9,15 +9,15 @@ const ROOMY = 480; // From here on, the buttons are beside the name.
 
 const icon = (name, size) => svg(`mods/scheduled-tasks/icons/${name}.svg`).size(size).flex_none();
 
-// Actions are the ones of the menu by their command, and act does one. Question is a list of elements. OpenRun returns
-// { tooltip, open } for a past run, or null when there is nothing to open.
-export function taskPage(t, task, { width, menu, question, actions, act, back, openRun }) {
+// Actions are the ones of the menu by their command, and act does one. Edit opens the dialog. Question is a list of elements.
+// OpenRun returns { tooltip, open } for a past run, or null when there is nothing to open.
+export function taskPage(t, task, { width, menu, question, actions, act, edit, back, openRun }) {
   const wide = width >= WIDE, side = width >= ROOMY ? 32 : 14;
   const path = h_flex().w_full().h(40).flex_none().px(side / 2).gap(8).items_center().border_b(1).border_color(t.border)
     .child(Button.new("task-back").flex_none().text_color(t.muted).cursor_pointer().hover((s) => s.text_color(t.foreground))
       .focus((s) => s.text_color(t.foreground)).on_click(back).child("Scheduled tasks"))
     .child(div().flex_none().text_color(t.dim).child("/")).child(div().min_w(0).truncate().child(task.name)).child(menu);
-  const history = pastRuns(t, task, openRun), settings = settingsList(t, task);
+  const history = pastRuns(t, task, openRun), settings = settingsList(t, task, actions.edit.blocked, edit);
   const columns = wide
     ? h_flex().w_full().gap(48).items_start().child(history.flex_1()).child(settings.w(width < 960 ? 280 : 350).flex_none())
     : v_flex().w_full().gap(24).child(history.w_full()).child(settings.w_full());
@@ -73,10 +73,26 @@ function pastRuns(t, task, openRun) {
     .child(task.runs.length ? v_flex().mx(-8).children(task.runs.map(row)) : none);
 }
 
-function settingsList(t, task) {
-  return v_flex().min_w(0).children(details(task).map(([title, text, hint], i) => v_flex().w_full().flex_none().gap(6).py(12)
-    .when(i === 0, (el) => el.pt(0)).when(i > 0, (el) => el.border_t(1).border_color(t.border))
-    .child(div().font_medium().child(title))
-    .child(div().w_full().line_height("19px").text_color(t.muted).child(text))
-    .when(Boolean(hint), (el) => el.child(div().w_full().text_size(12).line_height("17px").text_color(t.dim).child(hint ?? "")))));
+// A click on one opens the edit dialog, or a tooltip says why it can't. The height cuts the instructions after two lines, but
+// not for a paused task, so that the person sees all of what the switch turns on.
+function settingsList(t, task, blocked, edit) {
+  const key = ({ key }, cx) => {
+    if (key !== "enter" && key !== "space") return;
+    cx.stop_propagation();
+    edit();
+  };
+  const row = ([title, text, hint], i) => {
+    const cut = title === "Instructions" && task.enabled;
+    // Not a Button, because text doesn't wrap in one.
+    const setting = v_flex().id(`setting-${title}`).accessibility_label(`${title}, edit`).w_full().gap(6).px(10).py(9).rounded(8)
+      .when(Boolean(blocked), (el) => el.tooltip(blocked ?? ""))
+      .when(!blocked, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tab_index(0).focus((s) => s.bg(t.hover))
+        .on_key_down(key).on_click(() => edit()))
+      .child(div().font_medium().child(title))
+      .child(div().w_full().line_height("19px").text_color(t.muted).when(cut, (el) => el.max_h(38).overflow_hidden()).child(text))
+      .when(Boolean(hint), (el) => el.child(div().w_full().text_size(12).line_height("17px").text_color(t.dim).child(hint ?? "")));
+    return v_flex().w_full().flex_none().when(i > 0, (el) => el.child(div().mx(10).my(3).h(1).bg(t.border))).child(setting);
+  };
+  // The titles line up with the rest of the page, and only the background of a row goes beyond it.
+  return v_flex().min_w(0).child(v_flex().mx(-10).mt(-9).children(details(task).map(row)));
 }

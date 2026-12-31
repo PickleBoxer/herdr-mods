@@ -47,25 +47,37 @@ export class TaskEditor {
     this.prompt = TextareaState.new({ placeholder: "Give instructions for how you want this task to go" });
     this.prompt.set_auto_grow(6, 16);
     this.prompt.set_value(prompt);
+    // Save is off until something changes.
+    for (const field of [this.prompt, this.date, this.time, this.minute, ...Object.values(this.inputs)]) {
+      field.on("change", (_e, cx) => cx.notify());
+    }
     (this.newName ?? this.prompt).focus();
   }
 
   close() { closeOverlay(this.overlay); }
 
+  choices() {
+    const { trigger, repeat, days } = this;
+    return { trigger, repeat, days, date: this.date.value(), time: this.time.value(), minute: this.minute.value() };
+  }
+
+  // The text of the file with what the dialog shows. The same text when nothing changed.
+  written() {
+    const fields = Object.fromEntries(Object.entries(this.inputs).map(([key, input]) => [key, input.value().trim()]));
+    return writeFields(this.text, {
+      ...fields, folder: this.folder, schedule: writeTrigger(this.choices()), permissions: this.permissions,
+      model: this.model, max_late: this.maxLate, prompt: this.prompt.value(),
+    });
+  }
+
   // Stays open after an error, so that the text isn't lost.
   save(cx) {
     if (this.saving) return;
-    const { trigger, repeat, days } = this;
-    const choices = { trigger, repeat, days, date: this.date.value(), time: this.time.value(), minute: this.minute.value() };
-    this.error = triggerError(choices, this.schedule);
+    this.error = triggerError(this.choices(), this.schedule);
     this.saving = !this.error;
     cx.notify();
     if (this.error) return;
-    const fields = Object.fromEntries(Object.entries(this.inputs).map(([key, input]) => [key, input.value().trim()]));
-    const text = writeFields(this.text, {
-      ...fields, folder: this.folder, schedule: writeTrigger(choices), permissions: this.permissions,
-      model: this.model, max_late: this.maxLate, prompt: this.prompt.value(),
-    });
+    const text = this.written();
     cx.spawn(async (cx) => {
       try {
         if (this.newName) await changeTask("create", this.newName.value().trim(), text);
@@ -282,6 +294,7 @@ export class TaskEditor {
       .child(h_flex().px(24).py(14).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).text_size(12).line_height("17px").text_color(t.blocked).child(this.error ?? ""))
         .child(button(t, "editor-cancel", "Cancel", false, () => this.close()))
-        .child(button(t, "editor-save", this.saving ? "Saving…" : this.newName ? "Create" : "Save", true, (_e, cx) => this.save(cx))));
+        .child(button(t, "editor-save", this.saving ? "Saving…" : this.newName ? "Create" : "Save", true,
+          (_e, cx) => this.save(cx), this.saving || (!this.newName && this.written() === this.text))));
   }
 }

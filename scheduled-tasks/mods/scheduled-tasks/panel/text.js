@@ -9,6 +9,7 @@
 //   actions        a list of { label, command, hash, blocked, confirm }. Command is one of agent-schedule, or "edit" for the
 //                  dialog, hash is of the shown version, for enable, blocked says why it can't run now, and confirm is what to ask first
 //   menuActions    the actions for its menu, with "open" for its last run. Line says that a line comes before it
+//   cardActions    the same for the menu on a card, where Resume only shows the task
 //   repeats        its schedule, or null when it doesn't repeat
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
@@ -111,6 +112,10 @@ export function menuActions(task, opens) {
   const all = actions(task), blocked = opens ? null : task.runs.length ? "It has no conversation to open" : "No runs yet";
   return [...all.slice(0, -1), { label: "Open last run", command: "open", blocked, line: true }, { ...all.at(-1), line: true }];
 }
+
+// Claude can write a task, so the person sees all of it before it runs on its schedule.
+export const cardActions = (all) =>
+  all.map((action) => action.command === "enable" ? { label: "Resume…", command: "show", blocked: null } : action);
 
 export function repeats({ details: values }) {
   return ["days", "hourly"].includes(values?.schedule.type) ? scheduleText(values.schedule) : null;

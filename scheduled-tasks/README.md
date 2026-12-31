@@ -52,7 +52,7 @@ The file is short. It tells Claude to run `agent-schedule --skill`, which prints
 
 ## Create a task yourself
 
-Click **New task** in the panel and fill in the [fields](#fields). **Folder** starts as the one of the space you are in, and its menu has the folders of your other spaces. The task starts paused, and **Resume** turns on its schedule.
+Click **New task** in the panel and fill in the [fields](#fields). **Folder** starts as the one of the space you are in, and its menu has the folders of your other spaces. The task starts paused, and the switch on its page turns on its schedule.
 
 Or write the file:
 

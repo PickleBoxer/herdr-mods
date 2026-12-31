@@ -11,10 +11,10 @@ export function textButton(t, id, label, click) {
     .on_click(click).child(label);
 }
 
-export function button(t, id, label, solid, click) {
-  return Button.new(id).flex_none().px(12).py(6).rounded(8).bg(solid ? t.solid : t.raised).text_size(13)
-    .text_color(solid ? t.solid_foreground : t.foreground).cursor_pointer()
-    .hover((s) => solid ? s.opacity(0.88) : s.bg(t.hover)).on_click(click).child(label);
+export function button(t, id, label, solid, click, off = false) {
+  return Button.new(id).disabled(off).flex_none().px(12).py(6).rounded(8).bg(solid && !off ? t.solid : t.raised).text_size(13)
+    .text_color(off ? t.dim : solid ? t.solid_foreground : t.foreground)
+    .when(!off, (el) => el.cursor_pointer().hover((s) => solid ? s.opacity(0.88) : s.bg(t.hover)).on_click(click)).child(label);
 }
 
 // A list that opens from a trigger. Items are { key, label, hint, checked, blocked, danger, line }, and only the first two

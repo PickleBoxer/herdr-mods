@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  actions, checkoutsIn, details, inProject, lastRun, menuActions, nextRun, pastRun, problems, repeats,
+  actions, cardActions, checkoutsIn, details, inProject, lastRun, menuActions, nextRun, pastRun, problems, repeats,
 } from "../../mods/scheduled-tasks/panel/text.js";
 
 process.env.TZ = "Europe/Ljubljana";
@@ -99,6 +99,13 @@ test("the menu has the last run between two lines, before delete", () => {
   assert.equal(open({ runs: [RUN] }, true), null);
   assert.equal(open({ runs: [RUN] }, false), "It has no conversation to open");
   assert.equal(open({}, false), "No runs yet");
+});
+
+test("resume on a card shows the task first, also when it can't be resumed now", () => {
+  const card = (task) => cardActions(menuActions({ ...TASK, ...task }, true));
+  assert.deepEqual(card({}), menuActions(TASK, true));
+  const [, resume] = card({ enabled: false, errors: ["denny: unknown field"] });
+  assert.deepEqual(resume, { label: "Resume…", command: "show", blocked: null });
 });
 
 test("when a task repeats, but not what the next run already says", () => {
