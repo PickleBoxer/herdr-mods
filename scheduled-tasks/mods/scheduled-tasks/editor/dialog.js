@@ -2,27 +2,28 @@
 
 import { div } from "gpui-kit";
 import { Button, h_flex, Input, InputState, ScrollHandle, Textarea, TextareaState, v_flex } from "gpui-base";
-import { closeOverlay, home, layout, panes, pickFolder, run, setShared, settings, spaces, theme } from "herdr";
-import { SETUP_SKILL, setUpWithClaude, spaceFolders } from "../panel/open.js";
+import { closeOverlay, home, panes, pickFolder, run, setShared, settings, spaces, theme } from "herdr";
+import { spaceFolders } from "../panel/open.js";
 import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
 import { button, icon, menu, textButton } from "./controls.js";
 import {
   LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, shortPath, usesAdvanced, withValue,
 } from "./options.js";
-import { SAVED, changeTask, readSkills } from "./script.js";
+import { SAVED, changeTask, readSkills, setupSteps } from "./script.js";
 import { matching, withSkill } from "./skill.js";
 import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTrigger } from "./trigger.js";
 
 export class TaskEditor {
-  // Text is the task file, and hash belongs to it. A new task has none of them, but can have a folder to start with.
-  constructor({ name = null, hash, text = NEW_TASK, folder }, overlay, cx) {
+  // Text is the task file, and hash belongs to it. A new task has no name and hash, but can
+  // start with a folder, and with the text and suggested name of a template.
+  constructor({ name = null, hash, text = NEW_TASK, folder, suggested = "" }, overlay, cx) {
     const { prompt, permissions, model, max_late: maxLate, schedule, folder: own, ...fields } = readFields(text);
     const { trigger, repeat, days, date, time, minute } = readTrigger(schedule);
     Object.assign(this, { name, hash, text, overlay, schedule });
     this.folder = folder ? shortPath(folder, home()) : own;
     Object.assign(this, { permissions, model, maxLate, trigger, repeat, days, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
-    this.newName = name === null ? InputState.new({ placeholder: "morning-brief" }) : null;
+    this.newName = name === null ? InputState.new({ value: suggested, placeholder: "morning-brief" }) : null;
     this.inputs = {
       deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
     };
@@ -106,18 +107,12 @@ export class TaskEditor {
     });
   }
 
-  // Claude would only say that it doesn't know the command, so this looks for the skill first.
   setUp(cx) {
     this.error = null;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const skills = await readSkills(this.folder);
-        if (!skills.some(({ name }) => name === SETUP_SKILL)) {
-          throw new Error(`The ${SETUP_SKILL} skill is not installed. The README of scheduled-tasks says how.`);
-        }
-        const folder = this.folder ? this.folder.replace(/^~(?=\/|$)/, home()) : home();
-        const steps = setUpWithClaude({ folder, text: this.prompt.value() }, { layout: layout(), panes: panes(), spaces: spaces() });
+        const steps = await setupSteps(this.folder, this.prompt.value());
         this.close();
         for (const [command, args] of steps) run(command, args);
       } catch (e) {

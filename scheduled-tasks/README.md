@@ -46,13 +46,13 @@ mkdir -p ~/.claude/skills/schedule-task
 cp ~/.config/herdr-app/mods/scheduled-tasks/skill/SKILL.md ~/.claude/skills/schedule-task/
 ```
 
-Then click **New task** in the panel and **Set up with Claude instead**, which opens Claude in a new tab with the skill and the instructions you wrote so far. Or ask in any conversation, for example: "Every Monday at 9, list the outdated dependencies of ~/code/example." Claude asks in one dialog for what your request leaves open: what the task does, how often it runs and at what time. It writes the task paused, shows it to you, and enables it only after you say yes. That is an instruction and not a lock: an agent with access to your shell could enable a task itself.
+Then click **New task** in the panel and **Set up with Claude**, which opens Claude in a new tab with the skill. Or ask in any conversation, for example: "Every Monday at 9, list the outdated dependencies of ~/code/example." Claude asks in one dialog for what your request leaves open: what the task does, how often it runs and at what time. It writes the task paused, shows it to you, and enables it only after you say yes. That is an instruction and not a lock: an agent with access to your shell could enable a task itself.
 
 The file is short. It tells Claude to run `agent-schedule --skill`, which prints the manual of the installed version.
 
 ## Create a task yourself
 
-Click **New task** in the panel and fill in the [fields](#fields). **Folder** starts as the one of the space you are in, and its menu has the folders of your other spaces. The task starts paused, and the switch on its page turns on its schedule.
+Click **New task** in the panel, then **Set up manually**, and fill in the [fields](#fields). Or start from one on the **Templates** tab: they only read, and most need the `gh` CLI. **Folder** starts as the one of the space you are in, and its menu has the folders of your other spaces. The task starts paused, and the switch on its page turns on its schedule.
 
 Or write the file:
 

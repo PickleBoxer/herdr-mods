@@ -4,7 +4,10 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 ## What you see
 
-- **Tools:** at the top right, three icons of 26 px in `muted`, then **New task**. The icons show only when there are tasks:
+- **Tabs:** at the top left, **Yours** and **Templates**, 26 px high, the chosen one on `selected`. They are hidden while there are no tasks.
+- **New task:** at the top right, in `muted`, a menu with **Set up with Claude** and **Set up manually**. Under 340 px, it is only a plus.
+- **Templates:** six rows, each with an icon on `raised`, a title, what it does in `muted` and when it runs in `dim`.
+- **Tools:** left of **New task**, three icons of 26 px in `muted`. They show only on **Yours**, and only when there are tasks:
   - **Search** opens a field under the tools, on `raised`.
   - **Filter** is a menu with **All tasks**, **This project**, **Active**, **Paused** and **Needs attention**. **Sort by** is one with **Next run**, **Last run** and **Name**. Their icons are `accent` when the choice is not the first one, and the tooltip says the choice.
 - **Task:** a card on `surface` with a 1 px `border` and 10 px corners. Its name, `muted` when paused, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it the first two lines of the prompt in `muted`, 12 px. Then in `dim`, 11.5 px, the next run ("Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken") and the schedule when it repeats. Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
@@ -24,7 +27,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
   - Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`), which is off until something changes.
 - **Skill list:** above the instructions while it is open: a field to find a skill by name, then up to 180 px of skills, each with its command and its description in `dim`.
 - **New task dialog:** the same, but called "New scheduled task", with the underlined link **Set up with Claude instead** and **Name** first, the active space's folder in **Folder**, "Starts paused." after the line in `dim`, and **Create**.
-- **Empty:** "No scheduled tasks yet", "No tasks match" with **Clear search and filter**, or why the tasks can't be read in `blocked`.
+- **Empty:** a clock, "No scheduled tasks yet", **Set up manually** and the templates under a `border` line. Else "No tasks match" with **Clear search and filter**, or why the tasks can't be read in `blocked`.
 
 ## How it behaves
 
@@ -35,7 +38,9 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Open last run** does the same as a click on the newest past run.
 - **Menus** open with a click, or with Enter, Space or an arrow key when they have the keyboard. ↑ and ↓ go around the ends, Home and End to them. Enter or Space picks. The item that the keys are on has `selected`, and the chosen one a check mark.
 - **Choose another folder…** opens the system's folder picker. **Use a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. While you type in its search field, ↑ and ↓ move through the skills and Enter picks. The one that the keys are on has `selected`, and a new search starts at the first. Esc closes an open menu first, then the list, then the dialog.
-- **New task** starts with the folder where the active space's first terminal is, so that its runs open in that space. It is empty without a space, or when the space is on another machine.
+- **A click on a template** opens the dialog for a new task with its name, instructions and schedule. All of them use Auto and deny **Edit** and **Write**, because they only read.
+- **Set up with Claude** in the menu does the same as the link in the dialog, without instructions. An error shows above the list.
+- **Set up manually**, also from a template, starts with the folder where the active space's first terminal is, so that its runs open in that space. It is empty without a space, or when the space is on another machine.
 - **Set up with Claude instead** closes the dialog and runs `claude` with `/schedule-task` and the instructions written so far, in a new tab. The tab opens in the space of the folder, else in the active one. Without the skill, the dialog stays open and says so.
 - **Create** writes a paused task and syncs only that one. It never replaces a file, so a taken name is an error.
 - **During a run**, all of these are blocked, because a running job can't be synced.
@@ -54,8 +59,8 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 - `page/task.js`: the page of one task.
 - `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
-- `panel/`: what the panel says, which tasks it lists and how it opens a run, without Herdr imports, so node can test it.
-- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which has only a folder for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again. `options.js` has what its menus offer and `trigger.js` turns a schedule into its choices and back, both without Herdr imports.
+- `panel/`: what the panel says, which tasks it lists, the templates and how it opens a run, without Herdr imports, so node can test it.
+- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which for a new task has only a folder, or also the text and suggested name of a template, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again. `options.js` has what its menus offer and `trigger.js` turns a schedule into its choices and back, both without Herdr imports.
 - `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `skills.js` lists the skills for a folder, `node-path.js` picks the path of node and `notify.js` shows a notification.
 - `shared/`: the task file's parser and the schedule's times, for the script and the panel.
 - `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.

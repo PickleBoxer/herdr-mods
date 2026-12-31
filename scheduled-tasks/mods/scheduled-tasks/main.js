@@ -2,20 +2,24 @@
 /* global localStorage */
 
 import { View, div, svg } from "gpui-kit";
-import { Button, Input, InputState, ScrollHandle, h_flex, v_flex } from "gpui-base";
+import { Button, Input, InputState, ScrollHandle, Tab, Tabs, h_flex, v_flex } from "gpui-base";
 import {
   checking, exec, focused, home, layout, openOverlay, panes, props, run, settings, shared, spaces, terminals, theme, watchFolder, window,
 } from "herdr";
 import { button, icon, popupMenu } from "./editor/controls.js";
 import { TaskEditor } from "./editor/dialog.js";
-import { SAVED, agentSchedule, changeTask } from "./editor/script.js";
+import { SAVED, agentSchedule, changeTask, setupSteps } from "./editor/script.js";
 import { taskPage } from "./page/task.js";
 import { FILTERS, SORTS, choice, listed } from "./panel/list.js";
 import { activeFolder, openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
+import { TEMPLATES, newTask, templateTime } from "./panel/templates.js";
 import { cardActions, checkoutsIn, lastRun, menuActions, nextRun, problems, repeats } from "./panel/text.js";
 
 const MINUTE = 60_000;
+const COMPACT = 340; // Under this width, New task is only an icon.
+const TABS = { yours: "Yours", templates: "Templates" };
+const NEW = [{ key: "claude", label: "Set up with Claude" }, { key: "manual", label: "Set up manually" }];
 const ownIcon = (name) => svg(`mods/scheduled-tasks/icons/${name}.svg`).size(15).flex_none();
 
 export default class ScheduledTasks extends View {
@@ -31,6 +35,8 @@ export default class ScheduledTasks extends View {
     this.selected = null; // The name of the task whose page shows.
     this.width = 0; // Of this view. The page of a task needs it for its columns.
     this.asking = null; // { name, action } that waits for a yes.
+    this.tab = "yours";
+    this.setupError = null; // Why Claude could not be opened for a new task.
     this.searching = false; // True while the search field shows.
     this.search = InputState.new({ placeholder: "Find a task" });
     this.search.on("change", (_e, cx) => cx.notify());
@@ -160,10 +166,61 @@ export default class ScheduledTasks extends View {
       .child(button(t, "clear-search", "Clear search and filter", false, clear));
   }
 
-  newButton(t) {
-    return Button.new("new-task").flex().h(26).px(8).flex_none().items_center().rounded(7).text_size(12).text_color(t.muted)
-      .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .on_click(() => this.edit({ folder: activeFolder({ panes: panes(), spaces: spaces() }) })).child("New task");
+  tabs(t) {
+    return Tabs.new("scheduled-tabs").flex().flex_none().gap(2).children(Object.entries(TABS).map(([key, label]) => {
+      const on = this.tab === key;
+      return Tab.new(`scheduled-tab-${key}`).selected(on).flex().h(26).px(8).flex_none().items_center().rounded(7).text_size(12)
+        .cursor_pointer().text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected))
+        .hover((s) => s.text_color(t.foreground)).on_click((_e, cx) => { this.tab = key; cx.notify(); }).child(label);
+    }));
+  }
+
+  newMenu(t) {
+    const compact = this.width > 0 && this.width < COMPACT, open = this.menu === "new-task";
+    const trigger = h_flex().accessibility_label("New task").h(26).px(compact ? 6 : 8).gap(4).flex_none().items_center().rounded(7)
+      .text_size(12).cursor_pointer().text_color(open ? t.foreground : t.muted).when(open, (el) => el.bg(t.selected))
+      .when(compact, (el) => el.tooltip("New task")).focus((s) => s.bg(t.hover)).hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .children(compact ? [icon("plus", 14)] : ["New task", icon("chevron-down", 12)]);
+    return this.openMenu(t, "new-task", trigger, NEW, {
+      choose: ({ key }, cx) => key === "claude" ? this.setUp(cx) : this.newManual(),
+    });
+  }
+
+  newManual() { this.edit({ folder: newFolder() }); }
+
+  setUp(cx) {
+    this.setupError = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        runSteps(await setupSteps(newFolder() ?? "", ""));
+      } catch (e) {
+        this.setupError = e.message ?? String(e);
+        cx.notify();
+      }
+    });
+  }
+
+  // Not a Button, because text doesn't wrap in one.
+  template(t, template) {
+    const { name, title, about } = template;
+    return h_flex().id(`template-${name}`).w_full().flex_none().p(8).gap(12).items_start().rounded(10).cursor_pointer()
+      .hover((s) => s.bg(t.hover)).on_click(() => this.edit(newTask(template, newFolder())))
+      .child(h_flex().size(32).flex_none().items_center().justify_center().rounded(8).bg(t.raised).text_color(t.muted)
+        .child(ownIcon(template.icon)))
+      .child(v_flex().flex_1().min_w(0).gap(3).child(div().font_medium().child(title))
+        .child(div().w_full().text_size(12).line_height("17px").text_color(t.muted).child(about))
+        .child(div().text_size(11.5).text_color(t.dim).child(templateTime(template))));
+  }
+
+  templates(t) { return TEMPLATES.map((template) => this.template(t, template)); }
+
+  empty(t) {
+    return [
+      v_flex().w_full().flex_none().pt(28).pb(20).gap(12).items_center().child(icon("clock", 32).text_color(t.dim))
+        .child("No scheduled tasks yet").child(button(t, "empty-new", "Set up manually", false, () => this.newManual())),
+      div().w_full().h(1).flex_none().bg(t.border), ...this.templates(t),
+    ];
   }
 
   task(t, task) {
@@ -276,25 +333,32 @@ export default class ScheduledTasks extends View {
     // Also when the filter hides it.
     const selected = all.find(({ name }) => name === this.selected);
     if (selected) return root.child(this.page(t, selected));
-    const message = !this.tasks ? (this.error ? null : "Loading tasks…") : !all.length ? "No scheduled tasks yet" : null;
+    // The empty view has the templates too, so it needs no tabs.
+    const empty = this.tasks?.length === 0, listing = !empty && this.tab === "yours", tools = listing && all.length > 0;
+    const content = empty ? this.empty(t) : !listing ? this.templates(t)
+      : !this.tasks ? (this.error ? [] : [div().p(8).text_size(12).text_color(t.dim).child("Loading tasks…")])
+        : shown.length ? shown.map((task) => this.task(t, task)) : [this.nothingFound(t)];
+    const errors = [this.setupError, this.error && `Cannot read the tasks: ${this.error}`].filter(Boolean);
     const escape = (cx) => { cx.stop_propagation(); this.setSearching(false, cx); };
     const searchField = div().px(8).pt(4).flex_none().on_action("overlay.close", (_e, cx) => escape(cx))
       .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })
       .child(Input.new(this.search).w_full().h(30).px(10).rounded(8).bg(t.raised).text_size(13).text_color(t.foreground));
     return root
-      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).items_center().child(div().flex_1())
-        .children(all.length ? this.tools(t) : []).child(this.newButton(t)))
-      .children(all.length && this.searching ? [searchField] : [])
+      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).items_center().children(empty ? [] : [this.tabs(t)]).child(div().flex_1())
+        .children(tools ? this.tools(t) : []).child(this.newMenu(t)))
+      .children(tools && this.searching ? [searchField] : [])
       .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(8).pt(4).pb(8).gap(8)
-        .when(Boolean(this.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked)
-          .child(`Cannot read the tasks: ${this.error}`)))
-        .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message ?? "")))
-        .children(all.length && !shown.length ? [this.nothingFound(t)] : shown.map((task) => this.task(t, task))));
+        .children(errors.map((text) => div().p(8).flex_none().text_size(12).line_height("17px").text_color(t.blocked).child(text)))
+        .children(content));
   }
 }
 
 function herdrNow() {
   return { layout: layout(), panes: panes(), spaces: spaces(), terminals: terminals() };
+}
+
+function newFolder() {
+  return activeFolder({ panes: panes(), spaces: spaces() });
 }
 
 function runSteps(steps) {
