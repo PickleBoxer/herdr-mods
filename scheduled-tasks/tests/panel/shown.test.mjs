@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isShown } from "../../mods/scheduled-tasks/panel/shown.js";
+import { PAGE, findNode, isShown, pageOpen } from "../../mods/scheduled-tasks/panel/shown.js";
 
 const tasksLayout = () => JSON.parse(readFileSync(new URL("../../../agent-tasks/layouts/tasks.json", import.meta.url), "utf8"));
 const find = (node, id) => node.id === id ? node : (node.children ?? []).map((c) => find(c, id)).find(Boolean);
@@ -25,4 +25,17 @@ test("in any other place of a layout", () => {
   assert.equal(isShown({ type: "row", floating: [block] }), true);
   assert.equal(isShown({ type: "stack", children: [{ id: "b", type: "block" }, block] }), false);
   assert.equal(isShown(null), false);
+});
+
+test("the row in the sidebar opens the page, and doesn't count as the view with the tasks", () => {
+  const layout = tasksLayout(), row = findNode(layout, "scheduled-row");
+  assert.equal(row.hidden, true);
+  row.hidden = false;
+  assert.equal(isShown(layout), false);
+  assert.equal(pageOpen(layout), false);
+  assert.equal(findNode(layout, PAGE.block).content.mod, "scheduled-tasks");
+  assert.ok(findNode(layout, PAGE.stack).children.some(({ id }) => id === PAGE.child));
+  findNode(layout, PAGE.stack).active = PAGE.child;
+  assert.equal(pageOpen(layout), true);
+  assert.equal(pageOpen({ type: "row", children: [] }), false);
 });

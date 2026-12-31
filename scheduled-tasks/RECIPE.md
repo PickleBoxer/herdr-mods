@@ -4,7 +4,7 @@ A page with the tasks that start Claude Code on a schedule: when each runs next,
 
 ## What you see
 
-In the `tasks` layout it is a page in place of the terminals. As a popup or a pane it is the same view, only narrower. From 760 px on, it has the title "Scheduled tasks", 22 px, at the top, is at most 1020 px wide and shows the cards and the templates in two columns.
+In the `tasks` layout it is a page in place of the terminals. The row **Scheduled** at the bottom of the sidebar opens it: a clock and its name in `muted`, 28 px high, on `selected` while the page shows, and only the clock when the sidebar is folded. As a popup or a pane it is the same view, only narrower. From 760 px on, it has the title "Scheduled tasks", 22 px, at the top, is at most 1020 px wide and shows the cards and the templates in two columns.
 
 - **Tabs:** at the top left, **Yours** and **Templates**, 26 px high, the chosen one on `selected`. They are hidden while there are no tasks.
 - **New task:** at the top right, in `muted`, a menu with **Set up with Claude** and **Set up manually**. Under 340 px, it is only a plus.
@@ -71,7 +71,7 @@ In the `tasks` layout it is a page in place of the terminals. As a popup or a pa
 - Files: tasks in `~/.config/agent-schedule/tasks/<name>.md`, runs in `~/.local/state/agent-schedule/`, and jobs in `~/Library/LaunchAgents/dev.agent-schedule.<name>.plist`.
 - From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `openOverlay`, `closeOverlay`, `panes`, `pickFolder`, `props`, `settings`, `shared`, `setShared`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
 - Programs: `node`, `claude`, `hc`, `launchctl`, `osascript`, `ps`, `git` and the person's login shell for `check`.
-- The **Scheduled** button is in `agent-tabs`, which sets `scheduled-tasks.opened` in `shared()` to the time it opened the page, so that the page takes the keyboard. The hidden block for the page is in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
+- The **Scheduled** row in the sidebar is `panel/row.js`, in a block with the prop `part`: `row`. `agent-tabs` shows that block, and sets `scheduled-tasks.opened` in `shared()` to the time it opened the page, so that the page takes the keyboard. Both blocks are hidden in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
 
 ## Watch out
 

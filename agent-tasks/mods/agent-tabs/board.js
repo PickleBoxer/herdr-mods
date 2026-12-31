@@ -22,14 +22,10 @@ function showBoard() {
   if (shownPage() !== "board") run("layout.select", { stack: STACK, child: "board" });
 }
 
-export function switchScheduled() {
-  if (shownPage() === "scheduled") {
-    showTerminals();
-    return;
-  }
-  // Hidden in the layout file, because Herdr can refuse a layout that needs a missing mod.
-  run("layout.show", { id: "scheduled-view" });
-  run("layout.select", { stack: STACK, child: "scheduled" });
+// The row of scheduled-tasks in the sidebar opens its page. It is hidden in the layout file, because Herdr can refuse a
+// layout that needs a missing mod, so call this only when the mod is there.
+export function showScheduledRow(root) {
+  if (findNode(root, "scheduled-row")?.hidden) run("layout.show", { id: "scheduled-row" });
 }
 
 // The focused pane gets the keyboard back from the page.

@@ -12,6 +12,7 @@ import { RENAMED, SAVED, agentSchedule, changeTask, setupSteps } from "./editor/
 import { WIDE, taskPage } from "./page/task.js";
 import { FILTERS, SORTS, choice, listed } from "./panel/list.js";
 import { activeFolder, openRun } from "./panel/open.js";
+import { sidebarRow } from "./panel/row.js";
 import { isShown } from "./panel/shown.js";
 import { TEMPLATES, newTask, templateTime } from "./panel/templates.js";
 import { cardActions, checkoutsIn, lastRun, menuActions, nextRun, problems, repeats } from "./panel/text.js";
@@ -25,6 +26,8 @@ const ownIcon = (name) => svg(`mods/scheduled-tasks/icons/${name}.svg`).size(15)
 
 export default class ScheduledTasks extends View {
   init(_props, cx) {
+    this.row = props()?.part === "row";
+    if (this.row) return;
     // The dialog is a copy of this mod, because a mod can only open mods.
     this.editor = props()?.edit ? new TaskEditor(props().edit, props().overlay, cx) : null;
     if (this.editor) return;
@@ -340,6 +343,7 @@ export default class ScheduledTasks extends View {
   }
 
   render(cx) {
+    if (this.row) return sidebarRow();
     if (this.editor) return this.editor.render();
     if (visible() && (Date.now() - this.readAt > MINUTE || shared(SAVED) > this.readAt)) this.read(cx);
     this.takeKeyboard(cx);

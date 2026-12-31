@@ -352,6 +352,20 @@
           ]
         },
         {
+          "id": "scheduled-row",
+          "type": "block",
+          "hidden": true,
+          "size": {
+            "px": 36
+          },
+          "content": {
+            "mod": "scheduled-tasks",
+            "props": {
+              "part": "row"
+            }
+          }
+        },
+        {
           "id": "sidebar-footer",
           "type": "block",
           "size": {
