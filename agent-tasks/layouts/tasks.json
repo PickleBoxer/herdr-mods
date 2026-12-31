@@ -356,7 +356,7 @@
           "type": "block",
           "hidden": true,
           "size": {
-            "px": 36
+            "px": 41
           },
           "content": {
             "mod": "scheduled-tasks",

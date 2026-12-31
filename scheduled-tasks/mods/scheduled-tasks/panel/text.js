@@ -10,6 +10,7 @@
 //                  dialog, hash is of the shown version, for enable, blocked says why it can't run now, and confirm is what to ask first
 //   menuActions    the actions for its menu, with "open" for its last run. Line says that a line comes before it
 //   cardActions    the same for the menu on a card, where Resume only shows the task
+//   when           a time from now on, like "tomorrow 08:00"
 //   repeats        its schedule, or null when it doesn't repeat
 //   checkoutsIn    the folders in the output of "git worktree list --porcelain"
 //   inProject      whether a task's folder is in one of these folders
@@ -150,7 +151,7 @@ function midnight(date, days = 0) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime();
 }
 
-function when(time, now) {
+export function when(time, now) {
   const days = [0, 1, 2, 3, 4, 5, 6, 7].find((n) => midnight(now, n) === midnight(time));
   const year = time.getFullYear() === now.getFullYear() ? "" : ` ${time.getFullYear()}`;
   const day = days === 0 ? "today" : days === 1 ? "tomorrow" : days === 7 ? `next ${DAYS[time.getDay()]}`

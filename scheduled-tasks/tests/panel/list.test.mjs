@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { choice, FILTERS, listed, SORTS } from "../../mods/scheduled-tasks/panel/list.js";
+import { choice, FILTERS, listed, rowStatus, SORTS } from "../../mods/scheduled-tasks/panel/list.js";
 
 const TASK = { folder: "/code/app", enabled: true, synced: true, jobError: null, errors: [], next: null, runs: [], details: { prompt: "/example" } };
 const task = (name, more = {}) => ({ ...TASK, name, ...more });
@@ -48,4 +48,18 @@ test("a saved choice that is unknown is the first one", () => {
   assert.equal(choice(FILTERS, "project"), "project");
   assert.equal(choice(FILTERS, null), "all");
   assert.equal(choice(SORTS, "toString"), "next");
+});
+
+test("the row says what needs attention, else what runs, else when the next task runs", () => {
+  const now = new Date("2026-01-05T09:00:00"), next = (time) => new Date(time).toISOString();
+  const later = task("later", { next: next("2026-01-06T08:00:00") }), soon = task("soon", { next: next("2026-01-05T17:05:00") });
+  const running = task("running", { runs: [run("running")] }), failed = task("failed", { runs: [run("failed")] });
+  assert.equal(rowStatus([], now), null);
+  assert.equal(rowStatus([task("by-hand")], now), null);
+  assert.deepEqual(rowStatus([later], now), { text: "tomorrow 08:00", color: null });
+  assert.deepEqual(rowStatus([later, soon], now), { text: "17:05", color: null });
+  assert.deepEqual(rowStatus([soon, running], now), { text: "Running", color: "working" });
+  assert.deepEqual(rowStatus([running, running], now), { text: "2 running", color: "working" });
+  assert.deepEqual(rowStatus([soon, running, failed], now), { text: "1 needs attention", color: "blocked" });
+  assert.deepEqual(rowStatus([failed, failed], now), { text: "2 need attention", color: "blocked" });
 });

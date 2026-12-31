@@ -2,11 +2,13 @@
 //
 //   FILTERS, SORTS   what the two menus offer, as { key: label }. The first one is the default
 //   choice           a saved key, or the first one when it is unknown
+//   rowStatus        { text, color } for the row in the sidebar, or null: how many tasks need attention, else what runs, else
+//                    when the next one runs, without a color
 //   listed           the tasks that match the text and the filter, sorted. Checkouts are the folders of this project
 //
 // No Herdr imports, so node can load it.
 
-import { inProject, problems } from "./text.js";
+import { inProject, problems, when } from "./text.js";
 
 export const FILTERS = { all: "All tasks", project: "This project", active: "Active", paused: "Paused", attention: "Needs attention" };
 export const SORTS = { next: "Next run", last: "Last run", name: "Name" };
@@ -28,6 +30,14 @@ export function listed(tasks, { text, filter, sort, checkouts }) {
     name: () => 0,
   }[sort];
   return tasks.filter((task) => keep(task) && found(task)).sort((a, b) => by(a, b) || byName(a, b));
+}
+
+export function rowStatus(tasks, now = new Date()) {
+  const attention = tasks.filter(needsAttention).length, running = tasks.filter(({ runs }) => runs[0]?.status === "running").length;
+  if (attention) return { text: `${attention} ${attention === 1 ? "needs" : "need"} attention`, color: "blocked" };
+  if (running) return { text: running === 1 ? "Running" : `${running} running`, color: "working" };
+  const [next] = tasks.map((task) => task.next).filter(Boolean).sort();
+  return next ? { text: when(new Date(next), now).replace(/^today /, ""), color: null } : null;
 }
 
 function needsAttention(task) {

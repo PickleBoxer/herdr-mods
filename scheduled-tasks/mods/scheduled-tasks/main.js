@@ -4,20 +4,20 @@
 import { View, div, svg } from "gpui-kit";
 import { Button, Input, InputState, ScrollHandle, Tab, Tabs, h_flex, v_flex } from "gpui-base";
 import {
-  checking, exec, focused, home, layout, openOverlay, panes, props, run, settings, shared, spaces, terminals, theme, watchFolder, window,
+  checking, exec, focused, layout, openOverlay, panes, props, run, settings, shared, spaces, terminals, theme, window,
 } from "herdr";
 import { button, icon, popupMenu } from "./editor/controls.js";
 import { TaskEditor } from "./editor/dialog.js";
-import { RENAMED, SAVED, agentSchedule, changeTask, setupSteps } from "./editor/script.js";
+import { RENAMED, changeTask, setupSteps } from "./editor/script.js";
 import { WIDE, taskPage } from "./page/task.js";
 import { FILTERS, SORTS, choice, listed } from "./panel/list.js";
 import { activeFolder, openRun } from "./panel/open.js";
-import { sidebarRow } from "./panel/row.js";
+import { SidebarRow } from "./panel/row.js";
 import { isShown } from "./panel/shown.js";
 import { TEMPLATES, newTask, templateTime } from "./panel/templates.js";
+import { Tasks } from "./panel/tasks.js";
 import { cardActions, checkoutsIn, lastRun, menuActions, nextRun, problems, repeats } from "./panel/text.js";
 
-const MINUTE = 60_000;
 const COMPACT = 340; // Under this width, New task is only an icon.
 const TABS = { yours: "Yours", templates: "Templates" };
 const NEW = [{ key: "claude", label: "Set up with Claude" }, { key: "manual", label: "Set up manually" }];
@@ -26,18 +26,14 @@ const ownIcon = (name) => svg(`mods/scheduled-tasks/icons/${name}.svg`).size(15)
 
 export default class ScheduledTasks extends View {
   init(_props, cx) {
-    this.row = props()?.part === "row";
+    this.row = props()?.part === "row" ? new SidebarRow(cx) : null;
     if (this.row) return;
     // The dialog is a copy of this mod, because a mod can only open mods.
     this.editor = props()?.edit ? new TaskEditor(props().edit, props().overlay, cx) : null;
     if (this.editor) return;
     this.focus = cx.focus_handle();
     this.opened = null; // The value of OPENED when this copy last took the keyboard.
-    this.tasks = null;
-    this.error = null;
-    this.readAt = 0; // When the last read started. 0 makes the next render read.
-    this.reading = false;
-    this.watching = false;
+    this.tasks = new Tasks(cx, visible, () => this.followRename());
     this.selected = null; // The name of the task whose page shows.
     this.width = 0; // Of this view. The page of a task needs it for its columns.
     this.asking = null; // { name, action } that waits for a yes.
@@ -53,30 +49,12 @@ export default class ScheduledTasks extends View {
     this.acting = false;
     this.failed = null; // { name, text } of the last action, when it failed.
     this.project = { cwd: null, checkouts: [] };
-    if (checking()) return;
-    // Also shows a run whose runner died, a changed task file, and how long ago a run was.
-    cx.timer.every(MINUTE, (cx) => { if (visible()) this.read(cx); });
   }
 
-  read(cx) {
-    if (checking() || this.reading) return;
-    this.reading = true;
-    this.readAt = Date.now();
-    this.watch(cx);
-    cx.spawn(async (cx) => {
-      try {
-        const r = await agentSchedule("list", "--json");
-        if (r.code !== 0) throw new Error(r.stderr.trim() || `exit code ${r.code}`);
-        this.tasks = JSON.parse(r.stdout);
-        const renamed = shared(RENAMED);
-        if (renamed?.from === this.selected && !this.tasks.some(({ name }) => name === renamed.from)) this.selected = renamed.to;
-        this.error = null;
-      } catch (e) {
-        this.error = e.message ?? String(e);
-      }
-      this.reading = false;
-      cx.notify();
-    });
+  // Keeps the page of a task open after the dialog renamed it.
+  followRename() {
+    const renamed = shared(RENAMED);
+    if (renamed?.from === this.selected && !this.tasks.list.some(({ name }) => name === renamed.from)) this.selected = renamed.to;
   }
 
   act(cx, name, { command, hash }) {
@@ -91,7 +69,7 @@ export default class ScheduledTasks extends View {
         this.failed = { name, text: e.message ?? String(e) };
       }
       this.acting = false;
-      this.readAt = 0;
+      this.tasks.readAt = 0;
       cx.notify();
     });
   }
@@ -110,24 +88,6 @@ export default class ScheduledTasks extends View {
   }
 
   editTask({ name, hash, text }) { this.edit({ name, hash, text }); }
-
-  // The script writes there when a run starts, changes or ends. The folder is missing before the first run, and the next
-  // read tries again then.
-  watch(cx) {
-    if (this.watching) return;
-    this.watching = true;
-    cx.spawn(async (cx) => {
-      try {
-        for (;;) {
-          await watchFolder(`${home()}/.local/state/agent-schedule`);
-          this.readAt = 0;
-          cx.notify();
-        }
-      } catch {
-        this.watching = false;
-      }
-    });
-  }
 
   // The worktrees of the focused folder's repo, or only the folder outside a repo. Tasks run on this computer, so a
   // folder on another machine has none.
@@ -343,11 +303,11 @@ export default class ScheduledTasks extends View {
   }
 
   render(cx) {
-    if (this.row) return sidebarRow();
+    if (this.row) return this.row.render(cx);
     if (this.editor) return this.editor.render();
-    if (visible() && (Date.now() - this.readAt > MINUTE || shared(SAVED) > this.readAt)) this.read(cx);
+    this.tasks.refresh(cx);
     this.takeKeyboard(cx);
-    const t = theme(), all = this.tasks ?? [];
+    const t = theme(), { list, error } = this.tasks, all = list ?? [];
     const filter = choice(FILTERS, localStorage.getItem("filter")), sort = choice(SORTS, localStorage.getItem("sort"));
     if (filter === "project") this.findProject(cx);
     const shown = listed(all, { text: this.search.value(), filter, sort, checkouts: this.project.checkouts });
@@ -361,11 +321,11 @@ export default class ScheduledTasks extends View {
     const selected = all.find(({ name }) => name === this.selected);
     if (selected) return root.child(this.page(t, selected));
     // The empty view has the templates too, so it needs no tabs.
-    const empty = this.tasks?.length === 0, listing = !empty && this.tab === "yours", tools = listing && all.length > 0;
+    const empty = list?.length === 0, listing = !empty && this.tab === "yours", tools = listing && all.length > 0;
     const content = empty ? this.empty(t) : !listing ? this.templates(t)
-      : !this.tasks ? (this.error ? [] : [div().p(8).text_size(12).text_color(t.dim).child("Loading tasks…")])
+      : !list ? (error ? [] : [div().p(8).text_size(12).text_color(t.dim).child("Loading tasks…")])
         : shown.length ? this.grid(shown.map((task) => this.task(t, task))) : [this.nothingFound(t)];
-    const errors = [this.setupError, this.error && `Cannot read the tasks: ${this.error}`].filter(Boolean);
+    const errors = [this.setupError, error && `Cannot read the tasks: ${error}`].filter(Boolean);
     const escape = (cx) => { cx.stop_propagation(); this.setSearching(false, cx); };
     const searchField = div().w_full().pt(4).on_action("overlay.close", (_e, cx) => escape(cx))
       .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })

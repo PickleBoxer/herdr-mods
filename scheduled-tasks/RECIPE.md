@@ -4,7 +4,7 @@ A page with the tasks that start Claude Code on a schedule: when each runs next,
 
 ## What you see
 
-In the `tasks` layout it is a page in place of the terminals. The row **Scheduled** at the bottom of the sidebar opens it: a clock and its name in `muted`, 28 px high, on `selected` while the page shows, and only the clock when the sidebar is folded. As a popup or a pane it is the same view, only narrower. From 760 px on, it has the title "Scheduled tasks", 22 px, at the top, is at most 1020 px wide and shows the cards and the templates in two columns.
+In the `tasks` layout it is a page in place of the terminals. The row **Scheduled** at the bottom of the sidebar opens it, 30 px high under a `border` line: a clock in `accent`, its name, and at the right its status. That is how many tasks need attention in `blocked`, else "Running" in `working`, else when the next task runs in `dim`. It is on `selected` while the page shows. In a folded sidebar only the clock shows, in the color of the status. As a popup or a pane it is the same view, only narrower. From 760 px on, it has the title "Scheduled tasks", 22 px, at the top, is at most 1020 px wide and shows the cards and the templates in two columns.
 
 - **Tabs:** at the top left, **Yours** and **Templates**, 26 px high, the chosen one on `selected`. They are hidden while there are no tasks.
 - **New task:** at the top right, in `muted`, a menu with **Set up with Claude** and **Set up manually**. Under 340 px, it is only a plus.
@@ -62,7 +62,7 @@ In the `tasks` layout it is a page in place of the terminals. The row **Schedule
 ## Built from
 
 - `page/task.js`: the page of one task.
-- `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
+- `mods/scheduled-tasks/main.js`: the panel. `panel/tasks.js` reads the tasks for it and for the row, each from one `agent-schedule list --json`.
 - `panel/`: what the panel says, which tasks it lists, the templates and how it opens a run, without Herdr imports, so node can test it.
 - `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which for a new task has only a folder, or also the text and suggested name of a template, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again, and `scheduled-tasks.renamed` after a rename. `options.js` has what its menus offer and `trigger.js` turns a schedule into its choices and back, both without Herdr imports.
 - `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `skills.js` lists the skills for a folder, `node-path.js` picks the path of node and `notify.js` shows a notification.
@@ -71,7 +71,7 @@ In the `tasks` layout it is a page in place of the terminals. The row **Schedule
 - Files: tasks in `~/.config/agent-schedule/tasks/<name>.md`, runs in `~/.local/state/agent-schedule/`, and jobs in `~/Library/LaunchAgents/dev.agent-schedule.<name>.plist`.
 - From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `openOverlay`, `closeOverlay`, `panes`, `pickFolder`, `props`, `settings`, `shared`, `setShared`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
 - Programs: `node`, `claude`, `hc`, `launchctl`, `osascript`, `ps`, `git` and the person's login shell for `check`.
-- The **Scheduled** row in the sidebar is `panel/row.js`, in a block with the prop `part`: `row`. `agent-tabs` shows that block, and sets `scheduled-tasks.opened` in `shared()` to the time it opened the page, so that the page takes the keyboard. Both blocks are hidden in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
+- The **Scheduled** row in the sidebar is `panel/row.js`, which counts the same tasks as the filter **Needs attention**, in a block with the prop `part`: `row`. `agent-tabs` shows that block, and sets `scheduled-tasks.opened` in `shared()` to the time it opened the page, so that the page takes the keyboard. Both blocks are hidden in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
 
 ## Watch out
 
