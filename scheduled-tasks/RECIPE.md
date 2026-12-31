@@ -7,7 +7,7 @@ A page with the tasks that start Claude Code on a schedule: when each runs next,
 In the `tasks` layout it is a page in place of the terminals. The row **Scheduled** at the bottom of the sidebar opens it, 30 px high under a `border` line: a clock in `accent`, its name, and at the right its status. That is how many tasks need attention in `blocked`, else "Running" in `working`, else when the next task runs in `dim`. It is on `selected` while the page shows. In a folded sidebar only the clock shows, in the color of the status. As a popup or a pane it is the same view, only narrower. From 760 px on, it has the title "Scheduled tasks", 22 px, at the top, is at most 1020 px wide and shows the cards and the templates in two columns.
 
 - **Tabs:** at the top left, **Yours** and **Templates**, 26 px high, the chosen one on `selected`. They are hidden while there are no tasks.
-- **New task:** at the top right, in `muted`, a menu with **Set up with Claude** and **Set up manually**. Under 340 px, it is only a plus.
+- **New task:** at the top right, a primary button (`solid` with `solid_foreground` text) with a plus, which opens a menu with **Set up with Claude** and **Set up manually**. Under 340 px, it is only a plus.
 - **Templates:** six rows, each with an icon on `raised`, a title, what it does in `muted` and when it runs in `dim`.
 - **Tools:** left of **New task**, three icons of 26 px in `muted`. They show only on **Yours**, and only when there are tasks:
   - **Search** opens a field under the tools, on `raised`.

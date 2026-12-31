@@ -153,10 +153,11 @@ export default class ScheduledTasks extends View {
 
   newMenu(t) {
     const compact = this.width > 0 && this.width < COMPACT, open = this.menu === "new-task";
-    const trigger = h_flex().accessibility_label("New task").h(26).px(compact ? 6 : 8).gap(4).flex_none().items_center().rounded(7)
-      .text_size(12).cursor_pointer().text_color(open ? t.foreground : t.muted).when(open, (el) => el.bg(t.selected))
-      .when(compact, (el) => el.tooltip("New task")).focus((s) => s.bg(t.hover)).hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .children(compact ? [icon("plus", 14)] : ["New task", icon("chevron-down", 12)]);
+    // Looks like Run now on the page of a task.
+    const trigger = h_flex().accessibility_label("New task").h(28).px(compact ? 7 : 11).ml(6).gap(6).flex_none().items_center().rounded(7)
+      .bg(t.solid).text_color(t.solid_foreground).text_size(12.5).cursor_pointer().when(open, (el) => el.opacity(0.88))
+      .when(compact, (el) => el.tooltip("New task")).focus((s) => s.opacity(0.88)).hover((s) => s.opacity(0.88))
+      .children(compact ? [icon("plus", 14)] : [icon("plus", 13), "New task", icon("chevron-down", 12)]);
     return this.openMenu(t, "new-task", trigger, NEW, {
       choose: ({ key }, cx) => key === "claude" ? this.setUp(cx) : this.newManual(),
     });
