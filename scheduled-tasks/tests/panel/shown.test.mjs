@@ -6,19 +6,16 @@ import { isShown } from "../../mods/scheduled-tasks/panel/shown.js";
 const tasksLayout = () => JSON.parse(readFileSync(new URL("../../../agent-tasks/layouts/tasks.json", import.meta.url), "utf8"));
 const find = (node, id) => node.id === id ? node : (node.children ?? []).map((c) => find(c, id)).find(Boolean);
 
-test("the tasks layout: shown only while the side panel is open on it", () => {
-  const layout = tasksLayout(), panel = find(layout, "panel"), body = find(layout, "panel-body");
+test("the tasks layout: shown only while its page is in place of the terminals", () => {
+  const layout = tasksLayout(), stack = find(layout, "main-stack"), page = find(layout, "scheduled-view");
+  // Hidden keeps the layout working for people without this mod. The button of the tab bar shows it.
+  assert.equal(page.hidden, true);
   assert.equal(isShown(layout), false);
-  panel.hidden = false;
-  body.active = "scheduled";
-  // The button of the tab bar shows it. Hidden keeps the layout working for people without this mod.
-  assert.equal(find(layout, "scheduled").hidden, true);
-  find(layout, "scheduled").hidden = false;
+  stack.active = "scheduled";
+  assert.equal(isShown(layout), false);
+  page.hidden = false;
   assert.equal(isShown(layout), true);
-  body.active = "tasks";
-  assert.equal(isShown(layout), false);
-  body.active = "scheduled";
-  panel.hidden = true;
+  stack.active = "board";
   assert.equal(isShown(layout), false);
 });
 

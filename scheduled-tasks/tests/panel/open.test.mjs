@@ -57,6 +57,8 @@ test("leaves the board, which hides the terminals", () => {
   const find = (node, id) => node.id === id ? node : (node.children ?? []).map((child) => find(child, id)).find(Boolean);
   find(layout, "main-stack").active = "board";
   assert.deepEqual(steps({ layout })[0], ["layout.select", { stack: "main-stack", child: "main" }]);
+  find(layout, "main-stack").active = "scheduled";
+  assert.deepEqual(steps({ layout })[0], ["layout.select", { stack: "main-stack", child: "main" }]);
 });
 
 test("nothing to open without a conversation or its folder", () => {

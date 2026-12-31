@@ -9,7 +9,7 @@ import {
 import { button, icon, popupMenu } from "./editor/controls.js";
 import { TaskEditor } from "./editor/dialog.js";
 import { SAVED, agentSchedule, changeTask, setupSteps } from "./editor/script.js";
-import { taskPage } from "./page/task.js";
+import { WIDE, taskPage } from "./page/task.js";
 import { FILTERS, SORTS, choice, listed } from "./panel/list.js";
 import { activeFolder, openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
@@ -20,6 +20,7 @@ const MINUTE = 60_000;
 const COMPACT = 340; // Under this width, New task is only an icon.
 const TABS = { yours: "Yours", templates: "Templates" };
 const NEW = [{ key: "claude", label: "Set up with Claude" }, { key: "manual", label: "Set up manually" }];
+const OPENED = "scheduled-tasks.opened"; // In shared(): when agent-tabs opened the page.
 const ownIcon = (name) => svg(`mods/scheduled-tasks/icons/${name}.svg`).size(15).flex_none();
 
 export default class ScheduledTasks extends View {
@@ -27,6 +28,8 @@ export default class ScheduledTasks extends View {
     // The dialog is a copy of this mod, because a mod can only open mods.
     this.editor = props()?.edit ? new TaskEditor(props().edit, props().overlay, cx) : null;
     if (this.editor) return;
+    this.focus = cx.focus_handle();
+    this.opened = null; // The value of OPENED when this copy last took the keyboard.
     this.tasks = null;
     this.error = null;
     this.readAt = 0; // When the last read started. 0 makes the next render read.
@@ -86,6 +89,14 @@ export default class ScheduledTasks extends View {
       this.readAt = 0;
       cx.notify();
     });
+  }
+
+  // Else the keys still go to the terminal behind the page. Not for a popup, which has the keyboard already.
+  takeKeyboard(cx) {
+    const opened = shared(OPENED);
+    if (props()?.overlay || !opened || opened === this.opened || !isShown(layout())) return;
+    this.opened = opened;
+    cx.spawn(async () => this.focus.focus());
   }
 
   // Modal, so that a click beside it doesn't lose what the person wrote.
@@ -213,7 +224,15 @@ export default class ScheduledTasks extends View {
         .child(div().text_size(11.5).text_color(t.dim).child(templateTime(template))));
   }
 
-  templates(t) { return TEMPLATES.map((template) => this.template(t, template)); }
+  // Two columns when the view is wide.
+  grid(items) {
+    if (this.width < WIDE) return items;
+    const cell = (item) => div().flex_1().min_w(0).children(item ? [item] : []);
+    return items.flatMap((item, i) => i % 2 ? []
+      : [h_flex().w_full().flex_none().gap(12).items_start().child(cell(item)).child(cell(items[i + 1]))]);
+  }
+
+  templates(t) { return this.grid(TEMPLATES.map((template) => this.template(t, template))); }
 
   empty(t) {
     return [
@@ -321,11 +340,13 @@ export default class ScheduledTasks extends View {
   render(cx) {
     if (this.editor) return this.editor.render();
     if (visible() && (Date.now() - this.readAt > MINUTE || shared(SAVED) > this.readAt)) this.read(cx);
+    this.takeKeyboard(cx);
     const t = theme(), all = this.tasks ?? [];
     const filter = choice(FILTERS, localStorage.getItem("filter")), sort = choice(SORTS, localStorage.getItem("sort"));
     if (filter === "project") this.findProject(cx);
     const shown = listed(all, { text: this.search.value(), filter, sort, checkouts: this.project.checkouts });
-    const root = v_flex().id("scheduled-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+    const root = v_flex().id("scheduled-tasks").track_focus(this.focus).size_full().min_h(0).overflow_hidden()
+      .text_color(t.foreground).text_size(13)
       .on_size_change((size, cx) => {
         const width = size.width / settings().zoom;
         if (width !== this.width) { this.width = width; cx.notify(); }
@@ -337,19 +358,25 @@ export default class ScheduledTasks extends View {
     const empty = this.tasks?.length === 0, listing = !empty && this.tab === "yours", tools = listing && all.length > 0;
     const content = empty ? this.empty(t) : !listing ? this.templates(t)
       : !this.tasks ? (this.error ? [] : [div().p(8).text_size(12).text_color(t.dim).child("Loading tasks…")])
-        : shown.length ? shown.map((task) => this.task(t, task)) : [this.nothingFound(t)];
+        : shown.length ? this.grid(shown.map((task) => this.task(t, task))) : [this.nothingFound(t)];
     const errors = [this.setupError, this.error && `Cannot read the tasks: ${this.error}`].filter(Boolean);
     const escape = (cx) => { cx.stop_propagation(); this.setSearching(false, cx); };
-    const searchField = div().px(8).pt(4).flex_none().on_action("overlay.close", (_e, cx) => escape(cx))
+    const searchField = div().w_full().pt(4).on_action("overlay.close", (_e, cx) => escape(cx))
       .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })
       .child(Input.new(this.search).w_full().h(30).px(10).rounded(8).bg(t.raised).text_size(13).text_color(t.foreground));
+    const wide = this.width >= WIDE;
+    // The bars and the list line up, and the list scrolls at the edge of the view.
+    const column = () => v_flex().w_full().max_w(1020).mx_auto().px(wide ? 32 : 8);
     return root
-      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).items_center().children(empty ? [] : [this.tabs(t)]).child(div().flex_1())
-        .children(tools ? this.tools(t) : []).child(this.newMenu(t)))
-      .children(tools && this.searching ? [searchField] : [])
-      .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(8).pt(4).pb(8).gap(8)
-        .children(errors.map((text) => div().p(8).flex_none().text_size(12).line_height("17px").text_color(t.blocked).child(text)))
-        .children(content));
+      .child(column().flex_none().pt(wide ? 28 : 8).pb(2)
+        .children(wide ? [div().pb(14).text_size(22).font_semibold().child("Scheduled tasks")] : [])
+        .child(h_flex().w_full().gap(2).items_center().children(empty ? [] : [this.tabs(t)]).child(div().flex_1())
+          .children(tools ? this.tools(t) : []).child(this.newMenu(t)))
+        .children(tools && this.searching ? [searchField] : []))
+      .child(div().id("scheduled-list").w_full().flex_1().min_h(0).overflow_y_scroll()
+        .child(column().pt(4).pb(wide ? 28 : 8).gap(wide ? 12 : 8)
+          .children(errors.map((text) => div().p(8).flex_none().text_size(12).line_height("17px").text_color(t.blocked).child(text)))
+          .children(content)));
   }
 }
 

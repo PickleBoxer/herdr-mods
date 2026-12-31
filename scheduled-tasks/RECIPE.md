@@ -1,8 +1,10 @@
 # Scheduled tasks
 
-A panel with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, a menu to run, pause, resume, edit or delete it, and a button to add a new one. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
+A page with the tasks that start Claude Code on a schedule: when each runs next, how its last run went, a menu to run, pause, resume, edit or delete it, and a button to add a new one. A click on a past run opens its terminal or continues its conversation. A script in the mod folder does the work through launchd, so tasks also run with Herdr closed. The [README](README.md) has the format of a task file and the commands.
 
 ## What you see
+
+In the `tasks` layout it is a page in place of the terminals. As a popup or a pane it is the same view, only narrower. From 760 px on, it has the title "Scheduled tasks", 22 px, at the top, is at most 1020 px wide and shows the cards and the templates in two columns.
 
 - **Tabs:** at the top left, **Yours** and **Templates**, 26 px high, the chosen one on `selected`. They are hidden while there are no tasks.
 - **New task:** at the top right, in `muted`, a menu with **Set up with Claude** and **Set up manually**. Under 340 px, it is only a plus.
@@ -67,7 +69,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - Files: tasks in `~/.config/agent-schedule/tasks/<name>.md`, runs in `~/.local/state/agent-schedule/`, and jobs in `~/Library/LaunchAgents/dev.agent-schedule.<name>.plist`.
 - From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `openOverlay`, `closeOverlay`, `panes`, `pickFolder`, `props`, `settings`, `shared`, `setShared`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
 - Programs: `node`, `claude`, `hc`, `launchctl`, `osascript`, `ps`, `git` and the person's login shell for `check`.
-- The **Scheduled** button is in `agent-tabs`, and the hidden block for the panel is in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
+- The **Scheduled** button is in `agent-tabs`, which sets `scheduled-tasks.opened` in `shared()` to the time it opened the page, so that the page takes the keyboard. The hidden block for the page is in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
 
 ## Watch out
 

@@ -4,7 +4,7 @@ import { div, svg } from "gpui-kit";
 import { Button, Switch, h_flex, v_flex } from "gpui-base";
 import { details, nextRun, pastRun, problems } from "../panel/text.js";
 
-const WIDE = 760; // From here on, the past runs and the settings are beside each other.
+export const WIDE = 760; // From here on, the past runs and the settings are beside each other. The list has two columns.
 const ROOMY = 480; // From here on, the buttons are beside the name.
 
 const icon = (name, size) => svg(`mods/scheduled-tasks/icons/${name}.svg`).size(size).flex_none();

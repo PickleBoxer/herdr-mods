@@ -3,7 +3,7 @@
 import { checking, focused, layout, run, setShared, shared } from "herdr";
 import { listedIssue } from "./issues.js";
 import { listed } from "./pulls.js";
-import { shownIn, stepsTo } from "./show.js";
+import { activeIn, shownIn, stepsTo } from "./show.js";
 
 const SHOW = "agent-tasks.show";
 
@@ -17,15 +17,15 @@ export function showPanel(panel, pick) {
   return true;
 }
 
-// The stack in layouts/tasks.json that shows either the terminals or the board.
-const STACK = "main-stack";
+// The stack in layouts/tasks.json that shows the terminals, the board or the page of scheduled-tasks.
+const STACK = "main-stack", TERMINALS = "main";
 
 export const panelShown = (panel) => shownIn(layout(), panel) === true;
 
-// The focused pane gets the keyboard back from the board.
+// The focused pane gets the keyboard back from the board or the page.
 function showTerminals() {
-  if (!panelShown("board")) return;
-  run("layout.select", { stack: STACK, child: "main" });
+  if ((activeIn(layout(), STACK) ?? TERMINALS) === TERMINALS) return;
+  run("layout.select", { stack: STACK, child: TERMINALS });
   const pane = focused()?.pane;
   if (pane) run("pane.focus", { pane });
 }
@@ -35,7 +35,7 @@ export function switchBoard() {
   else for (const [name, args] of stepsTo(layout(), "board") ?? []) run(name, args);
 }
 
-// The board can hide the terminal of an agent that already has the focus.
+// The board or the page can hide the terminal of an agent that already has the focus.
 export function goToAgent(address) {
   showTerminals();
   run("agent.focus", { terminal: address });

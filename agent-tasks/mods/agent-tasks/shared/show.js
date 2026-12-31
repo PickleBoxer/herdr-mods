@@ -28,5 +28,15 @@ export function shownIn(node, panel) {
   return found.length ? !node.hidden && found.includes(true) : null;
 }
 
+// The shown child of this stack, or null when the layout doesn't have the stack.
+export function activeIn(node, stack) {
+  if (node?.id === stack) return node.active ?? node.children[0].id;
+  for (const child of node?.children ?? []) {
+    const active = activeIn(child, stack);
+    if (active) return active;
+  }
+  return null;
+}
+
 // At is when the last read started, so a read that fails isn't due again at once.
 export const isDue = (want, read, at, poll, now = Date.now()) => want !== read || now - at > poll;

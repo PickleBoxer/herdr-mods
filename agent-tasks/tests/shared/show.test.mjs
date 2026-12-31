@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isDue, shownIn, stepsTo } from "../../mods/agent-tasks/shared/show.js";
+import { activeIn, isDue, shownIn, stepsTo } from "../../mods/agent-tasks/shared/show.js";
 
 const tasksLayout = () => JSON.parse(readFileSync(new URL("../../layouts/tasks.json", import.meta.url), "utf8"));
 const find = (node, id) => node.id === id ? node : (node.children ?? []).map((c) => find(c, id)).find(Boolean);
@@ -30,6 +30,16 @@ test("a stack without an active child shows its first", () => {
   const stack = { id: "s", type: "stack", children: [block("a", "linear"), block("b", "pulls")] };
   assert.deepEqual(stepsTo(stack, "linear"), []);
   assert.deepEqual(stepsTo(stack, "pulls"), [["layout.select", { stack: "s", child: "b" }]]);
+});
+
+test("which child of a stack shows", () => {
+  const layout = tasksLayout();
+  assert.equal(activeIn(layout, "main-stack"), "main");
+  find(layout, "main-stack").active = "scheduled";
+  assert.equal(activeIn(layout, "main-stack"), "scheduled");
+  assert.equal(activeIn({ id: "s", type: "stack", children: [{ id: "a" }, { id: "b" }] }, "s"), "a");
+  assert.equal(activeIn({ type: "row", children: [] }, "main-stack"), null);
+  assert.equal(activeIn(null, "main-stack"), null);
 });
 
 test("null for a layout without the panel", () => {
