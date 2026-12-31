@@ -3,7 +3,7 @@
 // The tasks are files in ~/.config/agent-schedule/tasks/, and shared/task-file.js reads their format.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { duration } from "../shared/duration.js";
@@ -12,9 +12,11 @@ import { isTaskName, parseTask, setEnabled } from "../shared/task-file.js";
 import { readText, unlessMissing } from "./files.js";
 import { isSynced, jobError, removeJob, removeJobsExcept, startJob, syncJobs } from "./jobs.js";
 import { notify } from "./notify.js";
-import { addToHistory, clearStart, isRunning, lastRun, markStart, pastRuns, saveRun, takeStart } from "./run-state.js";
+import {
+  addToHistory, clearStart, hasRuns, isRunning, lastRun, markStart, moveRuns, pastRuns, saveRun, takeStart,
+} from "./run-state.js";
 import { runCheck } from "./run-check.js";
-import { runTask } from "./run-task.js";
+import { relabelTerminals, runTask } from "./run-task.js";
 import { skillsIn } from "./skills.js";
 
 const USAGE = `usage: agent-schedule <command> [<name>]
@@ -32,6 +34,8 @@ const USAGE = `usage: agent-schedule <command> [<name>]
                   add a paused task and sync it, only when the text is valid and the name is free
   save <name> <hash> <text>
                   replace a task file and sync it, only when the text is valid and the file still has this hash
+  rename <name> <new name>
+                  move a task file, its launchd job and its past runs to a free name
   delete <name>   delete a task file and its launchd job, and keep its past runs
   skills <folder> show the skills that a prompt can call in this folder, as JSON
   sync            make the launchd jobs match the task files. A changed file does not run before this
@@ -53,11 +57,12 @@ const COMMANDS = {
   delete: deleteTask,
   create: createTask,
   save: saveTask,
+  rename: renameTask,
   skills: (folder) => console.log(JSON.stringify(skillsIn(withHome(folder)))),
   "--skill": () => console.log(readText(join(dirname(SCRIPT), "../skill/manual.md")).trimEnd()),
 };
 // How many arguments a command can have. The others need one.
-const ARGUMENTS = { list: [0, 1], enable: [1, 2], create: [2], save: [3], sync: [0], uninstall: [0], "--skill": [0] };
+const ARGUMENTS = { list: [0, 1], enable: [1, 2], create: [2], save: [3], rename: [2], sync: [0], uninstall: [0], "--skill": [0] };
 
 // The hash that sync stored in the launchd job, or undefined when a person runs the task. Removed from the environment,
 // so that nothing started from here gets it.
@@ -192,6 +197,28 @@ function saveTask(name, seen, text) {
   writeFileSync(join(TASKS, `${name}.md`), text);
   const [[, done]] = syncJobs([{ name, ...next }], SCRIPT);
   console.log(`${name}: saved, job ${done}`);
+}
+
+// Also renames a broken task. Doesn't approve a file that changed since the last sync, so that one loses its job until then.
+function renameTask(name, next) {
+  const { exists, task, hash, errors } = readTask(name), target = readTask(next);
+  if (!exists) return fail(name, errors);
+  if (target.exists) return fail(next, ["a task with this name already exists"]);
+  if (!isTaskName(next)) return fail(next, target.errors);
+  if (hasRuns(next)) return fail(next, ["a deleted task with this name still has past runs. Choose another name"]);
+  if (isRunning(name)) return fail(name, ["it is running. Try again later"]);
+  const approved = isSynced(name, hash) && !errors.length;
+  // The job goes first, as in deleteTask.
+  try {
+    removeJob(name);
+  } catch (e) {
+    return fail(name, [e.message]);
+  }
+  renameSync(join(TASKS, `${name}.md`), join(TASKS, `${next}.md`));
+  moveRuns(name, next);
+  if (approved) syncJobs([{ name: next, task, hash }], SCRIPT);
+  relabelTerminals(name, next);
+  console.log(`${name}: renamed to ${next}`);
 }
 
 // Also deletes a broken task. The job goes first, because the file must stay when the job can't be removed.

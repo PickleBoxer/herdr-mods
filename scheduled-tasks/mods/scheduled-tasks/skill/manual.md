@@ -55,6 +55,8 @@ Edit the file, then do steps 4 to 7. An enabled task keeps `enabled: true`, but 
 
 To pause a task, run `agent-schedule disable <name>`. This also approves other changes in its file.
 
+To rename a task, run `agent-schedule rename <name> <new name>`. Its past runs move with it. Do not rename the file yourself.
+
 To delete a task, run `agent-schedule delete <name>`, only when the user asked for it. The file is gone for good, but the past runs stay.
 
 ## The file

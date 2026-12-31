@@ -5,6 +5,8 @@ import { SETUP_SKILL, setUpWithClaude } from "../panel/open.js";
 
 // The key in shared() with the time of the last save, so that the panel reads the tasks again.
 export const SAVED = "scheduled-tasks.saved";
+// The one with the last rename, as { from, to }, so that the page of that task stays open.
+export const RENAMED = "scheduled-tasks.renamed";
 
 export const agentSchedule = (...args) => exec(`${appHome()}/mods/scheduled-tasks/bin/agent-schedule`, args);
 

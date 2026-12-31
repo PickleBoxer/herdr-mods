@@ -10,13 +10,15 @@
 //   saveRun         writes the task's status, and also its history when the run ended
 //   addToHistory    for a run that is skipped while the last one works, because the status file belongs to that one
 //   isRunning       whether the task's runner is alive
+//   hasRuns         whether there are files of runs for this name, also of a deleted task
+//   moveRuns        gives the runs of a task to another name, which must have none
 //   markStart       leaves a note that the next run of the launchd job is started by hand, in <name>.start
 //   clearStart      removes the note
 //   takeStart       removes the note, and returns whether it was there and is less than a minute old. An old one is
 //                   left over from a start that failed, and must not turn a scheduled run into one by hand
 
 import { spawnSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import { existsSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readText, writeText } from "./files.js";
@@ -71,6 +73,13 @@ export function saveRun(name, run) {
 export function addToHistory(name, run) {
   const runs = [...readHistory(name), run].slice(-KEEP);
   writeText(historyFile(name), runs.map((r) => `${JSON.stringify(r)}\n`).join(""));
+}
+
+export const hasRuns = (name) => existsSync(statusFile(name)) || existsSync(historyFile(name));
+
+export function moveRuns(name, next) {
+  for (const file of [statusFile, historyFile]) if (existsSync(file(name))) renameSync(file(name), file(next));
+  clearStart(name);
 }
 
 export function markStart(name) {

@@ -4,6 +4,7 @@
 //              onStatus("running") when it goes on. Returns { status, reason }. Status is
 //              "finished", "skipped" or "failed", and reason is null when it finished. The terminal stays open until
 //              the task's next run
+//   relabelTerminals    gives the terminals of a renamed task its new name, so that its next run closes them
 
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -32,6 +33,13 @@ export async function runTask(name, task, { onStart, onStatus }) {
 function claudeArgs({ permissions, model, deny, prompt }, session) {
   return ["--session-id", session, ...(permissions ? ["--permission-mode", permissions] : []),
     ...(model ? ["--model", model] : []), ...(deny ? ["--disallowedTools", ...deny] : []), "--", prompt];
+}
+
+// Without Herdr's core there is no terminal to close later, so an error doesn't matter.
+export function relabelTerminals(name, next) {
+  try {
+    for (const { address } of hc("ls", "--all", "--label", `${LABEL}=${name}`).terminals) hc("label", address, `${LABEL}=${next}`);
+  } catch {}
 }
 
 // Returns false, and closes nothing, when the last run still works or waits for the user.

@@ -9,7 +9,7 @@ import { button, icon, menu, textButton } from "./controls.js";
 import {
   LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, shortPath, usesAdvanced, withValue,
 } from "./options.js";
-import { SAVED, changeTask, readSkills, setupSteps } from "./script.js";
+import { RENAMED, SAVED, changeTask, readSkills, setupSteps } from "./script.js";
 import { matching, withSkill } from "./skill.js";
 import { DAYS, REPEATS, TRIGGERS, readTrigger, toggleDay, triggerError, writeTrigger } from "./trigger.js";
 
@@ -23,7 +23,8 @@ export class TaskEditor {
     this.folder = folder ? shortPath(folder, home()) : own;
     Object.assign(this, { permissions, model, maxLate, trigger, repeat, days, saving: false, error: null });
     const input = (key, placeholder) => InputState.new({ value: fields[key], placeholder });
-    this.newName = name === null ? InputState.new({ value: suggested, placeholder: "morning-brief" }) : null;
+    this.isNew = name === null;
+    this.nameInput = InputState.new({ value: name ?? suggested, placeholder: "morning-brief" });
     this.inputs = {
       deny: input("deny", "Edit, Write"), check: input("check", "test ! -e ~/.holiday"),
     };
@@ -49,10 +50,10 @@ export class TaskEditor {
     this.prompt.set_auto_grow(6, 16);
     this.prompt.set_value(prompt);
     // Save is off until something changes.
-    for (const field of [this.prompt, this.date, this.time, this.minute, ...Object.values(this.inputs)]) {
+    for (const field of [this.nameInput, this.prompt, this.date, this.time, this.minute, ...Object.values(this.inputs)]) {
       field.on("change", (_e, cx) => cx.notify());
     }
-    (this.newName ?? this.prompt).focus();
+    (this.isNew ? this.nameInput : this.prompt).focus();
   }
 
   close() { closeOverlay(this.overlay); }
@@ -71,6 +72,10 @@ export class TaskEditor {
     });
   }
 
+  chosenName() { return this.nameInput.value().trim(); }
+
+  changed() { return this.chosenName() !== this.name || this.written() !== this.text; }
+
   // Stays open after an error, so that the text isn't lost.
   save(cx) {
     if (this.saving) return;
@@ -81,8 +86,8 @@ export class TaskEditor {
     const text = this.written();
     cx.spawn(async (cx) => {
       try {
-        if (this.newName) await changeTask("create", this.newName.value().trim(), text);
-        else await changeTask("save", this.name, this.hash, text);
+        if (this.isNew) await changeTask("create", this.chosenName(), text);
+        else await this.saveChanges(this.chosenName(), text);
         this.close();
       } catch (e) {
         this.error = e.message ?? String(e);
@@ -93,6 +98,16 @@ export class TaskEditor {
       setShared(SAVED, Date.now());
       cx.notify();
     });
+  }
+
+  // The new name counts from here on, also when the text is refused.
+  async saveChanges(name, text) {
+    if (name !== this.name) {
+      await changeTask("rename", this.name, name);
+      setShared(RENAMED, { from: this.name, to: name });
+      this.name = name;
+    }
+    if (text !== this.text) await changeTask("save", name, this.hash, text);
   }
 
   chooseFolder(cx) {
@@ -269,14 +284,14 @@ export class TaskEditor {
       .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })
       .child(h_flex().pl(24).pr(18).pt(18).pb(6).gap(8).items_center()
         .child(div().flex_1().min_w(0).text_size(17).font_semibold().truncate()
-          .child(this.newName ? "New scheduled task" : `Edit ${this.name}`))
+          .child(this.isNew ? "New scheduled task" : `Edit ${this.name}`))
         .child(Button.new("editor-close").accessibility_label("Close").flex().flex_none().p(6).rounded(7).text_color(t.muted)
           .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child(icon("x", 15))))
       .child(div().id("task-editor-fields").w_full().max_h(room).overflow_y_scrollbar().child(v_flex().px(24).pt(6).pb(18).gap(16)
-        .children(this.newName ? [
+        .children(this.isNew ? [
           h_flex().child(textButton(t, "editor-setup", "Set up with Claude instead", (_e, cx) => this.setUp(cx)).underline()),
-          v_flex().gap(6).child(label("Name")).child(line(this.newName)),
         ] : [])
+        .child(v_flex().gap(6).child(label("Name")).child(line(this.nameInput)))
         .child(v_flex().gap(6).child(instructions).children(this.picking ? [this.skillList(t)] : [])
           .child(box(Textarea.new(this.prompt)).py(8).line_height("19px"))
           .child(h_flex().justify_between().child(this.pickOne(t, "permissions", MODES, { plain: true }))
@@ -285,11 +300,11 @@ export class TaskEditor {
         .child(row("Folder", folder))
         .child(this.advancedSettings(t, line))
         .child(div().text_size(12).line_height("17px").text_color(t.dim)
-          .child(`Runs on this Mac, also while Herdr's window is closed.${this.newName ? " Starts paused." : ""}`))))
+          .child(`Runs on this Mac, also while Herdr's window is closed.${this.isNew ? " Starts paused." : ""}`))))
       .child(h_flex().px(24).py(14).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).text_size(12).line_height("17px").text_color(t.blocked).child(this.error ?? ""))
         .child(button(t, "editor-cancel", "Cancel", false, () => this.close()))
-        .child(button(t, "editor-save", this.saving ? "Saving…" : this.newName ? "Create" : "Save", true,
-          (_e, cx) => this.save(cx), this.saving || (!this.newName && this.written() === this.text))));
+        .child(button(t, "editor-save", this.saving ? "Saving…" : this.isNew ? "Create" : "Save", true,
+          (_e, cx) => this.save(cx), this.saving || (!this.isNew && !this.changed()))));
   }
 }

@@ -8,7 +8,7 @@ import {
 } from "herdr";
 import { button, icon, popupMenu } from "./editor/controls.js";
 import { TaskEditor } from "./editor/dialog.js";
-import { SAVED, agentSchedule, changeTask, setupSteps } from "./editor/script.js";
+import { RENAMED, SAVED, agentSchedule, changeTask, setupSteps } from "./editor/script.js";
 import { WIDE, taskPage } from "./page/task.js";
 import { FILTERS, SORTS, choice, listed } from "./panel/list.js";
 import { activeFolder, openRun } from "./panel/open.js";
@@ -65,6 +65,8 @@ export default class ScheduledTasks extends View {
         const r = await agentSchedule("list", "--json");
         if (r.code !== 0) throw new Error(r.stderr.trim() || `exit code ${r.code}`);
         this.tasks = JSON.parse(r.stdout);
+        const renamed = shared(RENAMED);
+        if (renamed?.from === this.selected && !this.tasks.some(({ name }) => name === renamed.from)) this.selected = renamed.to;
         this.error = null;
       } catch (e) {
         this.error = e.message ?? String(e);

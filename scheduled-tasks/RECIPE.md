@@ -21,6 +21,7 @@ In the `tasks` layout it is a page in place of the terminals. As a popup or a pa
   - **Settings:** instructions, schedule, folder, permissions with their hint, and model, denied tools, check and lateness limit when they are set, with a `border` line between them. A click on one opens the edit dialog, or its tooltip says why it can't. The instructions are cut after two lines, but not for a paused task, so that the person sees all of what the switch turns on.
   - From 760 px on, the settings are at the right of the history, else under it. Under 480 px, the name is 18 px, with the buttons under it.
 - **Edit dialog:** 580 px wide, with filled fields on `raised` and no borders. At the top "Edit" and the task's name, and a close button. Then:
+  - **Name**, in one field.
   - **Instructions**, which grows from 6 to 16 lines, with **Use a skill** at the right of its label and a menu of permission modes under it. The mode `manual` is called "Ask first", because a schedule can be manual too. At the right of that line is a menu of models, which starts with Default.
   - **Trigger:** a menu with **Schedule** and **On demand**. For a schedule, a second menu has **Daily**, **Weekdays**, **Chosen days**, **Hourly** and **Once**, then a field for the time or the minute. **Once** has a field for the date before it, which starts at tomorrow, and refuses a time that has passed. Chosen days show under them as seven buttons, `solid` when on. A schedule in the file that is wrong shows as its text in the first menu, and stays until another one is picked.
   - **Folder:** a menu with the folders of the spaces on this computer, the task's own one and **Choose another folder…**. The path is beside it in `dim`.
@@ -28,7 +29,7 @@ In the `tasks` layout it is a page in place of the terminals. As a popup or a pa
   - "Runs on this Mac, also while Herdr's window is closed." in `dim`.
   - Only the fields scroll. At the bottom the error in `blocked`, **Cancel**, and **Save** (`solid`), which is off until something changes.
 - **Skill list:** above the instructions while it is open: a field to find a skill by name, then up to 180 px of skills, each with its command and its description in `dim`.
-- **New task dialog:** the same, but called "New scheduled task", with the underlined link **Set up with Claude instead** and **Name** first, the active space's folder in **Folder**, "Starts paused." after the line in `dim`, and **Create**.
+- **New task dialog:** the same, but called "New scheduled task", with the underlined link **Set up with Claude instead** first, the active space's folder in **Folder**, "Starts paused." after the line in `dim`, and **Create**.
 - **Empty:** a clock, "No scheduled tasks yet", **Set up manually** and the templates under a `border` line. Else "No tasks match" with **Clear search and filter**, or why the tasks can't be read in `blocked`.
 
 ## How it behaves
@@ -37,6 +38,7 @@ In the `tasks` layout it is a page in place of the terminals. As a popup or a pa
 - **Updates:** at once when the script writes a status, and once a minute while the panel shows.
 - **Run now** starts the task's launchd job, also for a paused task. **Delete** removes the file and the job, but not the past runs. **Pause** and **Resume** change `enabled` in the file and sync that task. Resume sends the hash of the version that the panel showed, and fails if the file changed since.
 - **Save** in the edit dialog changes only the edited fields in the file, removes the emptied ones, and syncs that task. When the script finds a mistake, or the file changed since the dialog opened, nothing is written and the dialog stays open with the error. A click beside the dialog doesn't close it.
+- **A new name** in the edit dialog moves the file, the job and the past runs, and the task's page stays open. It is refused during a run, and when a task, or the past runs of a deleted one, has that name. It happens before the other changes are saved, so it stays when those are refused. It does not approve a file that changed since the last sync.
 - **Open last run** does the same as a click on the newest past run.
 - **Menus** open with a click, or with Enter, Space or an arrow key when they have the keyboard. ↑ and ↓ go around the ends, Home and End to them. Enter or Space picks. The item that the keys are on has `selected`, and the chosen one a check mark.
 - **Choose another folder…** opens the system's folder picker. **Use a skill** lists the skills for the folder in the dialog, and a click puts that one at the start of the prompt, in place of the one that is there. While you type in its search field, ↑ and ↓ move through the skills and Enter picks. The one that the keys are on has `selected`, and a new search starts at the first. Esc closes an open menu first, then the list, then the dialog.
@@ -62,7 +64,7 @@ In the `tasks` layout it is a page in place of the terminals. As a popup or a pa
 - `page/task.js`: the page of one task.
 - `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
 - `panel/`: what the panel says, which tasks it lists, the templates and how it opens a run, without Herdr imports, so node can test it.
-- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which for a new task has only a folder, or also the text and suggested name of a template, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again. `options.js` has what its menus offer and `trigger.js` turns a schedule into its choices and back, both without Herdr imports.
+- `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which for a new task has only a folder, or also the text and suggested name of a template, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again, and `scheduled-tasks.renamed` after a rename. `options.js` has what its menus offer and `trigger.js` turns a schedule into its choices and back, both without Herdr imports.
 - `bin/agent-schedule`: the commands, in Node without dependencies. Beside it, `jobs.js` writes the launchd jobs, `run-task.js` runs Claude, `run-check.js` runs `check`, `run-state.js` keeps the runs, `skills.js` lists the skills for a folder, `node-path.js` picks the path of node and `notify.js` shows a notification.
 - `shared/`: the task file's parser and the schedule's times, for the script and the panel.
 - `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.
