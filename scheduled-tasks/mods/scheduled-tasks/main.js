@@ -101,7 +101,7 @@ export default class ScheduledTasks extends View {
     cx.spawn(async () => this.focus.focus());
   }
 
-  // Modal, so that a click beside it doesn't lose what the person wrote.
+  // Modal, so that a click beside it doesn't lose what the person wrote. The dialog closes itself when nothing changed.
   edit(edit) {
     openOverlay({ mod: "scheduled-tasks", kind: "dialog", modal: true, width: 580, props: { edit } });
   }

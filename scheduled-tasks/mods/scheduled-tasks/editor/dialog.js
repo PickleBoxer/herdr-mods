@@ -53,6 +53,7 @@ export class TaskEditor {
     for (const field of [this.nameInput, this.prompt, this.date, this.time, this.minute, ...Object.values(this.inputs)]) {
       field.on("change", (_e, cx) => cx.notify());
     }
+    this.start = this.content();
     (this.isNew ? this.nameInput : this.prompt).focus();
   }
 
@@ -75,6 +76,13 @@ export class TaskEditor {
   chosenName() { return this.nameInput.value().trim(); }
 
   changed() { return this.chosenName() !== this.name || this.written() !== this.text; }
+
+  content() { return `${this.chosenName()}\n${this.written()}`; }
+
+  // A press beside the dialog closes it only while there is nothing to lose. A menu lies outside it too, but is open then.
+  pressOutside() {
+    if (!this.menu && !this.saving && this.content() === this.start) this.close();
+  }
 
   // Stays open after an error, so that the text isn't lost.
   save(cx) {
@@ -279,7 +287,8 @@ export class TaskEditor {
       else if (this.picking) this.closeSkills(cx);
       else this.close();
     };
-    return v_flex().id("task-editor").w_full().bg(t.popover).text_color(t.foreground).text_size(13)
+    return v_flex().id("task-editor").on_mouse_down_out(() => this.pressOutside())
+      .w_full().bg(t.popover).text_color(t.foreground).text_size(13)
       .when(this.picking || Boolean(this.menu), (el) => el.on_action("overlay.close", (_e, cx) => escape(cx)))
       .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })
       .child(h_flex().pl(24).pr(18).pt(18).pb(6).gap(8).items_center()
