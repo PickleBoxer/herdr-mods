@@ -75,7 +75,7 @@ Or write the file:
    agent-schedule check outdated
    ```
 
-3. Turn on its schedule. You can also click **Resume** in the panel, which first shows what the task does.
+3. Turn on its schedule. You can also click the task in the panel, read what it does, and turn on the switch at the top.
 
    ```sh
    agent-schedule enable outdated

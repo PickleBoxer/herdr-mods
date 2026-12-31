@@ -112,11 +112,17 @@ test("when a task repeats, but not what the next run already says", () => {
 test("what a task does", () => {
   const DETAILS = { schedule: { type: "manual" }, permissions: null, model: null, deny: null, check: null, maxLate: null, prompt: "/example" };
   const of = (values) => details({ ...TASK, details: { ...DETAILS, ...values } });
-  assert.deepEqual(of({}), [["Schedule", "Only by hand"], ["Folder", "/code/app"], ["Permissions", "Claude's own settings"], ["Prompt", "/example"]]);
-  assert.deepEqual(of({ permissions: "auto", model: "sonnet", deny: ["Write", "mcp__example"], check: "test -e x", maxLate: 90 }).slice(2, -1),
-    [["Permissions", "auto"], ["Model", "sonnet"], ["Denied", "Write, mcp__example"], ["Check", "test -e x"], ["Max late", "1h 30m"]]);
-  assert.equal(of({ maxLate: 180 })[3][1], "3h");
-  const schedule = (value) => of({ schedule: value })[0][1];
+  assert.deepEqual(of({}), [
+    ["Instructions", "/example"], ["Schedule", "Only by hand"], ["Folder", "/code/app"],
+    ["Permissions", "Default permissions", "What your own Claude settings say"],
+  ]);
+  assert.deepEqual(of({ permissions: "auto", model: "sonnet", deny: ["Write", "mcp__example"], check: "test -e x", maxLate: 90 }).slice(3), [
+    ["Permissions", "Auto", "Claude decides what is safe to run"], ["Model", "Sonnet"], ["Denied tools", "Write, mcp__example"],
+    ["Check first", "test -e x"], ["Skip when late", "More than 1h 30m"],
+  ]);
+  assert.deepEqual(of({ model: "claude-example-1" })[4], ["Model", "claude-example-1"]);
+  assert.equal(of({ maxLate: 180 })[4][1], "More than 3h");
+  const schedule = (value) => of({ schedule: value })[1][1];
   const at = (days) => schedule({ type: "days", days, hour: 8, minute: 5 });
   assert.equal(at([0, 1, 2, 3, 4, 5, 6]), "Every day 08:05");
   assert.equal(at([1, 2, 3, 4, 5]), "Weekdays 08:05");

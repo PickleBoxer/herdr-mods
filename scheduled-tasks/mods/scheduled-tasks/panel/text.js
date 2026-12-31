@@ -4,7 +4,8 @@
 //   lastRun        { text, color } of the current or last run, or null. Color is a name in Herdr's theme
 //   problems       a list of { text, color }: errors of the task file, a missing sync or node, and why the last run failed
 //   pastRun        { time, status, color, duration, reason } of a run. Time is when it started
-//   details        what a task does, as a list of [label, text]. Empty for a broken one
+//   details        what a task does, as a list of [title, text, hint] with the names of the edit dialog. The hint is
+//                  optional. Empty for a broken one
 //   actions        a list of { label, command, hash, blocked, confirm }. Command is one of agent-schedule, or "edit" for the
 //                  dialog, hash is of the shown version, for enable, blocked says why it can't run now, and confirm is what to ask first
 //   menuActions    the actions for its menu, with "open" for its last run. Line says that a line comes before it
@@ -14,6 +15,7 @@
 //
 // No Herdr imports, so node can load it. Herdr's own engine has no Intl, so the dates are made by hand.
 
+import { MODELS, MODES } from "../editor/options.js";
 import { duration } from "../shared/duration.js";
 import { onceTime } from "../shared/schedule.js";
 import { readFields } from "../shared/task-file.js";
@@ -70,16 +72,22 @@ export function pastRun(run, now = new Date()) {
 export function details({ folder, details: values }) {
   if (!values) return [];
   const { schedule, permissions, model, deny, check, maxLate, prompt } = values;
+  const late = maxLate && [[Math.floor(maxLate / 60), "h"], [maxLate % 60, "m"]].filter(([n]) => n).map((x) => x.join("")).join(" ");
   return [
+    ["Instructions", prompt],
     ["Schedule", scheduleText(schedule)],
     ["Folder", folder],
-    ["Permissions", permissions ?? "Claude's own settings"],
-    ["Model", model],
-    ["Denied", deny?.join(", ")],
-    ["Check", check],
-    ["Max late", maxLate && [[Math.floor(maxLate / 60), "h"], [maxLate % 60, "m"]].filter(([n]) => n).map((x) => x.join("")).join(" ")],
-    ["Prompt", prompt],
+    ["Permissions", ...named(MODES, permissions ?? "")],
+    ["Model", ...(model ? named(MODELS, model) : [])],
+    ["Denied tools", deny?.join(", ")],
+    ["Check first", check],
+    ["Skip when late", late && `More than ${late}`],
   ].filter(([, text]) => text);
+}
+
+// The name and hint of a value in a menu of the edit dialog. A file can have a model that the menu doesn't.
+function named(options, value) {
+  return (options.find(([x]) => x === value) ?? [value, value]).slice(1);
 }
 
 const DELETE = "Delete this task? Its file is removed for good. Its past runs stay.";

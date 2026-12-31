@@ -7,9 +7,12 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - **Filter:** at the top, **All** and **This project**, 26 px high, the chosen one on `selected`. It starts on All and remembers the choice. At the right, **New task** in `muted`.
 - **Task:** a card on `surface` with a 1 px `border` and 10 px corners. Its name, `muted` when paused, and at the right its last run in the color of the status, such as "Finished 2h ago". Under it the first two lines of the prompt in `muted`, 12 px. Then in `dim`, 11.5 px, the next run ("Next: tomorrow 08:00", "Paused", "Only by hand", "Not scheduled" or "Broken") and the schedule when it repeats. Then a line per problem: errors of the file and a missing sync or node in `blocked`, and why the last run was skipped or failed in the color of its status.
 - **Menu of a task:** `⋯` at the top right of the card, with **Run now**, **Pause** or **Resume**, **Edit**, a line, **Open last run**, a line, and **Delete** in `blocked`. An item that can't run is in `dim`, and its tooltip says why. **Delete** first asks under the card, with **Delete** and **Cancel**.
-- **Clicked task:** on `selected`, one at a time. Under it:
-  - **Show details** or **Hide details:** schedule, folder, permissions, model, denied tools, check, lateness limit and the whole prompt. Open at first only for a paused task, so that the person sees what Resume enables.
-  - **Past runs**, the newest first, beside a 1 px `border` line: the time in `muted`, how long it took in `dim`, the status in its color and the reason under it.
+- **Task page:** a click on a card opens it in place of the list.
+  - **Path:** at the top, 40 px high with a `border` line under it: **Scheduled tasks**, which goes back to the list, the task's name and its `⋯` menu.
+  - **Header:** the name, 22 px, and the next run in `muted`. At the right **Run now** (`solid`) and a switch, `accent` when on, with **Active** or **Paused** beside it. When one can't run, it is dimmed and its tooltip says why. Then what **Delete** asks, and the problems but the one of the last run.
+  - **History:** the past runs, the newest first: a dot and the status in its color, the time, how long it took in `dim`, and the reason under it. Without runs, an icon and "No runs yet".
+  - **Settings:** instructions, schedule, folder, permissions with their hint, and model, denied tools, check and lateness limit when they are set, with a `border` line between them. The whole prompt shows, so that the person sees what **Active** enables.
+  - From 760 px on, the settings are at the right of the history, else under it. Under 480 px, the name is 18 px, with the buttons under it.
 - **Edit dialog:** 580 px wide, with filled fields on `raised` and no borders. At the top "Edit" and the task's name, and a close button. Then:
   - **Instructions**, which grows from 6 to 16 lines, with **Use a skill** at the right of its label and a menu of permission modes under it. The mode `manual` is called "Ask first", because a schedule can be manual too. At the right of that line is a menu of models, which starts with Default.
   - **Trigger:** a menu with **Schedule** and **On demand**. For a schedule, a second menu has **Daily**, **Weekdays**, **Chosen days**, **Hourly** and **Once**, then a field for the time or the minute. **Once** has a field for the date before it, which starts at tomorrow, and refuses a time that has passed. Chosen days show under them as seven buttons, `solid` when on. A schedule in the file that is wrong shows as its text in the first menu, and stays until another one is picked.
@@ -46,6 +49,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 
 ## Built from
 
+- `page/task.js`: the page of one task.
 - `mods/scheduled-tasks/main.js`: the panel. It gets everything from one `agent-schedule list --json`.
 - `panel/`: what the panel says and how it opens a run, without Herdr imports, so node can test it.
 - `editor/`: the edit dialog. It opens as an overlay of the same mod with the prop `edit`, which has only a folder for a new task, and sets `scheduled-tasks.saved` in `shared()` so that the panel reads the tasks again. `options.js` has what its menus offer and `trigger.js` turns a schedule into its choices and back, both without Herdr imports.
@@ -53,7 +57,7 @@ A panel with the tasks that start Claude Code on a schedule: when each runs next
 - `shared/`: the task file's parser and the schedule's times, for the script and the panel.
 - `skill/`: `SKILL.md`, a short skill to copy into `~/.claude/skills`, and `manual.md`, which `agent-schedule --skill` prints.
 - Files: tasks in `~/.config/agent-schedule/tasks/<name>.md`, runs in `~/.local/state/agent-schedule/`, and jobs in `~/Library/LaunchAgents/dev.agent-schedule.<name>.plist`.
-- From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `openOverlay`, `closeOverlay`, `panes`, `pickFolder`, `props`, `shared`, `setShared`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
+- From `herdr`: `appHome`, `checking`, `exec`, `focused`, `home`, `layout`, `openOverlay`, `closeOverlay`, `panes`, `pickFolder`, `props`, `settings`, `shared`, `setShared`, `spaces`, `terminals`, `theme`, `watchFolder`, `window`, `run("agent.focus")`, `run("terminal.keep")`, `run("space.select")`, `run("space.new")`, `run("tab.new")`, `run("layout.select")`.
 - Programs: `node`, `claude`, `hc`, `launchctl`, `osascript`, `ps`, `git` and the person's login shell for `check`.
 - The **Scheduled** button is in `agent-tabs`, and the hidden block for the panel is in the `tasks` layout. Both are part of [`agent-tasks`](../agent-tasks/RECIPE.md).
 

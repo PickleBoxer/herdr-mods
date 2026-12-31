@@ -3,15 +3,17 @@
 
 import { View, div, svg } from "gpui-kit";
 import { Button, ScrollHandle, h_flex, v_flex } from "gpui-base";
-import { checking, exec, focused, home, layout, openOverlay, panes, props, run, shared, spaces, terminals, theme, watchFolder, window }
-  from "herdr";
+import {
+  checking, exec, focused, home, layout, openOverlay, panes, props, run, settings, shared, spaces, terminals, theme, watchFolder, window,
+} from "herdr";
 import { button, popupMenu } from "./editor/controls.js";
 import { TaskEditor } from "./editor/dialog.js";
 import { SAVED, agentSchedule, changeTask } from "./editor/script.js";
+import { taskPage } from "./page/task.js";
 import { activeFolder, openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
 import {
-  checkoutsIn, details, inProject, lastRun, menuActions, nextRun, pastRun, problems, repeats,
+  checkoutsIn, inProject, lastRun, menuActions, nextRun, problems, repeats,
 } from "./panel/text.js";
 
 const MINUTE = 60_000;
@@ -28,8 +30,8 @@ export default class ScheduledTasks extends View {
     this.readAt = 0; // When the last read started. 0 makes the next render read.
     this.reading = false;
     this.watching = false;
-    this.selected = null; // The name of the task that shows its past runs.
-    this.unfolded = null; // Whether its details show, once the person chose. Else only for a paused task.
+    this.selected = null; // The name of the task whose page shows.
+    this.width = 0; // Of this view. The page of a task needs it for its columns.
     this.asking = null; // { name, action } that waits for a yes.
     this.menu = null; // The name of the task with the open menu.
     this.menuAt = 0; // Its item that the arrow keys are on.
@@ -133,20 +135,34 @@ export default class ScheduledTasks extends View {
   }
 
   task(t, task) {
-    const open = this.selected === task.name;
-    return v_flex().id(`task-block-${task.name}`).flex_none().gap(6).child(this.card(t, task, open)).children(this.question(t, task))
-      .when(open, (el) => el.children(this.detailsFold(t, task)).child(this.pastRuns(t, task)));
+    return v_flex().id(`task-block-${task.name}`).flex_none().gap(6).child(this.card(t, task)).children(this.question(t, task));
+  }
+
+  page(t, task) {
+    const { name } = task;
+    return taskPage(t, task, {
+      width: this.width, menu: this.taskMenu(t, task), question: this.question(t, task),
+      actions: Object.fromEntries(this.actionsOf(task).map((action) => [action.command, action])),
+      act: (action, cx) => this.act(cx, name, action), back: (_e, cx) => this.select(null, cx),
+      openRun: (past) => {
+        const open = openRun(past, task, herdrNow());
+        return open && { tooltip: open.tooltip, open: () => runSteps(open.steps) };
+      },
+    });
+  }
+
+  select(name, cx) {
+    this.selected = name;
+    this.asking = null;
+    cx.notify();
   }
 
   // The menu lies over the card and not in it, and keeps its presses, so that they don't open the task.
-  card(t, task, open) {
+  card(t, task) {
     const last = lastRun(task), prompt = task.details?.prompt;
-    // The past runs already show why the last one failed.
-    const shownProblems = problems(open ? { ...task, runs: [] } : task);
     // Not a Button, because text doesn't wrap in one. The height cuts the prompt after two lines.
     const body = v_flex().id(`task-${task.name}`).w_full().px(12).py(10).gap(4).rounded(10).border_1().border_color(t.border)
-      .bg(open ? t.selected : t.surface).cursor_pointer().when(!open, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click((_e, cx) => { this.selected = open ? null : task.name; this.unfolded = null; cx.notify(); })
+      .bg(t.surface).cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.select(task.name, cx))
       .child(h_flex().pr(28).gap(8).items_center()
         .child(div().flex_1().min_w(0).truncate().font_medium().text_color(task.enabled ? t.foreground : t.muted).child(task.name))
         .when(Boolean(last), (el) => el.child(div().flex_none().text_size(11.5).text_color(t[last?.color]).child(last?.text ?? ""))))
@@ -154,17 +170,19 @@ export default class ScheduledTasks extends View {
         .text_color(t.muted).child(prompt ?? "")))
       .child(div().w_full().truncate().text_size(11.5).text_color(t.dim)
         .child([nextRun(task), repeats(task)].filter(Boolean).join("  ·  ")))
-      .children(shownProblems.map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
+      .children(problems(task).map(({ text, color }) => div().text_size(11.5).line_height("16px").text_color(t[color]).child(text)));
     return div().relative().w_full().flex_none().child(body)
       .child(div().absolute().top(6).right(8).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(this.taskMenu(t, task)));
   }
 
+  actionsOf(task) {
+    return menuActions(task, Boolean(this.openLast(task))).map((action) =>
+      this.acting && action.command !== "open" ? { ...action, blocked: "Wait until the last change is done" } : action);
+  }
+
   taskMenu(t, task) {
-    const { name } = task, open = this.menu === name, lastRunSteps = this.openLast(task);
-    const items = menuActions(task, Boolean(lastRunSteps)).map((action) => ({
-      ...action, key: action.command, danger: action.command === "delete",
-      blocked: this.acting && action.command !== "open" ? "Wait until the last change is done" : action.blocked,
-    }));
+    const { name } = task, open = this.menu === name;
+    const items = this.actionsOf(task).map((action) => ({ ...action, key: action.command, danger: action.command === "delete" }));
     const move = (at, cx) => { this.menuAt = at; this.menuScroll.scroll_to_item(at); cx.notify(); };
     const trigger = h_flex().accessibility_label(`Actions of ${name}`).size(24).flex_none().items_center().justify_center().rounded(6)
       .cursor_pointer().text_color(open ? t.foreground : t.muted).when(open, (el) => el.bg(t.raised)).focus((s) => s.bg(t.raised))
@@ -175,7 +193,7 @@ export default class ScheduledTasks extends View {
       choose: (action, cx) => {
         this.asking = action.confirm ? { name, action } : null;
         if (action.confirm) cx.notify();
-        else if (action.command === "open") runSteps(lastRunSteps);
+        else if (action.command === "open") runSteps(this.openLast(task));
         else if (action.command === "edit") this.edit({ name, hash: task.hash, text: task.text });
         else this.act(cx, name, action);
       },
@@ -202,47 +220,23 @@ export default class ScheduledTasks extends View {
     ];
   }
 
-  // Returns elements for children(). Shown for a paused task, so that the person sees what Resume enables.
-  detailsFold(t, task) {
-    const lines = details(task), open = this.unfolded ?? !task.enabled;
-    if (!lines.length) return [];
-    const fold = Button.new(`details-${task.name}`).flex().h(24).mx(8).px(6).flex_none().self_start().items_center().rounded(5)
-      .text_size(11.5).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .on_click((_e, cx) => { this.unfolded = !open; cx.notify(); }).child(open ? "Hide details" : "Show details");
-    if (!open) return [fold];
-    return [fold, v_flex().id(`details-text-${task.name}`).flex_none().px(14).py(4).gap(5).text_size(11.5).line_height("16px")
-      .children(lines.map(([label, text]) => h_flex().gap(8).items_start()
-        .child(div().w(72).flex_none().text_color(t.dim).child(label))
-        .child(div().flex_1().min_w(0).text_color(t.muted).child(text))))];
-  }
-
-  pastRuns(t, task) {
-    const { name, runs } = task;
-    const herdr = herdrNow();
-    return v_flex().id(`runs-${name}`).flex_none().ml(13).pl(6).mt(2).mb(6).border_l(1).border_color(t.border).text_size(11.5)
-      .when(!runs.length, (el) => el.child(div().px(8).py(4).text_color(t.dim).child("No runs yet")))
-      .children(runs.map((past) => {
-        const { time, status, color, duration, reason } = pastRun(past), open = openRun(past, task, herdr);
-        return v_flex().id(`run-${name}-${past.started}`).flex_none().px(8).py(4).gap(2).rounded(6)
-          .when(Boolean(open), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(open?.tooltip ?? "")
-            .on_click(() => runSteps(open.steps)))
-          .child(h_flex().gap(8).items_center()
-            .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(time))
-            .child(div().flex_none().text_color(t.dim).child(duration))
-            .child(div().flex_none().text_color(t[color]).child(status)))
-          .when(Boolean(reason), (el) => el.child(div().line_height("16px").text_color(t.dim).child(reason ?? "")));
-      }));
-  }
-
   render(cx) {
     if (this.editor) return this.editor.render();
     if (visible() && (Date.now() - this.readAt > MINUTE || shared(SAVED) > this.readAt)) this.read(cx);
     const t = theme(), filter = savedFilter(), all = this.tasks ?? [];
     if (filter === "project") this.findProject(cx);
     const shown = filter === "all" ? all : all.filter((task) => inProject(task, this.project.checkouts));
+    const root = v_flex().id("scheduled-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .on_size_change((size, cx) => {
+        const width = size.width / settings().zoom;
+        if (width !== this.width) { this.width = width; cx.notify(); }
+      });
+    // Also when the filter hides it.
+    const selected = all.find(({ name }) => name === this.selected);
+    if (selected) return root.child(this.page(t, selected));
     const message = !this.tasks ? (this.error ? null : "Loading tasks…") : !all.length ? "No scheduled tasks yet"
       : !shown.length ? "No scheduled tasks in this project" : null;
-    return v_flex().id("scheduled-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+    return root
       .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).children(Object.keys(FILTERS).map((name) => this.filterButton(t, name)))
         .child(div().flex_1()).child(this.newButton(t)))
       .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(8).pt(4).pb(8).gap(8)
