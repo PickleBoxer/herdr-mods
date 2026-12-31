@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, usesAdvanced, withValue } from "../../mods/scheduled-tasks/editor/options.js";
+import {
+  LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, startRows, usesAdvanced, withValue,
+} from "../../mods/scheduled-tasks/editor/options.js";
 import { PERMISSIONS, parseTask } from "../../mods/scheduled-tasks/shared/task-file.js";
 
 test("offers every permission mode, and only allowed limits", () => {
@@ -56,4 +58,13 @@ test("the arrow keys go around the ends of a menu, and other keys don't move", (
 
 test("the arrow keys have nowhere to go in an empty list", () => {
   assert.deepEqual(["down", "up", "home", "end"].map((key) => movedTo(key, 0, 0)), [null, null, null, null]);
+});
+
+test("the instructions open with room for the wrapped text, between 6 and 16 rows", () => {
+  assert.equal(startRows(""), 6);
+  assert.equal(startRows("/example"), 6);
+  assert.equal(startRows("a\n".repeat(7)), 8);
+  // Three lines that wrap, with an empty one between them.
+  assert.equal(startRows(["x".repeat(200), "", "x".repeat(200), "x".repeat(70)].join("\n")), 11);
+  assert.equal(startRows("x".repeat(5000)), 16);
 });

@@ -6,6 +6,7 @@
 //   shortPath          a path with ~ for the home folder
 //   movedTo            the item that a key goes to from this one, around the ends. Null for a key that doesn't move
 //                      and for an empty list
+//   startRows          how many rows the instructions open with, so that the dialog doesn't grow right after it opens
 //   usesAdvanced       whether a task has a value in one of the advanced settings, which then show at once
 //   isAdvancedError    whether an error from the script is about one of them
 //
@@ -48,6 +49,16 @@ export function movedTo(key, at, count) {
   if (!count) return null;
   const to = { down: (at + 1) % count, up: (at + count - 1) % count, home: 0, end: count - 1 };
   return Object.hasOwn(to, key) ? to[key] : null;
+}
+
+export const MIN_ROWS = 6, MAX_ROWS = 16;
+// Fewer than fit in the 580 px dialog, because a row too many is better than one that is added after the first frame.
+const ROW_LENGTH = 66;
+
+// Herdr knows only after the first frame where the lines wrap.
+export function startRows(text) {
+  const rows = text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / ROW_LENGTH)), 0);
+  return Math.min(MAX_ROWS, Math.max(MIN_ROWS, rows));
 }
 
 export const usesAdvanced = (fields) => ADVANCED.some((key) => Boolean(fields[key]));

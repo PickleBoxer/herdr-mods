@@ -7,7 +7,7 @@ import { spaceFolders } from "../panel/open.js";
 import { NEW_TASK, readFields, writeFields } from "../shared/task-file.js";
 import { button, icon, menu, textButton } from "./controls.js";
 import {
-  LATE, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, shortPath, usesAdvanced, withValue,
+  LATE, MAX_ROWS, MODELS, MODES, PICK_FOLDER, folderOptions, isAdvancedError, movedTo, shortPath, startRows, usesAdvanced, withValue,
 } from "./options.js";
 import { RENAMED, SAVED, changeTask, readSkills, setupSteps } from "./script.js";
 import { matching, withSkill } from "./skill.js";
@@ -47,7 +47,7 @@ export class TaskEditor {
       if (skill) this.pickSkill(cx, skill.name);
     });
     this.prompt = TextareaState.new({ placeholder: "Give instructions for how you want this task to go" });
-    this.prompt.set_auto_grow(6, 16);
+    this.prompt.set_auto_grow(startRows(prompt), MAX_ROWS);
     this.prompt.set_value(prompt);
     // Save is off until something changes.
     for (const field of [this.nameInput, this.prompt, this.date, this.time, this.minute, ...Object.values(this.inputs)]) {
