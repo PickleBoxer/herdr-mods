@@ -2,23 +2,21 @@
 /* global localStorage */
 
 import { View, div, svg } from "gpui-kit";
-import { Button, ScrollHandle, h_flex, v_flex } from "gpui-base";
+import { Button, Input, InputState, ScrollHandle, h_flex, v_flex } from "gpui-base";
 import {
   checking, exec, focused, home, layout, openOverlay, panes, props, run, settings, shared, spaces, terminals, theme, watchFolder, window,
 } from "herdr";
-import { button, popupMenu } from "./editor/controls.js";
+import { button, icon, popupMenu } from "./editor/controls.js";
 import { TaskEditor } from "./editor/dialog.js";
 import { SAVED, agentSchedule, changeTask } from "./editor/script.js";
 import { taskPage } from "./page/task.js";
+import { FILTERS, SORTS, choice, listed } from "./panel/list.js";
 import { activeFolder, openRun } from "./panel/open.js";
 import { isShown } from "./panel/shown.js";
-import {
-  cardActions, checkoutsIn, inProject, lastRun, menuActions, nextRun, problems, repeats,
-} from "./panel/text.js";
+import { cardActions, checkoutsIn, lastRun, menuActions, nextRun, problems, repeats } from "./panel/text.js";
 
 const MINUTE = 60_000;
-const FILTERS = { all: "All", project: "This project" };
-const savedFilter = () => localStorage.getItem("filter") === "project" ? "project" : "all";
+const ownIcon = (name) => svg(`mods/scheduled-tasks/icons/${name}.svg`).size(15).flex_none();
 
 export default class ScheduledTasks extends View {
   init(_props, cx) {
@@ -33,7 +31,10 @@ export default class ScheduledTasks extends View {
     this.selected = null; // The name of the task whose page shows.
     this.width = 0; // Of this view. The page of a task needs it for its columns.
     this.asking = null; // { name, action } that waits for a yes.
-    this.menu = null; // The name of the task with the open menu.
+    this.searching = false; // True while the search field shows.
+    this.search = InputState.new({ placeholder: "Find a task" });
+    this.search.on("change", (_e, cx) => cx.notify());
+    this.menu = null; // The id of the open menu.
     this.menuAt = 0; // Its item that the arrow keys are on.
     this.menuFocus = cx.focus_handle();
     this.menuScroll = ScrollHandle.new();
@@ -121,13 +122,42 @@ export default class ScheduledTasks extends View {
     });
   }
 
-  filterButton(t, filter) {
-    const on = savedFilter() === filter;
-    return Button.new(`filter-${filter}`).flex().h(26).px(8).flex_none().items_center().rounded(7).text_size(12)
-      .text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)))
-      .on_click((_e, cx) => { localStorage.setItem("filter", filter); cx.notify(); })
-      .child(FILTERS[filter]);
+  setSearching(searching, cx) {
+    this.searching = searching;
+    this.search.set_value("");
+    if (searching) this.search.focus();
+    else this.search.blur();
+    cx.notify();
+  }
+
+  searchButton(t) {
+    const on = this.searching;
+    return Button.new("search-tasks").accessibility_label("Search").tooltip("Search").flex().size(26).flex_none().items_center()
+      .justify_center().rounded(7).cursor_pointer().text_color(on ? t.foreground : t.muted).when(on, (el) => el.bg(t.selected))
+      .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.setSearching(!on, cx)).child(icon("search", 14));
+  }
+
+  // Key is also the name of the icon and of the saved choice. Its first option is the default.
+  choiceMenu(t, key, title, options) {
+    const id = `${key}-tasks`, open = this.menu === id, keys = Object.keys(options);
+    const chosen = choice(options, localStorage.getItem(key)), label = `${title}: ${options[chosen]}`;
+    const trigger = h_flex().accessibility_label(label).tooltip(label).size(26).flex_none().items_center().justify_center().rounded(7)
+      .cursor_pointer().text_color(chosen !== keys[0] ? t.accent : open ? t.foreground : t.muted).when(open, (el) => el.bg(t.selected))
+      .focus((s) => s.bg(t.hover)).hover((s) => s.bg(t.hover)).child(ownIcon(key));
+    const items = keys.map((option) => ({ key: option, label: options[option], checked: option === chosen }));
+    return this.openMenu(t, id, trigger, items, {
+      start: keys.indexOf(chosen), choose: (item, cx) => { localStorage.setItem(key, item.key); cx.notify(); },
+    });
+  }
+
+  tools(t) {
+    return [this.searchButton(t), this.choiceMenu(t, "filter", "Filter", FILTERS), this.choiceMenu(t, "sort", "Sort by", SORTS)];
+  }
+
+  nothingFound(t) {
+    const clear = (_e, cx) => { localStorage.setItem("filter", "all"); this.setSearching(false, cx); };
+    return v_flex().w_full().py(28).gap(10).items_center().text_size(12).text_color(t.dim).child("No tasks match")
+      .child(button(t, "clear-search", "Clear search and filter", false, clear));
   }
 
   newButton(t) {
@@ -185,15 +215,12 @@ export default class ScheduledTasks extends View {
   }
 
   taskMenu(t, task, all) {
-    const { name } = task, open = this.menu === name;
+    const { name } = task, id = `task-menu-${name}`, open = this.menu === id;
     const items = all.map((action) => ({ ...action, key: action.command, danger: action.command === "delete" }));
-    const move = (at, cx) => { this.menuAt = at; this.menuScroll.scroll_to_item(at); cx.notify(); };
     const trigger = h_flex().accessibility_label(`Actions of ${name}`).size(24).flex_none().items_center().justify_center().rounded(6)
       .cursor_pointer().text_color(open ? t.foreground : t.muted).when(open, (el) => el.bg(t.raised)).focus((s) => s.bg(t.raised))
-      .hover((s) => s.bg(t.raised).text_color(t.foreground)).child(svg("mods/scheduled-tasks/icons/more.svg").size(15).flex_none());
-    return popupMenu(t, `task-menu-${name}`, trigger, items, {
-      open, at: this.menuAt, move, focus: this.menuFocus, scroll: this.menuScroll, width: 170, anchor: "top_right",
-      setOpen: (open, cx) => { this.menu = open ? name : null; if (open) move(0, cx); cx.notify(); },
+      .hover((s) => s.bg(t.raised).text_color(t.foreground)).child(ownIcon("more"));
+    return this.openMenu(t, id, trigger, items, {
       choose: (action, cx) => {
         this.asking = action.confirm ? { name, action } : null;
         if (action.confirm) cx.notify();
@@ -202,6 +229,15 @@ export default class ScheduledTasks extends View {
         else if (action.command === "edit") this.editTask(task);
         else this.act(cx, name, action);
       },
+    });
+  }
+
+  // Only one menu is open at a time, so they share their state. Start is the item that the arrow keys begin on.
+  openMenu(t, id, trigger, items, { start = 0, choose }) {
+    const move = (at, cx) => { this.menuAt = at; this.menuScroll.scroll_to_item(at); cx.notify(); };
+    return popupMenu(t, id, trigger, items, {
+      open: this.menu === id, at: this.menuAt, move, focus: this.menuFocus, scroll: this.menuScroll, width: 170, anchor: "top_right",
+      setOpen: (open, cx) => { this.menu = open ? id : null; if (open) move(start, cx); cx.notify(); }, choose,
     });
   }
 
@@ -228,9 +264,10 @@ export default class ScheduledTasks extends View {
   render(cx) {
     if (this.editor) return this.editor.render();
     if (visible() && (Date.now() - this.readAt > MINUTE || shared(SAVED) > this.readAt)) this.read(cx);
-    const t = theme(), filter = savedFilter(), all = this.tasks ?? [];
+    const t = theme(), all = this.tasks ?? [];
+    const filter = choice(FILTERS, localStorage.getItem("filter")), sort = choice(SORTS, localStorage.getItem("sort"));
     if (filter === "project") this.findProject(cx);
-    const shown = filter === "all" ? all : all.filter((task) => inProject(task, this.project.checkouts));
+    const shown = listed(all, { text: this.search.value(), filter, sort, checkouts: this.project.checkouts });
     const root = v_flex().id("scheduled-tasks").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .on_size_change((size, cx) => {
         const width = size.width / settings().zoom;
@@ -239,16 +276,20 @@ export default class ScheduledTasks extends View {
     // Also when the filter hides it.
     const selected = all.find(({ name }) => name === this.selected);
     if (selected) return root.child(this.page(t, selected));
-    const message = !this.tasks ? (this.error ? null : "Loading tasks…") : !all.length ? "No scheduled tasks yet"
-      : !shown.length ? "No scheduled tasks in this project" : null;
+    const message = !this.tasks ? (this.error ? null : "Loading tasks…") : !all.length ? "No scheduled tasks yet" : null;
+    const escape = (cx) => { cx.stop_propagation(); this.setSearching(false, cx); };
+    const searchField = div().px(8).pt(4).flex_none().on_action("overlay.close", (_e, cx) => escape(cx))
+      .on_key_down((e, cx) => { if (e.key === "escape") escape(cx); })
+      .child(Input.new(this.search).w_full().h(30).px(10).rounded(8).bg(t.raised).text_size(13).text_color(t.foreground));
     return root
-      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).children(Object.keys(FILTERS).map((name) => this.filterButton(t, name)))
-        .child(div().flex_1()).child(this.newButton(t)))
+      .child(h_flex().flex_none().mx(8).mt(8).mb(2).gap(2).items_center().child(div().flex_1())
+        .children(all.length ? this.tools(t) : []).child(this.newButton(t)))
+      .children(all.length && this.searching ? [searchField] : [])
       .child(v_flex().id("scheduled-list").flex_1().min_h(0).overflow_y_scroll().px(8).pt(4).pb(8).gap(8)
         .when(Boolean(this.error), (el) => el.child(div().p(8).flex_none().text_size(12).text_color(t.blocked)
           .child(`Cannot read the tasks: ${this.error}`)))
         .when(Boolean(message), (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child(message ?? "")))
-        .children(shown.map((task) => this.task(t, task))));
+        .children(all.length && !shown.length ? [this.nothingFound(t)] : shown.map((task) => this.task(t, task))));
   }
 }
 
