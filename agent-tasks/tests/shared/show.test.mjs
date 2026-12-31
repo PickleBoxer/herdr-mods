@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { activeIn, isDue, shownIn, stepsTo } from "../../mods/agent-tasks/shared/show.js";
+import { activeIn, isDue, shownIn, stepsTo, stepsToScheduled } from "../../mods/agent-tasks/shared/show.js";
 
 const tasksLayout = () => JSON.parse(readFileSync(new URL("../../layouts/tasks.json", import.meta.url), "utf8"));
 const find = (node, id) => node.id === id ? node : (node.children ?? []).map((c) => find(c, id)).find(Boolean);
@@ -30,6 +30,16 @@ test("a stack without an active child shows its first", () => {
   const stack = { id: "s", type: "stack", children: [block("a", "linear"), block("b", "pulls")] };
   assert.deepEqual(stepsTo(stack, "linear"), []);
   assert.deepEqual(stepsTo(stack, "pulls"), [["layout.select", { stack: "s", child: "b" }]]);
+});
+
+test("the page of scheduled-tasks opens in place of the terminals, and not its row in the sidebar", () => {
+  const layout = tasksLayout();
+  assert.deepEqual(stepsToScheduled(layout), [
+    ["layout.select", { stack: "main-stack", child: "scheduled" }], ["layout.show", { id: "scheduled-view" }]]);
+  find(layout, "scheduled-view").hidden = false;
+  find(layout, "main-stack").active = "board";
+  assert.deepEqual(stepsToScheduled(layout), [["layout.select", { stack: "main-stack", child: "scheduled" }]]);
+  assert.equal(stepsToScheduled({ type: "row", children: [] }), null);
 });
 
 test("which child of a stack shows", () => {

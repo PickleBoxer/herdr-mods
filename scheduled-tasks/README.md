@@ -32,7 +32,7 @@ To update, run `git -C herdr-mods pull` and copy the mod again.
 
 ### Open the panel
 
-- **In the [`agent-tasks`](../agent-tasks/README.md) layout:** restart Herdr, then click **Scheduled** at the bottom of the sidebar.
+- **In the [`agent-tasks`](../agent-tasks/README.md) layout:** restart Herdr, then click **Scheduled** at the bottom of the sidebar. **Switch between terminals and scheduled tasks** in the command palette does the same, and goes back. For a key, add the command to `global` in `~/.config/herdr-app/keys.json`, for example `"cmd-alt-s": "agent-tasks.scheduled"`.
 - **Popup on a key:** add `"cmd-alt-s": "mod.open:scheduled-tasks"` to `global` in `~/.config/herdr-app/keys.json`.
 - **Pane:** `herdr-app do pane.split '{"direction":"right","mod":"scheduled-tasks"}'`
 - **Layout block:** `{ "id": "scheduled", "type": "block", "content": { "mod": "scheduled-tasks" } }`

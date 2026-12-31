@@ -27,7 +27,7 @@ import { div } from "gpui-kit";
 import { appHome, checking, closeOverlay, exec, nextCommand, openOverlay, readTextFile, setShared, shared, window,
   writeTextFile } from "herdr";
 import { everyWhileVisible, location } from "../shared/herdr.js";
-import { switchBoard } from "../shared/navigate.js";
+import { switchBoard, switchScheduled } from "../shared/navigate.js";
 import { failedRun } from "../shared/shell.js";
 import { TimedReads } from "../shared/timed-reads.js";
 import { SEARCHES, branchArgs, prAfter, pullsAfter, pullsArgs } from "./github.js";
@@ -76,6 +76,7 @@ export default class Status {
       for (;;) {
         const command = await nextCommand();
         if (command === "board") switchBoard();
+        if (command === "scheduled") await switchScheduled();
         if (command !== "settings") continue;
         if (open) closeOverlay(open);
         open = openOverlay({ mod: "agent-tasks", kind: "dialog", width: 600, props: { panel: "settings" } });

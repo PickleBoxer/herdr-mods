@@ -2,12 +2,18 @@
 // No Herdr imports, so node can test it.
 
 // Returns the commands to run as [name, args], or null when the layout doesn't have the panel.
-export function stepsTo(node, panel) {
+export const stepsTo = (node, panel) =>
+  stepsToBlock(node, ({ mod, props }) => mod === "agent-tasks" && (props?.panel ?? "tasks") === panel);
+
+// The same for the page of scheduled-tasks. That mod also has a row in the sidebar.
+export const stepsToScheduled = (node) => stepsToBlock(node, ({ mod, props }) => mod === "scheduled-tasks" && props?.part !== "row");
+
+function stepsToBlock(node, wanted) {
   if (!node) return null;
   const own = node.hidden ? [["layout.show", { id: node.id }]] : [];
-  if (node.content?.mod === "agent-tasks" && (node.content.props?.panel ?? "tasks") === panel) return own;
+  if (node.content && wanted(node.content)) return own;
   for (const child of node.children ?? []) {
-    const steps = stepsTo(child, panel);
+    const steps = stepsToBlock(child, wanted);
     if (!steps) continue;
     const active = node.type !== "stack" || child.id === (node.active ?? node.children[0].id);
     return [...own, ...(active ? [] : [["layout.select", { stack: node.id, child: child.id }]]), ...steps];

@@ -1,9 +1,9 @@
 // Goes to a panel, the board, an agent's terminal, an issue or a pull request.
 
-import { checking, focused, layout, run, setShared, shared } from "herdr";
+import { appHome, checking, focused, layout, notify, readTextFile, run, setShared, shared } from "herdr";
 import { listedIssue } from "./issues.js";
 import { listed } from "./pulls.js";
-import { activeIn, shownIn, stepsTo } from "./show.js";
+import { activeIn, shownIn, stepsTo, stepsToScheduled } from "./show.js";
 
 const SHOW = "agent-tasks.show";
 
@@ -33,6 +33,17 @@ function showTerminals() {
 export function switchBoard() {
   if (panelShown("board")) showTerminals();
   else for (const [name, args] of stepsTo(layout(), "board") ?? []) run(name, args);
+}
+
+// Scheduled-tasks is optional, and Herdr can't show its page without the mod.
+export async function switchScheduled() {
+  if (activeIn(layout(), STACK) === "scheduled") {
+    showTerminals();
+    return;
+  }
+  const installed = await readTextFile(`${appHome()}/mods/scheduled-tasks/mod.json`).catch(() => null) !== null;
+  if (!installed) notify({ title: "The mod scheduled-tasks is not installed", level: "error" });
+  else for (const [name, args] of stepsToScheduled(layout()) ?? []) run(name, args);
 }
 
 // The board or the page can hide the terminal of an agent that already has the focus.

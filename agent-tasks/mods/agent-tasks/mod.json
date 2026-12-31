@@ -1,5 +1,6 @@
 {
   "place": "none", "title": "Tasks",
   "palette": [{ "title": "Agent settings", "command": "agent-tasks.settings", "words": "prompts tasks linear pull requests" },
-    { "title": "Switch between terminals and board", "command": "agent-tasks.board", "words": "agents kanban" }]
+    { "title": "Switch between terminals and board", "command": "agent-tasks.board", "words": "agents kanban" },
+    { "title": "Switch between terminals and scheduled tasks", "command": "agent-tasks.scheduled", "words": "schedule cron" }]
 }
